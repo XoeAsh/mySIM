@@ -39,3 +39,9 @@ gradle testDebugUnitTest assembleDebug
 
 - [miuix](https://github.com/compose-miuix-ui/miuix)，Apache-2.0，许可全文见 [`LICENSE-miuix.txt`](app/src/main/assets/LICENSE-miuix.txt)
 - [ZXing](https://github.com/zxing/zxing)、AndroidX、kotlinx.serialization，Apache-2.0
+
+## 许可
+
+Copyright (C) 2026 XoeAsh
+
+本项目以 [GNU AGPL-3.0](LICENSE) 发布。你可以使用、修改和再发布，但须保留版权声明，并以同一协议向接收者提供完整源码；修改后作为网络服务提供时同样如此。上面列出的第三方组件沿用各自的许可。
