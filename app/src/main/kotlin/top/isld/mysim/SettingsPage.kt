@@ -1,0 +1,171 @@
+package top.isld.mysim
+
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import java.math.BigDecimal
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+@Composable
+fun SettingsPage(padding: PaddingValues) {
+    val ui = LocalUi.current
+    val context = LocalContext.current
+    var notified by remember { mutableStateOf(Reminder.enabled(context)) }
+    LifecycleResumeEffect(Unit) { notified = Reminder.enabled(context); onPauseOrDispose { } }
+    fun openSystem() = context.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName))
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notified = Reminder.enabled(context); if (it) Repo.refresh() else openSystem() }
+    ListPage("设置", outer = padding, gap = 0.dp) {
+        item {
+            Group("外观") {
+                Choice("颜色模式", listOf("跟随系统", "浅色", "深色"), Settings.mode) { Settings.mode(it) }
+                if (Build.VERSION.SDK_INT >= 31) SwitchPreference(checked = Settings.monet, onCheckedChange = { Settings.monet(it) }, title = "动态取色", summary = "使用系统壁纸颜色")
+            }
+            Group("提醒") {
+                ArrowPreference(title = "到期与保号通知", summary = if (notified) "已开启，约 09:00 提醒" else "未开启，点按授权", onClick = {
+                    if (!notified && Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else openSystem()
+                })
+                if (notified) ArrowPreference(title = "发送测试通知", onClick = { Reminder.test(context) })
+            }
+            Hint("系统省电可能造成延迟，重要的卡请另外留一份提醒。")
+            Group("隐私") {
+                SwitchPreference(checked = Settings.secure, onCheckedChange = { Settings.secure(it) }, title = "始终禁止截屏", summary = "激活码、二维码和扫码页面不受此开关影响，一直禁止")
+            }
+            Group("数据") { ArrowPreference(title = "备份与恢复", onClick = { ui.open(Route.Backup) }) }
+            Hint("mySIM ${BuildConfig.VERSION_NAME} · 离线使用，不联网\n界面组件来自 miuix（Apache-2.0）")
+        }
+    }
+}
+
+@Composable
+fun BackupPage() {
+    val ui = LocalUi.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var encrypt by rememberSaveable { mutableStateOf(true) }
+    var secrets by rememberSaveable { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    var password by remember { mutableStateOf<String?>(null) }
+    var askNew by remember { mutableStateOf(false) }
+    var askPlain by remember { mutableStateOf(false) }
+    var locked by remember { mutableStateOf<String?>(null) }
+    var askOld by remember { mutableStateOf(false) }
+    var plan by remember { mutableStateOf<ImportPlan?>(null) }
+    var askImport by remember { mutableStateOf(false) }
+
+    fun <T> work(block: () -> T, done: (T) -> Unit) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching(block) }
+            busy = false
+            r.onSuccess(done).onFailure { ui.toast((it as? IllegalArgumentException)?.message ?: "操作失败，请检查文件和存储空间") }
+        }
+    }
+    fun parse(text: String, pass: String?) = work({ try { Backup.parse(text, pass) } catch (_: PasswordRequired) { null } }) { cards ->
+        if (cards == null) { locked = text; askOld = true }
+        else { locked = null; plan = Backup.plan(cards, Repo.cards); askImport = true }
+    }
+    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+        val pass = password; password = null
+        val cards = Repo.cards; val keepSecrets = secrets
+        if (uri != null) work({
+            val text = Backup.export(cards, pass, keepSecrets)
+            context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) }
+            // 读回校验，确保文件真的可用
+            check(Backup.parse(Images.read(context, uri).decodeToString(), pass).size == cards.size)
+        }) { ui.toast("已导出 ${cards.size} 张卡片") }
+    }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) work({ Images.read(context, uri).decodeToString() }) { parse(it, null) }
+    }
+    fun export(pass: String?) { password = pass; create.launch("mySIM-${Repo.today}${if (pass == null) "" else "-加密"}.json") }
+
+    ListPage("备份与恢复", ui::back) {
+        item {
+            Group("导出") {
+                SwitchPreference(checked = encrypt, onCheckedChange = { encrypt = it }, title = "用密码加密", summary = "忘记密码将无法恢复")
+                SwitchPreference(checked = secrets, onCheckedChange = { secrets = it }, title = "包含 eSIM 激活信息", summary = "激活码、确认码等")
+                ArrowPreference(title = "导出全部卡片", summary = if (busy) "处理中…" else "${Repo.cards.size} 张", enabled = !busy && Repo.cards.isNotEmpty(), onClick = { if (encrypt) askNew = true else askPlain = true })
+            }
+            Group("导入") {
+                ArrowPreference(title = "导入备份", summary = "支持 1.x 旧版备份。只新增，不覆盖本机卡片", enabled = !busy, onClick = { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) })
+            }
+        }
+    }
+    PasswordDialog(askNew, "设置备份密码", true, { askNew = false }) { export(it) }
+    PasswordDialog(askOld, "输入备份密码", false, { askOld = false }) { pass -> locked?.let { parse(it, pass) } }
+    Confirm(askPlain, "导出明文备份？", "任何拿到文件的人都能看到号码、卡片标识" + (if (secrets) "和激活信息。" else "。"), "继续", { askPlain = false }) { export(null) }
+    val p = plan
+    Confirm(askImport, "导入 ${p?.fresh?.size ?: 0} 张新卡片？", "跳过 ID 相同的 ${p?.sameId ?: 0} 张、ICCID 相同的 ${p?.sameIccid ?: 0} 张。", "导入", { askImport = false }) {
+        val fresh = p?.fresh.orEmpty()
+        ui.toast(if (fresh.isEmpty()) "没有需要导入的卡片" else if (Repo.add(fresh)) "已导入 ${fresh.size} 张卡片" else "写入失败，请检查存储空间")
+    }
+}
+
+@Composable
+private fun PasswordDialog(show: Boolean, title: String, create: Boolean, onDismiss: () -> Unit, onOk: (String) -> Unit) =
+    OverlayDialog(show = show, title = title, summary = if (create) "至少 8 位。密码不会保存，忘记后无法找回。" else null, onDismissRequest = onDismiss) {
+        var a by remember { mutableStateOf("") }
+        var b by remember { mutableStateOf("") }
+        val line = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+        Column(Modifier.imePadding()) {
+            Field("密码", a, 128, line, KeyboardType.Password, hidden = true) { a = it }
+            if (create) Field("再输入一次", b, 128, line, KeyboardType.Password, hidden = true) { b = it }
+            Buttons("取消", "确定", onDismiss, enabled = if (create) a.length >= 8 && a == b else a.isNotEmpty()) { onDismiss(); onOk(a) }
+        }
+    }
+
+@Composable
+fun CostPage(padding: PaddingValues) {
+    val ui = LocalUi.current
+    val cards = Repo.cards; val today = Repo.today
+    ListPage("成本统计", outer = padding, gap = 0.dp) {
+        item {
+            Group("累计") {
+                if (cards.isEmpty()) BasicComponent(title = "还没有卡片")
+                cards.groupBy { it.currency }.toSortedMap().forEach { (unit, group) ->
+                    BasicComponent(title = unit, summary = "${group.size} 张卡", endActions = {
+                        Text(Card.money(group.fold(BigDecimal.ZERO) { sum, c -> sum + c.cost(today) }), style = MiuixTheme.textStyles.title4)
+                    })
+                }
+            }
+            Hint("包括购卡费、额外支出、已开始各期的费用和流水。不同币种分开统计，不换算汇率。")
+        }
+        items(cards.sortedByDescending { it.cost(today) }, key = { it.id }) { c ->
+            Group {
+                ArrowPreference(title = c.title, summary = "${Cycle.label(c.tariff(today).cycle)} ${c.tariff(today).fee} · 月均 ${c.rate(today, true)} · 日均 ${c.rate(today, false)}", endActions = {
+                    Text("${c.currency} ${Card.money(c.cost(today))}", style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                }, onClick = { ui.open(Route.Detail(c.id)) })
+            }
+        }
+    }
+}
