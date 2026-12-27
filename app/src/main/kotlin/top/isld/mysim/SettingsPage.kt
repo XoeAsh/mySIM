@@ -59,13 +59,7 @@ fun SettingsPage(padding: PaddingValues) {
     ListPage("设置", outer = padding, gap = 0.dp) {
         item {
             Group("外观") {
-                Choice("颜色模式", listOf("跟随系统", "浅色", "深色"), Settings.mode) { Settings.mode(it) }
-                if (Build.VERSION.SDK_INT >= 31) SwitchPreference(checked = Settings.monet, onCheckedChange = { Settings.monet(it) }, title = "动态取色", summary = "使用系统壁纸颜色")
-            }
-            Group("运营商图标") {
-                ArrowPreference(title = "默认运营商图标", summary = if (Settings.defaultLogo.isEmpty()) "匹配不到预设时使用" else "匹配不到预设时使用此图标",
-                    startAction = { Logo(Settings.defaultLogo) }, onClick = { ui.open(Route.Logos("", "", true)) })
-                if (Settings.defaultLogo.isNotEmpty()) ArrowPreference(title = "恢复内置图标", onClick = { Settings.defaultLogo("") })
+                ArrowPreference(title = "主题设置", summary = Settings.theme.summary, onClick = { ui.open(Route.Theme) })
             }
             Group("提醒") {
                 ArrowPreference(title = "到期通知", summary = if (notified) "已开启" else "未开启，点按授权", onClick = {
@@ -76,8 +70,6 @@ fun SettingsPage(padding: PaddingValues) {
             }
             Hint("系统省电可能造成延迟，重要的卡请另外留一份提醒。")
             Group("隐私") {
-                SwitchPreference(checked = Settings.hideOnLeave, onCheckedChange = { Settings.hideOnLeave(it) },
-                    title = "离开时自动隐藏", summary = "切到后台后隐藏首页号码、激活码和二维码")
                 SwitchPreference(checked = Settings.secure, onCheckedChange = { Settings.secure(it) }, title = "始终禁止截屏", summary = "激活码、二维码和扫码页面不受此开关影响，一直禁止")
             }
             Group("数据") {

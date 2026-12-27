@@ -7,7 +7,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -30,9 +31,7 @@ import top.yukonga.miuix.kmp.nav.core.NavBackStack
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavKey
 import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
-import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.theme.ThemeController
 
 const val EXTRA_CARD = "card"
 
@@ -44,7 +43,8 @@ sealed interface Route : NavKey {
     /** [id] 为空表示新建。 */
     @Serializable data class Edit(val id: String) : Route
     @Serializable data object Scan : Route
-    @Serializable data class Logos(val iso: String, val carrier: String, val defaultTarget: Boolean = false) : Route
+    @Serializable data class Logos(val iso: String, val carrier: String) : Route
+    @Serializable data object Theme : Route
     @Serializable data object Costs : Route
     @Serializable data object Archive : Route
     @Serializable data object Backup : Route
@@ -75,11 +75,6 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); requested = intent.getStringExtra(EXTRA_CARD) }
-    override fun onStop() {
-        if (Settings.hideOnLeave && Settings.showNumbers) Settings.showNumbers(false)
-        super.onStop()
-    }
-
     override fun onResume() { super.onResume(); Repo.refresh() }
 
     /** 多处同时要求禁止截屏时按计数处理。 */
@@ -90,14 +85,14 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun Root() {
-        val dark = when (Settings.mode) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
+        val theme = Settings.theme
+        val dark = theme.isDark()
         SideEffect {
             WindowCompat.getInsetsController(window, window.decorView).apply { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark }
         }
-        val scheme = if (Settings.monet) listOf(ColorSchemeMode.MonetSystem, ColorSchemeMode.MonetLight, ColorSchemeMode.MonetDark)
-        else listOf(ColorSchemeMode.System, ColorSchemeMode.Light, ColorSchemeMode.Dark)
-        val controller = remember(Settings.mode, Settings.monet) { ThemeController(scheme[Settings.mode]) }
-        MiuixTheme(controller = controller) {
+        val density = LocalDensity.current
+        val scaled = remember(density, theme.scale) { Density(density.density * theme.scale / 100f, density.fontScale) }
+        MiuixTheme(colors = theme.colors(dark)) {
             val stack = rememberNavBackStack<Route>(Route.Main)
             val scope = rememberCoroutineScope()
             val ui = remember { Ui(stack, scope, SnackbarHostState()) }
@@ -109,7 +104,7 @@ class MainActivity : ComponentActivity() {
                 if (stack.any { it is Route.Edit }) ui.toast("请先保存或放弃当前编辑")
                 else if (Repo.find(id) != null) { ui.home(); ui.open(Route.Detail(id)) }
             }
-            CompositionLocalProvider(LocalUi provides ui) {
+            CompositionLocalProvider(LocalUi provides ui, LocalDensity provides scaled) {
                 Scaffold(snackbarHost = { SnackbarHost(ui.snackbar) }) {
                     NavDisplay(backStack = stack, onBack = ui::back) {
                         entry<Route.Main> { MainPage() }
@@ -117,7 +112,8 @@ class MainActivity : ComponentActivity() {
                         entry<Route.Records> { RecordsPage(it.id) }
                         entry<Route.Edit> { EditPage(it.id) }
                         entry<Route.Scan> { ScanPage() }
-                        entry<Route.Logos> { LogoPage(it.iso, it.carrier, it.defaultTarget) }
+                        entry<Route.Logos> { LogoPage(it.iso, it.carrier) }
+                        entry<Route.Theme> { ThemePage() }
                         entry<Route.Costs> { CostPage() }
                         entry<Route.Archive> { ArchivePage() }
                         entry<Route.Backup> { BackupPage() }

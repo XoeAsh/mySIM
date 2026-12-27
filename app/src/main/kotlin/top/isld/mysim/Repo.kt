@@ -139,36 +139,33 @@ object Repo {
 
 object Settings {
     private lateinit var prefs: SharedPreferences
-    var mode by mutableIntStateOf(0); private set
-    var monet by mutableStateOf(false); private set
+    var theme by mutableStateOf(ThemeOptions()); private set
     var showNumbers by mutableStateOf(false); private set
     var backup by mutableStateOf(""); private set
     var dirty by mutableStateOf(false); private set
-    var hideOnLeave by mutableStateOf(true); private set
     var hour by mutableIntStateOf(9); private set
     var secure by mutableStateOf(false); private set
-    var defaultLogo by mutableStateOf(""); private set
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences("settings", 0)
         backup = prefs.getString("lastBackup", "").orEmpty()
         dirty = prefs.getBoolean("changed", false)
-        hideOnLeave = prefs.getBoolean("hide", true)
         hour = prefs.getInt("hour", 9).coerceIn(0, 23)
-        mode = prefs.getInt("mode", 0).coerceIn(0, 2)
-        monet = prefs.getBoolean("monet", false); showNumbers = prefs.getBoolean("numbers", false); secure = prefs.getBoolean("secure", false)
-        defaultLogo = prefs.getString("defaultLogo", "").orEmpty()
+        theme = ThemeOptions.read(prefs)
+        showNumbers = prefs.getBoolean("numbers", false)
+        secure = prefs.getBoolean("secure", false)
+    }
+    fun theme(value: ThemeOptions) {
+        if (theme == value) return
+        theme = value
+        value.save(prefs)
     }
     fun changed() { dirty = true; prefs.edit().putBoolean("changed", true).apply() }
     fun backedUp(value: String, modified: Boolean) {
         backup = value; dirty = modified
         prefs.edit().putString("lastBackup", value).putBoolean("changed", modified).apply()
     }
-    fun hideOnLeave(v: Boolean) { hideOnLeave = v; prefs.edit().putBoolean("hide", v).apply() }
     fun hour(v: Int) { hour = v; prefs.edit().putInt("hour", v).apply(); Repo.refresh() }
-    fun mode(v: Int) { mode = v; prefs.edit().putInt("mode", v).apply() }
-    fun monet(v: Boolean) { monet = v; prefs.edit().putBoolean("monet", v).apply() }
     fun showNumbers(v: Boolean) { showNumbers = v; prefs.edit().putBoolean("numbers", v).apply() }
     fun secure(v: Boolean) { secure = v; prefs.edit().putBoolean("secure", v).apply() }
-    fun defaultLogo(v: String) { defaultLogo = v; prefs.edit().putString("defaultLogo", v).apply() }
 }

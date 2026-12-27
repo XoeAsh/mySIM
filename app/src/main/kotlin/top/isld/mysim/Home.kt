@@ -52,6 +52,8 @@ import top.yukonga.miuix.kmp.utils.springAnimateToPage
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.NavigationBar
+import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.InputField
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.TabRow
@@ -78,8 +80,15 @@ fun MainPage() {
     BackHandler(main.selected != 0) { main.go(0) }
     Scaffold(
         bottomBar = {
-            // 尺寸与 KernelSU 管理器一致
-            GlassNavigationBar(tabs, main.selected, main::go, backdrop, Modifier.pointerInput(Unit) { detectTapGestures { } }.padding(horizontal = 24.dp).widthIn(max = 400.dp))
+            if (Settings.theme.floating) {
+                GlassNavigationBar(tabs, main.selected, main::go, backdrop, Modifier.pointerInput(Unit) { detectTapGestures { } }.padding(horizontal = 24.dp).widthIn(max = 400.dp))
+            } else {
+                NavigationBar {
+                    tabs.forEachIndexed { index, tab ->
+                        NavigationBarItem(main.selected == index, { main.go(index) }, tab.icon, tab.label.orEmpty())
+                    }
+                }
+            }
         },
         floatingActionButton = {
             if (main.selected == 0) GlassFloatingActionButton(onClick = { ui.open(Route.Edit("")) }, backdrop = backdrop) {

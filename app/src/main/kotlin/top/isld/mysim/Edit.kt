@@ -125,7 +125,7 @@ fun EditPage(id: String) {
     var incoming by remember { mutableStateOf<Activation?>(null) }
     var askReplace by remember { mutableStateOf(false) }
     Secure(reveal && c.hasActivation)
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { if (Settings.hideOnLeave) reveal = false }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { reveal = false }
 
     fun fill(a: Activation) {
         edit { copy(host = a.host, token = a.token, oid = a.oid, required = a.required, confirmation = "") }
@@ -189,7 +189,7 @@ fun EditPage(id: String) {
                     if (granted(Manifest.permission.READ_PHONE_STATE) && granted(Manifest.permission.READ_PHONE_NUMBERS)) loadSlots()
                     else phone.launch(arrayOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_PHONE_NUMBERS))
                 })
-                ArrowPreference(title = "运营商 Logo", summary = if (c.logo.isEmpty()) "自动匹配；未匹配时显示默认图标" else "从预设库更换", startAction = { Logo(c.logo) }, onClick = { ui.open(Route.Logos(c.iso, c.carrier)) })
+                ArrowPreference(title = "运营商 Logo", summary = if (c.logo.isEmpty()) "自动匹配；未匹配时显示应用图标" else "从预设库更换", startAction = { Logo(c.logo) }, onClick = { ui.open(Route.Logos(c.iso, c.carrier)) })
                 ArrowPreference(title = "从相册选择 Logo", onClick = { logo.launch(image) })
                 if (c.logo.isNotEmpty()) ArrowPreference(title = "移除 Logo", onClick = { autoLogo = false; edit { copy(logo = "") } })
                 Choice("卡片类型", listOf(ESIM, PHYSICAL), if (c.type == ESIM) 0 else 1) { edit { copy(type = if (it == 0) ESIM else PHYSICAL) } }

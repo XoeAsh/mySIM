@@ -59,7 +59,8 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
-import top.yukonga.miuix.kmp.icon.symbol.BankCards
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.graphics.drawable.toBitmap
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
@@ -68,7 +69,7 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 /** 供玻璃组件取样的背景层；Android 13 以下为空，组件会自行退回不透明样式。 */
 @Composable
-fun rememberBlurBackdrop(): LayerBackdrop? = if (isRuntimeShaderSupported()) rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface) else null
+fun rememberBlurBackdrop(): LayerBackdrop? = if (Settings.theme.blur && isRuntimeShaderSupported()) rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface) else null
 
 /** 顶栏按钮：放在 GlassTopAppBar 里，滚动后由 miuix 自动变为液态玻璃。 */
 @Composable
@@ -121,10 +122,12 @@ fun Info(name: String, value: String?) { if (!value.isNullOrBlank()) BasicCompon
 
 @Composable
 fun Logo(data: String) {
-    val actual = data.ifEmpty { Settings.defaultLogo }
-    val image = remember(actual) { Images.logo(actual)?.asImageBitmap() }
-    val m = Modifier.padding(end = 4.dp).size(36.dp)
-    if (image == null) Icon(rememberSymbolPainter(MiuixIcons.Symbol.BankCards), null, m, tint = MiuixTheme.colorScheme.primary) else Image(image, "运营商 Logo", m.squircleClip(8.dp))
+    val context = LocalContext.current
+    val image = remember(data, context) {
+        (Images.logo(data) ?: requireNotNull(context.getDrawable(R.mipmap.logo)).toBitmap(144, 144)).asImageBitmap()
+    }
+    val icon = Modifier.padding(end = 4.dp).size(36.dp)
+    Image(image, "运营商 Logo", if (data.isEmpty()) icon else icon.squircleClip(8.dp))
 }
 
 @Composable

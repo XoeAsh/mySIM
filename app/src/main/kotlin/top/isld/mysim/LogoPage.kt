@@ -39,7 +39,7 @@ fun rememberLogoIndex(assets: AssetManager) = produceState<List<LogoPreset>?>(nu
 }
 
 @Composable
-fun LogoPage(iso: String, carrier: String, defaultTarget: Boolean = false) {
+fun LogoPage(iso: String, carrier: String) {
     val ui = LocalUi.current
     val assets = LocalContext.current.assets
     val scope = rememberCoroutineScope()
@@ -59,7 +59,7 @@ fun LogoPage(iso: String, carrier: String, defaultTarget: Boolean = false) {
                 picking = false
                 ui.toast("图标读取失败")
             } else {
-                if (defaultTarget) Settings.defaultLogo(data) else ui.pickedLogo = data
+                ui.pickedLogo = data
                 ui.back()
             }
         }
@@ -73,7 +73,7 @@ fun LogoPage(iso: String, carrier: String, defaultTarget: Boolean = false) {
             Hint(when {
                 index == null -> "正在加载预设…"
                 matches.isEmpty() -> "未找到图标，试试其他名称或从相册选择"
-                else -> if (defaultTarget) "${matches.size} 个图标 · 选择后设为默认图标" else "${matches.size} 个图标 · 选择后仅替换 Logo"
+                else -> "${matches.size} 个图标 · 选择后仅替换 Logo"
             })
         }
         items(rows, key = { it.first().file }) { row ->

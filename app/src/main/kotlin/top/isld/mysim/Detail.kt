@@ -69,7 +69,8 @@ fun DetailPage(id: String) {
     var renew by remember { mutableStateOf(false) }
     Secure(qr || (reveal && c.hasActivation))
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
-        if (Settings.hideOnLeave) { qr = false; reveal = false }
+        qr = false
+        reveal = false
     }
     fun save(card: Card, done: String, success: () -> Unit = {}) {
         if (Repo.writing) return
