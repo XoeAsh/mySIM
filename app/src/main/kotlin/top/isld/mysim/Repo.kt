@@ -117,7 +117,7 @@ object Repo {
                     next.forEach(Backup::check)
                     require(next.distinctBy { it.id }.size == next.size)
                     val root = JsonObject(mapOf(
-                        "format" to JsonPrimitive("mySIM"), "version" to JsonPrimitive(Backup.VERSION),
+                        "format" to JsonPrimitive("mySIM"), "version" to JsonPrimitive(Backup.versionFor(next)),
                         "cards" to JsonArray(next.map { JSON.encodeToJsonElement(Card.serializer(), it) } + broken),
                     ))
                     val bytes = root.toString().toByteArray()

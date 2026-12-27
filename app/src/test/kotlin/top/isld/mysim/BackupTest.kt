@@ -53,6 +53,19 @@ class BackupTest {
         assertEquals(listOf(paid), Backup.parse(Backup.export(listOf(paid), null)))
     }
 
+    @Test fun rechargeBackups() {
+        val c = full.copy(renewalMode = RenewalMode.EXPIRY)
+        val credit = c.renewed(day, "-15.75")
+        val debit = credit.renewed(day, "5")
+        assertEquals(5, Backup.versionFor(listOf(c)))
+        assertEquals(6, Backup.versionFor(listOf(debit)))
+        val restored = Backup.parse(Backup.export(listOf(debit), null)).single()
+        assertEquals(debit, restored)
+        assertEquals(credit, restored.without(restored.records.last()))
+        assertEquals(c, credit.without(credit.records.last()))
+        assertFailsWith<IllegalArgumentException> { Backup.check(c.copy(fee = "-1")) }
+    }
+
     @Test fun rejectsBroken() {
         for (bad in listOf("", "[]", "{}", old(4), old(1).replace("THB", "thb"), old(1).replace("\"interval\":-12", "\"interval\":0"), old(1).replace("2027-01-31", "2020-01-01"), old(1).dropLast(3)))
             assertFailsWith<IllegalArgumentException>(bad.take(60)) { Backup.parse(bad) }

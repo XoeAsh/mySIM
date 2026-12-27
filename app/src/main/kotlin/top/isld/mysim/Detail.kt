@@ -3,6 +3,7 @@ package top.isld.mysim
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -14,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -252,17 +254,29 @@ private fun RenewSheet(show: Boolean, c: Card, expiry: LocalDate, onDismiss: () 
         when {
             !validDate -> Hint("操作日期应在 ${c.start} 至今天之间。")
             to < expiry -> Hint("按 $date 起算会缩短有效期，原到期日为 $expiry。")
-            to == expiry -> Hint("新旧到期日相同，本次不会扣款。")
+            to == expiry -> Hint("新旧到期日相同，本次余额不变。")
         }
-        if (c.balance.isNotBlank()) {
-            Field("从余额扣除 · 留空不扣款", debit, 14, sheetField, KeyboardType.Decimal) { debit = it }
-            if (debit.isNotBlank()) {
-                val preview = runCatching { c.balanceAfter(Card.amount(debit)) }
-                Hint(preview.fold({ "扣款后余额 $it ${c.currency}。" }, { it.message ?: "请检查金额" }))
+        Row(sheetField, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Field("续期金额 · ${c.currency}", debit, 14, Modifier.weight(1f), KeyboardType.Decimal) {
+                debit = it.replace('−', '-').replace('－', '-')
             }
-        } else Hint("如需扣款，请先在卡片详情中更新余额。")
+            TextButton("正负切换", {
+                debit = if (debit.startsWith('-')) debit.drop(1) else "-" + debit.removePrefix("+")
+            })
+        }
+        val preview = runCatching {
+            val value = Card.renewalAmount(debit)
+            val remaining = c.balanceAfter(value)
+            when {
+                value == "0" -> "正数扣款，负数充值保号，留空或填 0 不改变余额。"
+                value.startsWith('-') -> (if (c.balance.isEmpty()) "原余额按 0 计算。" else "") +
+                    "充值保号 ${value.drop(1)} ${c.currency}，充值后余额 $remaining ${c.currency}。"
+                else -> "扣款后余额 $remaining ${c.currency}。"
+            }
+        }
+        Hint(preview.getOrElse { it.message ?: "请检查金额" })
         Field("备注 · 可空", note, 500, sheetField) { note = it }
-        Buttons("取消", if (to < expiry) "确认缩短有效期" else "确认续期", onDismiss, enabled = !Repo.writing && validDate && to != expiry) {
+        Buttons("取消", if (to < expiry) "确认缩短有效期" else "确认续期", onDismiss, enabled = !Repo.writing && validDate && to != expiry && preview.isSuccess) {
             try { onSave(c.renewed(date, debit, note, mode)) }
             catch (e: IllegalArgumentException) { ui.toast(e.message ?: "请检查日期和金额") }
         }
@@ -273,8 +287,8 @@ private fun UsageSheet(show: Boolean, c: Card, onDismiss: () -> Unit, onSave: (C
     val ui = LocalUi.current
     var balance by remember { mutableStateOf(c.balance) }
     Field("余额 · ${c.currency}", balance, 14, sheetField, KeyboardType.Decimal) { balance = it }
-    if (c.expiry != null) Hint("快速续期自动扣除每期费用，普通续期可自行填写扣款金额。")
-    if (c.records.any { it.debitApplied }) Hint("保存后以此余额为准，删除之前的流水将不再返还扣款。")
+    if (c.expiry != null) Hint("快速续期自动扣除每期费用，普通续期可填写正数扣款或负数充值保号。")
+    if (c.records.any { it.debitApplied }) Hint("保存后以此余额为准，删除之前的流水将不再改变余额。")
     Buttons("取消", "保存", onDismiss) {
         try {
             onSave(c.updateBalance(balance, Repo.today))

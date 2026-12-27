@@ -14,7 +14,7 @@ data class Activation(val host: String, val token: String, val oid: String, val 
     companion object {
         fun parse(raw: String): Activation {
             val p = raw.trim().split("$")
-            require(raw.length <= 700 && p.size in 3..5 && p[0].equals("LPA:1", true) && (p.size < 5 || p[4] == "1")) { "不是支持的 eSIM 激活码" }
+            require(raw.length <= 700 && p.size in 3..5 && (p[0] == "1" || p[0].equals("LPA:1", true)) && (p.size < 5 || p[4] == "1")) { "不是支持的 eSIM 激活码" }
             return Activation(p[1], p[2], p.getOrElse(3) { "" }, p.size == 5).also { it.code() }
         }
     }

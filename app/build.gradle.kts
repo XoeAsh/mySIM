@@ -14,8 +14,8 @@ android {
         applicationId = "top.isld.mysim"
         minSdk = 26
         targetSdk = 36
-        versionCode = 20205
-        versionName = "2.2.0"
+        versionCode = 20206
+        versionName = "2.2.1"
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
@@ -36,7 +36,7 @@ android {
             signingConfig = signingConfigs.getByName("release").takeIf { it.storeFile != null } }
         // 独立的优化预览版，避免覆盖已有 QA。
         create("preview") { initWith(getByName("release")); applicationIdSuffix = ".preview"; manifestPlaceholders["label"] = "mySIM 预览"
-            versionNameSuffix = "-preview.4"; signingConfig = signingConfigs.getByName("debug"); matchingFallbacks += "release" }
+            versionNameSuffix = "-preview"; signingConfig = signingConfigs.getByName("debug"); matchingFallbacks += "release" }
         // 与正式版同样优化，但沿用测试版的包名和签名，用来试流畅度。
         create("qa") { initWith(getByName("release")); applicationIdSuffix = ".qa"; manifestPlaceholders["label"] = "mySIM QA"
             signingConfig = signingConfigs.getByName("debug"); matchingFallbacks += "release" }

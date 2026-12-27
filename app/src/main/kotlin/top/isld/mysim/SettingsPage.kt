@@ -154,7 +154,7 @@ fun BackupPage() {
                 SwitchPreference(checked = secrets, onCheckedChange = { secrets = it }, title = "包含 eSIM 激活信息", summary = "激活码、确认码等")
                 ArrowPreference(title = "导出全部卡片", summary = if (busy) "处理中…" else "${Repo.cards.size} 张", enabled = !busy && Repo.cards.isNotEmpty(), onClick = { if (encrypt) askNew = true else askPlain = true })
             }
-            Hint("新备份使用第 ${Backup.VERSION} 版格式，旧版 mySIM 无法读取。" + if (Repo.cards.any { it.isDemo }) "导出包含预览示例。" else "")
+            Hint("本次备份使用第 ${Backup.versionFor(Repo.cards)} 版格式。含充值保号流水的备份需要 mySIM 2.2.1 或更高版本。" + if (Repo.cards.any { it.isDemo }) "导出包含预览示例。" else "")
             Group("导入") {
                 ArrowPreference(title = "导入备份", summary = "支持旧版备份。只新增，跳过重复 ID 和 ICCID", enabled = !busy, onClick = { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) })
             }

@@ -69,11 +69,20 @@ data class Record(
     val after: Day? = null,
     /** 旧充值记录标记。 */
     val deposit: Boolean = false,
-    /** 从已有余额扣除。 */
+    /** 续期金额。正数扣款，负数充值保号，零不变。 */
     val debit: String = "0",
-    /** 手动校准余额后，旧扣款仅供查阅。 */
+    /** 手动校准余额后，旧余额变动仅供查阅。 */
     val debitApplied: Boolean = false,
-)
+    val initializedBalance: Boolean = false,
+) {
+    val isRecharge get() = debit.startsWith('-')
+    val title get() = if (isRecharge) "充值保号" else kind.label
+    val balanceChange get() = when {
+        isRecharge -> "+" + debit.drop(1)
+        debit != "0" -> "−$debit"
+        else -> null
+    }
+}
 
 data class Due(val label: String, val date: LocalDate)
 
@@ -157,9 +166,10 @@ data class Card(
 
     fun balanceAfter(debit: String): String {
         if (debit == "0") return balance
-        require(balance.isNotEmpty()) { "请先填写余额" }
-        val remaining = BigDecimal(balance) - BigDecimal(debit)
+        require(balance.isNotEmpty() || debit.startsWith('-')) { "请先填写余额再扣款" }
+        val remaining = BigDecimal(balance.ifEmpty { "0" }) - BigDecimal(debit)
         require(remaining.signum() >= 0) { "余额不足，请更新余额或调整扣款金额" }
+        require(remaining < BigDecimal.TEN.pow(10)) { "充值后余额超出上限" }
         return amount(remaining.toPlainString())
     }
 
@@ -170,11 +180,11 @@ data class Card(
         val from = requireNotNull(expiry) { "请先设置到期日" }
         val to = renewalDate(date, mode)
         require(to.year <= 9999) { "新到期日超出范围" }
-        require(to != from) { "到期日未变，本次不扣款" }
+        require(to != from) { "到期日未变，本次余额不变" }
         require(date >= start) { "续期日期不能早于持有日期" }
-        val debit = amount(deduction)
+        val debit = renewalAmount(deduction)
         val record = Record(kind = Kind.RENEW, date = date, note = note.trim(), before = from, after = to,
-            debit = debit, debitApplied = debit != "0")
+            debit = debit, debitApplied = debit != "0", initializedBalance = balance.isEmpty() && debit.startsWith('-'))
         return copy(expiry = to, records = records + record, balance = balanceAfter(debit),
             usageDate = if (debit == "0") usageDate else maxOf(usageDate ?: date, date))
     }
@@ -191,9 +201,15 @@ data class Card(
         val undo = saved.kind == Kind.RENEW && saved.after == expiry && saved.after != null &&
             (saved.before == null || saved.before >= start) &&
             records.lastOrNull { it.kind == Kind.RENEW } == saved
-        return copy(records = records.filterNot { it.id == saved.id },
-            expiry = if (undo) saved.before else expiry,
-            balance = if (saved.debitApplied) amount((BigDecimal(balance) + BigDecimal(saved.debit)).toPlainString()) else balance)
+        val remaining = records.filterNot { it.id == saved.id }
+        val restored = if (saved.debitApplied) {
+            val value = BigDecimal(balance) + BigDecimal(saved.debit)
+            require(value.signum() >= 0) { "余额不足以撤销这笔充值，请先撤销相关扣款或校准余额。" }
+            require(value < BigDecimal.TEN.pow(10)) { "撤销扣款后余额超出上限，请先校准余额。" }
+            if (saved.initializedBalance && value.signum() == 0 && remaining.none { it.debitApplied }) ""
+            else amount(value.toPlainString())
+        } else balance
+        return copy(records = remaining, expiry = if (undo) saved.before else expiry, balance = restored)
     }
 
     fun matches(query: String): Boolean {
@@ -223,6 +239,15 @@ data class Card(
             if (s.isEmpty()) return "0"
             require(Regex("[0-9]{1,10}(\\.[0-9]{1,2})?").matches(s)) { "金额请填非负数，最多 10 位整数、2 位小数" }
             return BigDecimal(s).let { if (it.signum() == 0) "0" else it.stripTrailingZeros().toPlainString() }
+        }
+
+        fun renewalAmount(value: String): String {
+            val s = value.trim().replace('−', '-').replace('－', '-')
+            if (s.isEmpty()) return "0"
+            require(Regex("[+-]?[0-9]{1,10}(\\.[0-9]{1,2})?").matches(s)) {
+                "请填写金额，最多 10 位整数、2 位小数"
+            }
+            return BigDecimal(s).stripTrailingZeros().toPlainString()
         }
 
         fun money(value: BigDecimal): String =

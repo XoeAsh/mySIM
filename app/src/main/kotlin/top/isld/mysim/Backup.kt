@@ -35,7 +35,11 @@ private data class Sealed(val format: String, val version: Int, val iterations: 
 data class ImportPlan(val fresh: List<Card>, val sameId: Int, val sameIccid: Int)
 
 object Backup {
-    const val VERSION = 5
+    const val VERSION = 6
+
+    // 没有充值保号流水时仍写第 5 版，方便与 2.2.0 互导。
+    fun versionFor(cards: List<Card>) = if (cards.any { card -> card.records.any { it.isRecharge } }) VERSION else 5
+
     const val MAX = 16 * 1024 * 1024
     private const val FORMAT = "mySIM"
     private const val SEALED = "mySIM-encrypted"
@@ -44,7 +48,7 @@ object Backup {
     /** [password] 为空时导出明文；[secrets] 为 false 时去掉激活信息。 */
     fun export(cards: List<Card>, password: String?, secrets: Boolean = true): String {
         val list = if (secrets) cards else cards.map { it.copy(host = "", token = "", oid = "", required = false, confirmation = "") }
-        val plain = JSON.encodeToString(Plain.serializer(), Plain(FORMAT, VERSION, list))
+        val plain = JSON.encodeToString(Plain.serializer(), Plain(FORMAT, versionFor(list), list))
         val text = if (password == null) plain else seal(plain, password)
         require(text.toByteArray().size <= MAX) { "备份超过 16 MiB" }
         return text
@@ -77,7 +81,7 @@ object Backup {
     fun decodeCard(item: JsonObject, version: Int): Card {
         if (version in 1..2) return legacy(item)
         if ("id" !in item) bad()
-        if (version == VERSION) {
+        if (version in 5..VERSION) {
             if (!item.keys.containsAll(listOf("renew", "fee", "renewalMode", "records"))) bad()
             return JSON.decodeFromJsonElement(Card.serializer(), item)
         }
@@ -126,7 +130,8 @@ object Backup {
         c.records.forEach {
             ok(listOfNotNull(it.before, it.after).all { date -> date.year in years })
             ok(canonical(it.amount) && it.note.length <= 500 && it.date.year in years && (!it.deposit || it.kind == Kind.TOPUP))
-            ok(canonical(it.debit) && (it.debit == "0" || it.kind == Kind.RENEW && it.amount == "0"))
+            ok(!it.initializedBalance || it.isRecharge)
+            ok(runCatching { Card.renewalAmount(it.debit) == it.debit }.getOrDefault(false) && (it.debit == "0" || it.kind == Kind.RENEW && it.amount == "0"))
         }
         val applied = c.records.filter { it.debitApplied }
         if (applied.isNotEmpty()) {

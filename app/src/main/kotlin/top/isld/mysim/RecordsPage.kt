@@ -12,6 +12,7 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -34,15 +35,11 @@ fun RecordsPage(id: String) {
         items(records, key = { it.id }) { r ->
             Group {
                 BasicComponent(
-                    title = r.kind.label + if (r.deposit) " · 存入余额" else "",
+                    title = r.title + if (r.deposit) " · 存入余额" else "",
                     summary = listOfNotNull(r.date.toString(), r.after?.let { "续至 $it" },
                         r.note.ifBlank { null }).joinToString(" · "),
                     endActions = {
-                        val amount = when {
-                            r.debit != "0" -> "−${r.debit}"
-                            r.amount != "0" -> r.amount
-                            else -> null
-                        }
+                        val amount = r.balanceChange ?: r.amount.takeUnless { it == "0" }
                         if (amount != null) Text("$amount ${card.currency}", style = MiuixTheme.textStyles.body2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantActions)
                     },
@@ -62,17 +59,26 @@ fun RecordsPage(id: String) {
         }
     }
     if (removing) {
-        val next = card.without(record)
+        val result = runCatching { card.without(record) }
+        val next = result.getOrNull()
+        if (next == null) {
+            OverlayDialog(show = true, title = "无法删除流水",
+                summary = result.exceptionOrNull()?.message, onDismissRequest = ::close) {
+                TextButton("知道了", ::close, sheetField)
+            }
+            return
+        }
         val message = buildList {
             if (next.expiry != card.expiry) add("到期日将恢复为 ${next.expiry ?: "长期有效"}。")
             else if (record.kind == Kind.RENEW) add("当前到期日不变。")
-            if (next.balance != card.balance) add("余额将变为 ${next.balance} ${card.currency}。")
-            else if (record.debit != "0") add("余额已校准，删除记录不会返还扣款。")
+            if (next.balance != card.balance) {
+                add(if (next.balance.isEmpty()) "余额将恢复为未填写。" else "余额将变为 ${next.balance} ${card.currency}。")
+            } else if (record.debit != "0") add("余额已校准，删除记录不会改变余额。")
         }.joinToString("").ifEmpty { "删除后无法恢复这条记录。" }
         Confirm(true, "删除这条流水？", message, "删除", ::close) { save(next, "已删除") }
         return
     }
-    Sheet(true, "编辑${record.kind.label}流水", ::close) {
+    Sheet(true, "编辑${record.title}流水", ::close) {
         var date by remember(record) { mutableStateOf(record.date) }
         var note by remember(record) { mutableStateOf(record.note) }
         Group {
@@ -80,12 +86,12 @@ fun RecordsPage(id: String) {
             if (record.amount != "0") Info("历史金额", "${record.amount} ${card.currency}")
             Info("原到期日", record.before?.toString())
             Info("续期后到期日", record.after?.toString())
-            if (record.debit != "0") Info("余额扣除", "${record.debit} ${card.currency}")
+            record.balanceChange?.let { Info("余额变动", "$it ${card.currency}") }
         }
         Field("备注", note, 500, sheetField) { note = it }
         val valid = date in card.start..Repo.today
         if (!valid) Hint("流水日期应在 ${card.start} 至今天之间。")
-        else if (record.kind == Kind.RENEW) Hint("修改记录日期不会重新计算到期日或扣款。")
+        else if (record.kind == Kind.RENEW) Hint("修改记录日期不会改变到期日或余额。")
         TextButton("删除这条流水", { removing = true }, sheetField,
             colors = ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error))
         Buttons("取消", "保存", ::close, enabled = valid && !Repo.writing) {

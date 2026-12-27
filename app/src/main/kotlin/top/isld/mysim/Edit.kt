@@ -151,7 +151,7 @@ fun EditPage(id: String) {
         val card = draft.checked()
         if (original != null && card.currency != original.currency) {
             require(original.records.none { it.amount != "0" || it.debit != "0" } && original.balance.isEmpty()) {
-                "已有余额或扣款记录，不能直接更换币种"
+                "已有余额或余额变动记录，不能直接更换币种"
             }
         }
         val same = if (card.iccid.isEmpty()) null else Repo.cards.firstOrNull { it.id != card.id && Backup.iccidKey(it.iccid) == Backup.iccidKey(card.iccid) }

@@ -93,7 +93,34 @@ class ModelTest {
         assertFalse(c.matches("999"))
     }
 
+    @Test fun rechargeAndUndo() {
+        val c = card("3", 30).copy(expiry = s, balance = "2.5")
+        val r = c.renewed(s, "-10.20")
+        val record = r.records.single()
+        assertEquals("12.7", r.balance)
+        assertEquals("+10.2", record.balanceChange)
+        assertEquals("充值保号", record.title)
+        assertEquals(s.plusDays(30), r.expiry)
+        assertEquals(c.fee, r.fee)
+        assertEquals("2.5", r.without(record).balance)
+        assertEquals("3", r.updateBalance("3", s).without(record).balance)
+        assertEquals("9.7", r.quickRenewed(s).balance)
+        assertFailsWith<IllegalArgumentException> { r.quickRenewed(s).without(record) }
+        val blank = c.copy(balance = "").renewed(s, "−9")
+        assertEquals("9", blank.balance)
+        assertEquals("", blank.without(blank.records.single()).balance)
+        assertEquals("0", Card.renewalAmount("-0.00"))
+        assertEquals("3", Card.renewalAmount("+3.00"))
+        for (bad in listOf("-", "--2", "-0.123", "-10000000000", "1E-5"))
+            assertFailsWith<IllegalArgumentException> { c.renewed(s, bad) }
+        assertFailsWith<IllegalArgumentException> { c.renewed(s, "-9999999999.99") }
+    }
+
     @Test fun activation() {
+        for (raw in listOf("1\$test.example\$ABC-123", "1\$test.example\$ABC\$\$1", "1\$test.example\$\$1.2.3"))
+            assertEquals("LPA:$raw", Activation.parse(raw).code())
+        for (bad in listOf("2\$test.example\$ABC", "1\$test.example\$ABC\$\$0", "1\$\$ABC", "1\$test.example\$a b"))
+            assertFailsWith<IllegalArgumentException> { Activation.parse(bad) }
         for (code in listOf("LPA:1\$test.example\$ABC-123", "LPA:1\$test.example\$ABC\$\$1", "LPA:1\$test.example\$\$1.2.3")) assertEquals(code, Activation.parse(code).code())
         for (bad in listOf("https://example.org", "LPA:1\$\$XYZ", "LPA:1\$test.example\$ABC\$\$2")) assertFailsWith<IllegalArgumentException> { Activation.parse(bad) }
     }
