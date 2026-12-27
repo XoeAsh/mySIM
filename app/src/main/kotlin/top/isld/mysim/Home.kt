@@ -149,7 +149,7 @@ private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
                     Metric("30 天内待办", cards.count { it.dueWithin(today, 30) }) { query = ""; filter = 1 }
                     Metric("已过期", cards.count { it.expired(today) }) { query = ""; filter = 2 }
                 }
-                ArrowPreference(title = "成本统计", onClick = onCost)
+                ArrowPreference(title = "单位时间成本", onClick = onCost)
             }
             if (cards.any { it.isDemo }) Hint("含预览示例，可在设置中移除")
             Repo.problem?.let { Hint(it) }

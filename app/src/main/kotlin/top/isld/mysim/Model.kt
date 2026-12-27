@@ -3,7 +3,6 @@ package top.isld.mysim
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
-import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 import kotlinx.serialization.KSerializer
@@ -25,16 +24,8 @@ const val PHYSICAL = "实体卡"
 
 /** 周期：正数为固定天数，负数为自然月数（-12 即一年）。 */
 object Cycle {
-    fun step(from: LocalDate, cycle: Int, times: Long = 1): LocalDate =
-        if (cycle > 0) from.plusDays(cycle * times) else from.plusMonths(-cycle * times)
-
-    /** [from, end] 内已开始的期数，开始当天即为第一期。月底按原始日期推算，不逐期漂移。 */
-    fun started(from: LocalDate, end: LocalDate, cycle: Int): Long {
-        if (end < from) return 0
-        if (cycle > 0) return ChronoUnit.DAYS.between(from, end) / cycle + 1
-        val k = ChronoUnit.MONTHS.between(YearMonth.from(from), YearMonth.from(end)) / -cycle
-        return if (step(from, cycle, k) > end) k else k + 1
-    }
+    fun step(from: LocalDate, cycle: Int): LocalDate =
+        if (cycle > 0) from.plusDays(cycle.toLong()) else from.plusMonths(-cycle.toLong())
 
     fun label(cycle: Int): String = when {
         cycle == 0 -> "未设置"
@@ -46,19 +37,15 @@ object Cycle {
     }
 }
 
-/** 从 [from] 起生效的资费。改价时追加一段，过去的成本不会跟着变。 */
 @Serializable
-data class Tariff(val from: Day, val fee: String = "0", val cycle: Int = -1, val anchor: Day? = null) {
-    // 仅改价时沿用原账单日，跨过短月仍按原周期计算。
-    fun started(day: LocalDate): Long {
-        if (day < from) return 0
-        val base = anchor ?: from
-        return Cycle.started(base, day, cycle) - Cycle.started(base, from.minusDays(1), cycle)
-    }
+enum class RenewalMode(val label: String) {
+    EXPIRY("从原到期日顺延"), TODAY("从操作当天起算")
 }
 
-@Serializable
-data class BillingChange(val from: Day, val previous: Boolean)
+/** 费率按 365 天、12 个月折合一年，展示时再舍入。 */
+enum class RateUnit(val label: String, val perYear: Long) {
+    DAY("日均", 365), MONTH("月均", 12), YEAR("年均", 1)
+}
 
 @Serializable
 enum class Kind(val label: String) { RENEW("续期"), KEEP("保号（历史）"), DELAY("续期（历史）"), TOPUP("充值"), OTHER("其他支出") }
@@ -73,9 +60,9 @@ data class Record(
     /** 续期前后的到期日。 */
     val before: Day? = null,
     val after: Day? = null,
-    /** 充值到余额，已由套餐扣费统计，避免再次计入消耗。旧流水保留原口径。 */
+    /** 旧充值记录标记。 */
     val deposit: Boolean = false,
-    /** 从已有余额扣除，不属于实付或额外成本。 */
+    /** 从已有余额扣除。 */
     val debit: String = "0",
     /** 手动校准余额后，旧扣款仅供查阅。 */
     val debitApplied: Boolean = false,
@@ -104,24 +91,17 @@ data class Card(
     val confirmation: String = "",
     val start: Day,
     val expiry: Day? = null,
-    /** 旧版周期和提醒仅供备份兼容。 */
     val renew: Int = -1,
-    val keep: Int = 0,
+    val renewalMode: RenewalMode = RenewalMode.EXPIRY,
+    val fee: String = "0",
     /** 提前提醒天数，-1 为关闭。 */
     val lead: Int = 7,
     val currency: String = "CNY",
-    val initial: String = "0",
-    val extra: String = "0",
-    /** 是否自动累计每期费用；切换时在 changes 中保留历史。 */
-    val auto: Boolean = true,
-    val tariffs: List<Tariff> = listOf(Tariff(start)),
     val balance: String = "",
     val plan: String = "",
     val data: String = "", // 仅保留旧备份的流量字段
     val usageDate: Day? = null,
     val records: List<Record> = emptyList(),
-    val changes: List<BillingChange> = emptyList(),
-    val keepLead: Int? = null,
     val keepMethod: String = "",
     val archived: Day? = null,
 ) {
@@ -152,80 +132,19 @@ data class Card(
         return due?.let { describe(it, day) } ?: "长期有效"
     }
 
-    // ---- 费用 ----
-    fun tariff(day: LocalDate): Tariff = tariffs.lastOrNull { it.from <= day } ?: tariffs.first()
-    /** 开关只影响之后的账期。同一天改回原值，撤销该次变更。 */
-    fun withBilling(enabled: Boolean, today: LocalDate): Card {
-        val past = changes.filter { it.from <= today }
-        val previous = billingOn(today)
-        val history = if (enabled == previous) past else past + BillingChange(today.plusDays(1), previous)
-        return copy(auto = enabled, changes = history)
+    fun rate(unit: RateUnit): BigDecimal {
+        val periods = if (renew > 0) 365L else 12L
+        val divisor = kotlin.math.abs(renew.toLong()) * unit.perYear
+        return (BigDecimal(fee) * BigDecimal(periods)).divide(BigDecimal(divisor), 16, RoundingMode.HALF_UP)
     }
-    fun billingOn(day: LocalDate) = changes.firstOrNull { it.from > day }?.previous ?: auto
-    fun periods(day: LocalDate): Long = segments(day).sumOf { it.second }
-    private fun segments(day: LocalDate): List<Pair<Tariff, Long>> {
-        val end = minOf(day, expiry ?: day, archived ?: day)
-        return tariffs.mapIndexed { index, t ->
-            val stop = minOf(end, tariffs.getOrNull(index + 1)?.from?.minusDays(1) ?: end)
-            var cursor = t.from
-            var count = 0L
-            for (change in changes) {
-                if (change.from <= cursor) continue
-                if (cursor > stop) break
-                val until = minOf(stop, change.from.minusDays(1))
-                if (change.previous) count += t.started(until) - t.started(cursor.minusDays(1))
-                cursor = until.plusDays(1)
-            }
-            if (cursor <= stop && auto) count += t.started(stop) - t.started(cursor.minusDays(1))
-            t to count
+
+    fun renewalDate(date: LocalDate, mode: RenewalMode = renewalMode): LocalDate {
+        val base = when (mode) {
+            RenewalMode.EXPIRY -> requireNotNull(expiry) { "请先设置到期日" }
+            RenewalMode.TODAY -> date
         }
+        return Cycle.step(base, renew)
     }
-
-    fun accrued(day: LocalDate): BigDecimal =
-        segments(day).fold(BigDecimal.ZERO) { sum, (t, n) -> sum + BigDecimal(t.fee) * BigDecimal(n) }
-    fun recorded(day: LocalDate, includeDeposits: Boolean = false): BigDecimal = records.fold(BigDecimal.ZERO) { sum, r ->
-        if (r.date > day || (!includeDeposits && r.deposit)) sum else sum + BigDecimal(r.amount)
-    }
-    private fun fixed(day: LocalDate) = if (day < start) BigDecimal.ZERO else BigDecimal(initial) + BigDecimal(extra)
-    fun cost(day: LocalDate): BigDecimal = fixed(day) + accrued(day) + recorded(day)
-    fun paid(day: LocalDate): BigDecimal = fixed(day) + recorded(day, includeDeposits = true)
-
-    /** 只折算周期费用；固定天数按每年 365 天折算。 */
-    fun rate(day: LocalDate, monthly: Boolean): String {
-        val t = tariff(day)
-        val (n, d) = if (t.cycle > 0) (if (monthly) 365L to 12L * t.cycle else 1L to t.cycle.toLong())
-        else (if (monthly) 1L to -t.cycle.toLong() else 12L to -365L * t.cycle)
-        return (BigDecimal(t.fee) * BigDecimal(n)).divide(BigDecimal(d), 2, RoundingMode.HALF_UP).toPlainString()
-    }
-
-    /** 下一个计费周期的开始日。 */
-    fun nextPeriod(day: LocalDate): LocalDate = tariff(day).let {
-        val base = it.anchor ?: it.from
-        val next = if (it.from > day) it.from else Cycle.step(base, it.cycle, Cycle.started(base, day, it.cycle))
-        minOf(next, tariffs.firstOrNull { t -> t.from > day }?.from ?: next)
-    }
-
-    /** 更正全部历史。 */
-    fun retariffAll(fee: String, cycle: Int) = copy(tariffs = listOf(Tariff(start, fee, cycle)))
-
-    /** 下期起生效，过去不变。尚未生效的旧改价会被替换。 */
-    fun retariffNext(fee: String, cycle: Int, day: LocalDate): Card {
-        val past = tariffs.filter { it.from <= day }
-        if (past.isEmpty()) return retariffAll(fee, cycle)
-        val current = past.last()
-        if (current.fee == fee && current.cycle == cycle) return copy(tariffs = past)
-        val anchor = if (cycle == current.cycle) current.anchor ?: current.from else null
-        return copy(tariffs = past + Tariff(copy(tariffs = past).nextPeriod(day), fee, cycle, anchor))
-    }
-
-    /** 持有日改变后，让首段资费重新从持有日开始。 */
-    fun restart(day: LocalDate): Card {
-        val first = tariffs.lastOrNull { it.from <= day } ?: tariffs.first()
-        return copy(start = day, tariffs = listOf(first.copy(from = day, anchor = null)) + tariffs.filter { it.from > day && it !== first })
-    }
-
-    // ---- 流水 ----
-    fun renewFrom(base: LocalDate): LocalDate = Cycle.step(base, tariff(base).cycle)
 
     fun balanceAfter(debit: String): String {
         if (debit == "0") return balance
@@ -235,9 +154,10 @@ data class Card(
         return amount(remaining.toPlainString())
     }
 
-    fun renewed(to: LocalDate, date: LocalDate, deduction: String, note: String = ""): Card {
+    fun renewed(date: LocalDate, deduction: String, note: String = "", mode: RenewalMode = renewalMode): Card {
         val from = requireNotNull(expiry) { "请先设置到期日" }
-        require(to > from && to.year <= 9999) { "新到期日须晚于原到期日" }
+        val to = renewalDate(date, mode)
+        require(to.year <= 9999 && to != from) { "请检查新到期日，续期后日期应有变化" }
         require(date >= start) { "续期日期不能早于持有日期" }
         val debit = amount(deduction)
         val record = Record(kind = Kind.RENEW, date = date, note = note.trim(), before = from, after = to,
@@ -293,7 +213,9 @@ data class Card(
             return BigDecimal(s).let { if (it.signum() == 0) "0" else it.stripTrailingZeros().toPlainString() }
         }
 
-        fun money(value: BigDecimal): String = value.setScale(2, RoundingMode.HALF_UP).toPlainString()
+        fun money(value: BigDecimal): String =
+            if (value.signum() > 0 && value < BigDecimal("0.005")) "< 0.01"
+            else value.setScale(2, RoundingMode.HALF_UP).toPlainString()
 
         fun hide(raw: String): String {
             val n = raw.filter { it in '0'..'9' }

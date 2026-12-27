@@ -35,6 +35,7 @@ private data class Sealed(val format: String, val version: Int, val iterations: 
 data class ImportPlan(val fresh: List<Card>, val sameId: Int, val sameIccid: Int)
 
 object Backup {
+    const val VERSION = 5
     const val MAX = 16 * 1024 * 1024
     private const val FORMAT = "mySIM"
     private const val SEALED = "mySIM-encrypted"
@@ -43,7 +44,7 @@ object Backup {
     /** [password] 为空时导出明文；[secrets] 为 false 时去掉激活信息。 */
     fun export(cards: List<Card>, password: String?, secrets: Boolean = true): String {
         val list = if (secrets) cards else cards.map { it.copy(host = "", token = "", oid = "", required = false, confirmation = "") }
-        val plain = JSON.encodeToString(Plain.serializer(), Plain(FORMAT, 4, list))
+        val plain = JSON.encodeToString(Plain.serializer(), Plain(FORMAT, VERSION, list))
         val text = if (password == null) plain else seal(plain, password)
         require(text.toByteArray().size <= MAX) { "备份超过 16 MiB" }
         return text
@@ -63,21 +64,33 @@ object Backup {
             FORMAT -> Unit
             else -> bad()
         }
-        if (version !in 1..4) bad()
+        if (version == null || version !in 1..VERSION) bad()
         val cards = try {
-            root["cards"]!!.jsonArray.map {
-                if (version == 1 || version == 2) legacy(it.jsonObject)
-                else {
-                    if ("id" !in it.jsonObject) bad()
-                    // 第 4 版完整写出资费与流水，避免把缺字段的旧数据按默认零资费接收。
-                    if (version == 4 && !it.jsonObject.keys.containsAll(listOf("tariffs", "records", "changes"))) bad()
-                    JSON.decodeFromJsonElement(Card.serializer(), it)
-                }
-            }
+            root["cards"]!!.jsonArray.map { decodeCard(it.jsonObject, version) }
         } catch (e: BadBackup) { throw e } catch (_: Exception) { bad() }
         cards.forEach(::check)
         if (cards.distinctBy { it.id }.size != cards.size) bad()
         return cards
+    }
+
+    /** 本地与导入共用迁移规则，旧版编辑页最后保存的资费作为当前设置。 */
+    fun decodeCard(item: JsonObject, version: Int): Card {
+        if (version in 1..2) return legacy(item)
+        if ("id" !in item) bad()
+        if (version == VERSION) {
+            if (!item.keys.containsAll(listOf("renew", "fee", "renewalMode", "records"))) bad()
+            return JSON.decodeFromJsonElement(Card.serializer(), item)
+        }
+        if (version !in 3..4) bad()
+        if (version == 4 && !item.keys.containsAll(listOf("tariffs", "records", "changes"))) bad()
+        val tariffs = item["tariffs"]?.jsonArray
+        val latest = tariffs?.lastOrNull()?.jsonObject
+        if (tariffs != null && latest == null) bad()
+        if (version == 4 && (latest == null || "cycle" !in latest || "fee" !in latest)) bad()
+        val cycle = latest?.get("cycle") ?: item["renew"] ?: JsonPrimitive(-1)
+        val fee = latest?.get("fee") ?: JsonPrimitive("0")
+        val migrated = JsonObject(item + mapOf("renew" to cycle, "fee" to fee))
+        return JSON.decodeFromJsonElement(Card.serializer(), migrated)
     }
 
     fun plan(incoming: List<Card>, local: List<Card>): ImportPlan {
@@ -104,18 +117,9 @@ object Backup {
         ok(Regex("[A-Z]{3}").matches(c.currency) && c.lead in Card.LEADS)
         val years = 1..9999
         ok(c.start.year in years && (c.expiry == null || (c.expiry >= c.start && c.expiry.year in years)))
-        ok(c.renew != 0 && c.renew in -1200..36500 && c.keep in -1200..36500)
-        ok((c.keepLead == null || c.keepLead in Card.LEADS) && c.keepMethod.length <= 120)
+        ok(c.renew != 0 && c.renew in -1200..36500 && c.keepMethod.length <= 120)
         ok(c.archived == null || c.archived >= c.start && c.archived.year in years)
-        ok(c.changes.all { it.from.year in years } && c.changes.zipWithNext().all { (a, b) -> a.from < b.from })
-        ok(c.tariffs.isNotEmpty() && c.tariffs.first().from == c.start && c.tariffs.zipWithNext().all { (a, b) -> a.from < b.from })
-        c.tariffs.forEach {
-            ok(it.from.year in years && it.cycle != 0 && it.cycle in -1200..36500 && canonical(it.fee))
-            val base = it.anchor
-            if (base != null) ok(base.year in years && base <= it.from &&
-                Cycle.step(base, it.cycle, Cycle.started(base, it.from, it.cycle) - 1) == it.from)
-        }
-        ok(canonical(c.initial) && canonical(c.extra) && (c.balance.isEmpty() || canonical(c.balance)))
+        ok(canonical(c.fee) && (c.balance.isEmpty() || canonical(c.balance)))
         c.records.forEach {
             ok(canonical(it.amount) && it.note.length <= 500 && it.date.year in years && (!it.deposit || it.kind == Kind.TOPUP))
             ok(canonical(it.debit) && (it.debit == "0" || it.kind == Kind.RENEW && it.amount == "0"))
@@ -149,8 +153,7 @@ object Backup {
             required = o["required"]?.jsonPrimitive?.booleanOrNull ?: false,
             start = start, expiry = s("expiry").ifEmpty { null }?.let(LocalDate::parse),
             renew = cycle, lead = o["lead"]?.jsonPrimitive?.intOrNull ?: 7,
-            currency = s("currency"), initial = Card.amount(s("initial")), extra = Card.amount(s("extra")),
-            tariffs = listOf(Tariff(start, Card.amount(s("fee")), cycle)),
+            currency = s("currency"), fee = Card.amount(s("fee")),
         )
     }
 

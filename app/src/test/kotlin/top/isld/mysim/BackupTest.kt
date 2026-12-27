@@ -10,8 +10,8 @@ class BackupTest {
     private val day = LocalDate.parse("2026-01-31")
     private val full = Card(
         start = day, carrier = "测试", iccid = "8900000000000000001", host = "test.example", token = "SECRET-1", confirmation = "4321",
-        expiry = day.plusDays(90), renew = 90, keep = 180, balance = "3.5", data = "2 GB", usageDate = day,
-        tariffs = listOf(Tariff(day, "10", -1), Tariff(day.plusMonths(1), "20", 30)),
+        expiry = day.plusDays(90), renew = 90, balance = "3.5", data = "2 GB", usageDate = day,
+        fee = "20", renewalMode = RenewalMode.TODAY,
         records = listOf(Record(kind = Kind.TOPUP, date = day, amount = "50", note = "首充")),
     )
 
@@ -32,8 +32,8 @@ class BackupTest {
 
     @Test fun readsLegacy() {
         val a = Backup.parse(old(1)).single()
-        assertEquals(-12, a.renew); assertEquals(Tariff(day, "15", -12), a.tariffs.single()); assertEquals("99 套餐", a.plan)
-        assertEquals("64.00", Card.money(a.cost(day)))
+        assertEquals(-12, a.renew); assertEquals("15", a.fee); assertEquals("99 套餐", a.plan)
+        assertEquals("1.25", Card.money(a.rate(RateUnit.MONTH)))
         val b = Backup.parse(old(2, ""","host":"test.example","token":"T","oid":"","required":true,"confirmation":"9"""")).single()
         assertEquals("LPA:1\$test.example\$T\$\$1", b.activation().code())
     }

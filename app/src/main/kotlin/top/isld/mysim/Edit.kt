@@ -6,7 +6,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -59,15 +58,12 @@ data class CycleInput(val count: String, val unit: Int) {
 
 /** 编辑中的草稿；旋转屏幕或进程被回收后可恢复。 */
 @Serializable
-private data class Draft(val card: Card, val fee: String, val bill: CycleInput)
+private data class Draft(val card: Card, val fee: String, val cycle: CycleInput)
 
 private val DraftSaver = Saver<Draft, String>({ JSON.encodeToString(Draft.serializer(), it) }, { JSON.decodeFromString(Draft.serializer(), it) })
 
-private fun draftOf(c: Card) = c.tariffs.last().let {
-    Draft(c, it.fee, CycleInput.of(it.cycle))
-}
+private fun draftOf(c: Card) = Draft(c, c.fee, CycleInput.of(c.renew))
 
-/** 校验并整理草稿；资费改动由调用方决定从何时生效。 */
 private fun Draft.checked(): Card {
     val split = if (card.dial.isBlank()) Dial.split(card.number) else null
     val dial = split?.first ?: Dial.normalize(card.dial)
@@ -77,8 +73,8 @@ private fun Draft.checked(): Card {
         number = split?.second ?: card.number.trim(), iso = if (card.iso in zones) card.iso else zones.singleOrNull().orEmpty(),
         iccid = card.iccid.filterNot { it.isWhitespace() }, eid = card.eid.filterNot { it.isWhitespace() },
         host = card.host.trim(), token = card.token.trim(), oid = card.oid.trim(), confirmation = card.confirmation.trim(), note = card.note.trim(),
-        currency = card.currency.trim().uppercase(), initial = Card.amount(card.initial), extra = Card.amount(card.extra),
-        plan = card.plan.trim(), keepMethod = card.keepMethod.trim(), keep = 0, keepLead = null,
+        currency = card.currency.trim().uppercase(), fee = Card.amount(fee), renew = cycle.value("续期周期"),
+        plan = card.plan.trim(), keepMethod = card.keepMethod.trim(),
     )
     require((c.name + c.carrier + c.number + c.iccid + c.host).isNotEmpty()) { "运营商、备注、号码、ICCID、SM-DP+ 地址至少填一项" }
     require(!c.number.startsWith("+") && (dial.isEmpty() || zones.isNotEmpty())) { "请检查号码及国际区号" }
@@ -88,7 +84,7 @@ private fun Draft.checked(): Card {
     require(c.expiry == null || c.expiry >= c.start) { "到期日不能早于持有日期" }
     require(c.records.none { it.date < c.start }) { "持有日期不能晚于已有流水" }
     if (c.host.isNotEmpty()) c.activation().code()
-    return if (c.start == c.tariffs.first().from) c else c.restart(c.start)
+    return c
 }
 
 @Composable
@@ -136,7 +132,6 @@ fun EditPage(id: String) {
     var leave by remember { mutableStateOf(false) }
     var twin by remember { mutableStateOf<Card?>(null) }
     var askTwin by remember { mutableStateOf(false) }
-    var askTariff by remember { mutableStateOf(false) }
     var slots by remember { mutableStateOf(emptyList<SimSlot>()) }
     var askSlot by remember { mutableStateOf(false) }
     var incoming by remember { mutableStateOf<Activation?>(null) }
@@ -152,11 +147,10 @@ fun EditPage(id: String) {
     LaunchedEffect(ui.scanned) { ui.scanned?.let { ui.scanned = null; receive(it) } }
     LaunchedEffect(ui.pickedLogo) { ui.pickedLogo?.let { autoLogoData = null; edit { copy(logo = it) }; ui.pickedLogo = null } }
 
-    // ---- 保存：查重 → 资费生效时间 → 写入 ----
+    // ---- 保存：查重 → 写入 ----
     fun commit(card: Card) {
         if (Repo.writing) return
-        val result = if (original == null) card else card.copy(auto = original.auto).withBilling(card.auto, Repo.today)
-        Repo.save(result) { ok ->
+        Repo.save(card) { ok ->
             if (ok) {
                 ui.back()
                 if (original == null) ui.open(Route.Detail(card.id))
@@ -165,26 +159,15 @@ fun EditPage(id: String) {
         }
     }
     fun attempt(block: () -> Unit) = try { block() } catch (e: IllegalArgumentException) { ui.toast(e.message ?: "请检查卡片信息") }
-    fun price(all: Boolean) = attempt {
-        val card = draft.checked(); val fee = Card.amount(draft.fee); val cycle = draft.bill.value("计费周期")
-        commit(if (all) card.retariffAll(fee, cycle) else card.retariffNext(fee, cycle, Repo.today))
-    }
     fun submit(ignoreTwin: Boolean = false) = attempt {
-        val card = draft.checked(); val fee = Card.amount(draft.fee); val cycle = draft.bill.value("计费周期")
+        val card = draft.checked()
         if (original != null && card.currency != original.currency) {
-            require(original.records.none { it.amount != "0" || it.debit != "0" } && original.tariffs.all { it.fee == "0" } &&
-                original.initial == "0" && original.extra == "0" && original.balance.isEmpty()) {
-                "已有费用或余额，不能直接更换历史币种"
+            require(original.records.none { it.amount != "0" || it.debit != "0" } && original.balance.isEmpty()) {
+                "已有余额或扣款记录，不能直接更换币种"
             }
         }
         val same = if (card.iccid.isEmpty()) null else Repo.cards.firstOrNull { it.id != card.id && Backup.iccidKey(it.iccid) == Backup.iccidKey(card.iccid) }
-        val latest = card.tariffs.last()
-        when {
-            same != null && !ignoreTwin -> { twin = same; askTwin = true }
-            latest.fee == fee && latest.cycle == cycle -> commit(card)
-            original == null || card.start == Repo.today -> commit(card.retariffAll(fee, cycle))
-            else -> askTariff = true
-        }
+        if (same != null && !ignoreTwin) { twin = same; askTwin = true } else commit(card)
     }
     fun close() { if (Repo.writing) return; if (draft == initial) ui.back() else leave = true }
     BackHandler { close() }
@@ -246,7 +229,7 @@ fun EditPage(id: String) {
             Group("有效期与续期") {
                 DateRow("持有日期", c.start) { edit { copy(start = it) } }
                 SwitchPreference(checked = c.expiry != null, onCheckedChange = { on ->
-                    val cycle = runCatching { draft.bill.value("计费周期") }.getOrDefault(-1)
+                    val cycle = runCatching { draft.cycle.value("续期周期") }.getOrDefault(-1)
                     edit { copy(expiry = if (on) original?.expiry ?: Cycle.step(maxOf(start, Repo.today), cycle) else null) }
                 }, title = "有到期日", summary = "关闭表示长期有效")
                 if (c.expiry != null) {
@@ -254,22 +237,17 @@ fun EditPage(id: String) {
                     Choice("到期提醒", Card.LEAD_LABELS, Card.LEADS.indexOf(c.lead)) {
                         edit { copy(lead = Card.LEADS[it]) }
                     }
+                    Choice("续期方式", RenewalMode.entries.map { it.label }, c.renewalMode.ordinal) { index ->
+                        edit { copy(renewalMode = RenewalMode.entries[index]) }
+                    }
                 }
             }
             if (c.expiry != null) {
                 Field("续期方式备注，如发短信、充值", c.keepMethod, 120) { edit { copy(keepMethod = it) } }
             }
-        }
-        item("cost") {
-            Group("费用") {
-                SwitchPreference(checked = c.auto, onCheckedChange = { edit { copy(auto = it) } }, title = "自动累计周期费用", summary = if (original == null) "关闭后不自动计入套餐扣费" else "修改后从明天开始的账期生效，保留已计费用")
-            }
+            CycleField("续期周期", draft.cycle) { draft = draft.copy(cycle = it) }
             Field("币种代码，如 CNY", c.currency, 3) { edit { copy(currency = it) } }
-            Field("购卡费", c.initial, 14, type = KeyboardType.Decimal) { edit { copy(initial = it) } }
-            Field("额外支出", c.extra, 14, type = KeyboardType.Decimal) { edit { copy(extra = it) } }
             Field("每期费用", draft.fee, 14, type = KeyboardType.Decimal) { draft = draft.copy(fee = it) }
-            CycleField(if (c.expiry == null) "计费周期" else "计费与续期周期", draft.bill) { draft = draft.copy(bill = it) }
-            Hint("持有当天计入首期。如果购卡费已包含首期，请不要重复填写。")
         }
         if (c.type == ESIM) item("esim") {
             Group("eSIM 激活信息 · 选填") {
@@ -301,13 +279,6 @@ fun EditPage(id: String) {
     Confirm(leave, "放弃编辑？", "本次修改不会保存。", "放弃", { leave = false }, ui::back)
     Confirm(askTwin, "ICCID 已存在", "“${twin?.title}”使用了相同的 ICCID，可能是同一张卡。", "仍然保存", { askTwin = false }) { submit(true) }
     Confirm(askReplace, "替换激活信息？", "原来的激活信息和确认码会被替换。", "替换", { askReplace = false }) { incoming?.let(::fill) }
-    OverlayDialog(show = askTariff, title = "新资费从何时生效？", summary = "从下期生效不会改变过去的成本；更正全部历史会按新资费重算。", onDismissRequest = { askTariff = false }) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            TextButton("从下期生效", { askTariff = false; price(false) }, Modifier.fillMaxWidth(), colors = ButtonDefaults.textButtonColorsPrimary())
-            TextButton("更正全部历史", { askTariff = false; price(true) }, Modifier.fillMaxWidth())
-            TextButton("取消", { askTariff = false }, Modifier.fillMaxWidth())
-        }
-    }
     OverlayDialog(show = askSlot, title = "选择要读取的卡", summary = "会更新能读到的资料，不会自动保存。", onDismissRequest = { askSlot = false }) {
         Column {
             slots.forEach { slot ->

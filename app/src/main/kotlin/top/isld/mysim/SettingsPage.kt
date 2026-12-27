@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
@@ -149,7 +150,7 @@ fun BackupPage() {
                 SwitchPreference(checked = secrets, onCheckedChange = { secrets = it }, title = "包含 eSIM 激活信息", summary = "激活码、确认码等")
                 ArrowPreference(title = "导出全部卡片", summary = if (busy) "处理中…" else "${Repo.cards.size} 张", enabled = !busy && Repo.cards.isNotEmpty(), onClick = { if (encrypt) askNew = true else askPlain = true })
             }
-            Hint("新备份使用第 4 版格式，旧版 mySIM QA 无法读取。" + if (Repo.cards.any { it.isDemo }) "导出包含预览示例。" else "")
+            Hint("新备份使用第 ${Backup.VERSION} 版格式，旧版 mySIM 无法读取。" + if (Repo.cards.any { it.isDemo }) "导出包含预览示例。" else "")
             Group("导入") {
                 ArrowPreference(title = "导入备份", summary = "支持旧版备份。只新增，跳过重复 ID 和 ICCID", enabled = !busy, onClick = { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) })
             }
@@ -183,30 +184,35 @@ private fun PasswordDialog(show: Boolean, title: String, create: Boolean, onDism
 fun CostPage() {
     val ui = LocalUi.current
     val today = Repo.today
-    val groups = remember(Repo.cards, today) {
-        Repo.cards.map { it to it.cost(today) }.groupBy { it.first.currency }
+    var unit by rememberSaveable { mutableStateOf(RateUnit.MONTH) }
+    val groups = remember(Repo.cards, today, unit) {
+        Repo.cards.filter { it.archived == null && !it.expired(today) && it.start <= today }
+            .map { it to it.rate(unit) }.groupBy { it.first.currency }
             .toSortedMap().mapValues { (_, rows) -> rows.sortedByDescending { it.second } }
     }
-    ListPage("成本统计", ui::back, gap = 0.dp) {
+    ListPage("单位时间成本", ui::back) {
         item {
-            Group("累计") {
-                if (groups.isEmpty()) BasicComponent(title = "还没有卡片")
-                groups.forEach { (unit, rows) ->
-                    BasicComponent(title = unit, summary = "${rows.size} 张卡", endActions = {
+            TabRow(RateUnit.entries.map { it.label }, unit.ordinal, { unit = RateUnit.entries[it] },
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp))
+        }
+        if (groups.isEmpty()) item { Hint("暂无有效卡片") }
+        groups.forEach { (currency, rows) ->
+            item(key = currency) {
+                Group("$currency · ${rows.size} 张卡") {
+                    BasicComponent(title = "${unit.label}费用", endActions = {
                         Text(Card.money(rows.sumOf { it.second }), style = MiuixTheme.textStyles.title4)
                     })
                 }
             }
-            Hint("包括购卡费、额外支出、已计周期费用和支出流水。不同币种分开统计，充入余额的充值不重复计算。")
-        }
-        items(groups.values.flatten(), key = { it.first.id }) { (c, cost) ->
-            val t = c.tariff(today)
-            Group {
-                ArrowPreference(title = c.title, summary = if (c.archived != null) "已归档" else
-                    "${Cycle.label(t.cycle)} ${t.fee} · 月均 ${c.rate(today, true)} · 日均 ${c.rate(today, false)}", endActions = {
-                    Text("${c.currency} ${Card.money(cost)}", style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantActions)
-                }, onClick = { ui.open(Route.Detail(c.id)) })
+            items(rows, key = { it.first.id }) { (card, rate) ->
+                Group {
+                    ArrowPreference(title = card.title, startAction = { Logo(card.logo) },
+                        summary = card.plan.ifBlank { null }, endActions = {
+                            Text(Card.money(rate), style = MiuixTheme.textStyles.body2)
+                        }, onClick = { ui.open(Route.Detail(card.id)) })
+                }
             }
         }
+        if (groups.isNotEmpty()) item { Hint("仅统计有效且未归档的卡片。按一年 365 天、12 个月折算，按币种分别汇总。") }
     }
 }

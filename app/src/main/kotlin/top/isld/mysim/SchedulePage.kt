@@ -1,20 +1,11 @@
 package top.isld.mysim
 
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -23,42 +14,19 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun SchedulePage(padding: PaddingValues) {
     val ui = LocalUi.current
     val today = Repo.today
-    val events = remember(Repo.cards, today) { agenda(Repo.cards, today) }
-    var filter by rememberSaveable { mutableIntStateOf(0) }
-    val shown = remember(events, filter) {
-        events.filter { when (filter) {
-            1 -> it.due.label == "到期"
-            2 -> it.fee != null
-            else -> true
-        } }.groupBy { it.section(today) }
-    }
-    val forecast = remember(events) {
-        events.filter { it.fee != null }.groupBy { it.card.currency }.toSortedMap()
-            .map { (unit, list) -> "$unit ${Card.money(list.sumOf { it.fee!! })}" }.joinToString("   ·   ")
-    }
+    val shown = remember(Repo.cards, today) { agenda(Repo.cards, today).groupBy { it.section(today) } }
     ListPage("日程", outer = padding) {
-        item {
-            Group {
-                ArrowPreference(title = "未来 30 天预计扣费", summary = forecast.ifBlank { "暂无自动扣费" },
-                    onClick = { ui.open(Route.Costs) })
-            }
-            TabRow(listOf("全部", "到期", "扣费"), filter, { filter = it },
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp))
-        }
-        if (shown.isEmpty()) item { Hint("未来 30 天没有这类日程") }
+        if (shown.isEmpty()) item { Hint("没有逾期或未来 30 天到期的卡片") }
         shown.forEach { (title, rows) ->
             item { SmallTitle("$title  ·  ${rows.size}") }
             items(rows, key = { "${it.card.id}:${it.due.label}:${it.due.date}" }) { event ->
                 val c = event.card
                 val d = event.due.date
-                val action = when (event.due.label) {
-                    "扣费" -> "预计扣费"
-                    else -> c.keepMethod.ifBlank { if (d < today) "已到期" else "到期日" }
-                }
+                val action = c.keepMethod.ifBlank { c.renewalMode.label }
                 Group {
                     BasicComponent(title = c.title, summary = "${d.monthValue} 月 ${d.dayOfMonth} 日 · $action",
                         onClick = { ui.open(Route.Detail(c.id)) }, endActions = {
-                            Text(event.fee?.let { "${c.currency} ${Card.money(it)}" } ?: event.due.label,
+                            Text(c.status(today),
                                 color = if (d < today) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary,
                                 style = MiuixTheme.textStyles.body2)
                         })

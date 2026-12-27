@@ -84,11 +84,11 @@ object Repo {
         val bad = mutableListOf<JsonElement>()
         val ids = mutableSetOf<String>()
         val root = JSON.parseToJsonElement(file.readFully().decodeToString()).jsonObject
-        require(root["version"].toString() in listOf("3", "4"))
+        val version = root["version"].toString().toInt()
+        require(version in 3..Backup.VERSION)
         for (item in root["cards"]!!.jsonArray) {
             runCatching {
-                require("id" in item.jsonObject)
-                val card = JSON.decodeFromJsonElement(Card.serializer(), item)
+                val card = Backup.decodeCard(item.jsonObject, version)
                 Backup.check(card)
                 require(ids.add(card.id))
                 card
@@ -117,7 +117,7 @@ object Repo {
                     next.forEach(Backup::check)
                     require(next.distinctBy { it.id }.size == next.size)
                     val root = JsonObject(mapOf(
-                        "format" to JsonPrimitive("mySIM"), "version" to JsonPrimitive(4),
+                        "format" to JsonPrimitive("mySIM"), "version" to JsonPrimitive(Backup.VERSION),
                         "cards" to JsonArray(next.map { JSON.encodeToJsonElement(Card.serializer(), it) } + broken),
                     ))
                     val bytes = root.toString().toByteArray()

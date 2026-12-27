@@ -69,7 +69,6 @@ fun DetailPage(id: String) {
     var archive by remember { mutableStateOf(false) }
     var delete by remember { mutableStateOf(false) }
     var renew by remember { mutableStateOf(false) }
-    var add by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf<Record?>(null) }
     var editRecord by remember { mutableStateOf(false) }
     var remove by remember { mutableStateOf(false) }
@@ -94,7 +93,6 @@ fun DetailPage(id: String) {
                 if (c.expiry != null) ArrowPreference(title = "记录续期",
                     summary = listOf("到期日 ${c.expiry}", c.keepMethod).filter { it.isNotBlank() }.joinToString(" · "),
                     onClick = { renew = true }, holdDownState = renew)
-                ArrowPreference(title = "记录充值或支出", onClick = { add = true })
                 ArrowPreference(title = "更新余额", summary = c.balance.takeIf { it.isNotEmpty() }?.let { "$it ${c.currency}" }
                     ?: "未填写", onClick = { usage = true }, holdDownState = usage)
             }
@@ -103,21 +101,13 @@ fun DetailPage(id: String) {
                 Info("持有日期", "${c.start} · 已持有 ${c.held(today)} 天")
                 Info("到期日期", c.expiry?.toString() ?: "长期有效")
                 if (c.expiry != null) {
-                    Info("计费与续期周期", Cycle.label(c.tariff(c.expiry).cycle))
+                    Info("续期方式", c.renewalMode.label)
                     Info("续期方式备注", c.keepMethod)
                     if (c.archived == null) Info("到期提醒", Card.LEAD_LABELS[Card.LEADS.indexOf(c.lead)])
                 }
+                Info("续期周期", Cycle.label(c.renew))
+                Info("每期费用", "${c.fee} ${c.currency}")
                 if (c.archived != null) Info("归档日期", c.archived.toString())
-            }
-            Group("成本 · ${c.currency}") {
-                val t = c.tariff(today)
-                Info("累计成本", Card.money(c.cost(today)))
-                Info("已记录实付", Card.money(c.paid(today)))
-                Info("购卡费 / 额外支出", "${c.initial} / ${c.extra}")
-                Info("周期费用", "${Cycle.label(t.cycle)} ${t.fee} · 已计 ${c.periods(today)} 期，共 ${Card.money(c.accrued(today))}" + if (!c.auto) " · 自动累计已关" else "")
-                c.tariffs.filter { it.from > today }.forEach { Info("${it.from} 起", "${Cycle.label(it.cycle)} ${it.fee}") }
-                Info("计入成本的流水", Card.money(c.recorded(today)))
-                Info("周期折算", "月均 ${c.rate(today, true)} · 日均 ${c.rate(today, false)}")
             }
         }
         if (c.records.isNotEmpty()) {
@@ -153,14 +143,13 @@ fun DetailPage(id: String) {
 
     val restoring = c.archived != null
     Confirm(archive, if (restoring) "恢复卡片？" else "归档卡片？",
-        if (restoring) "恢复后将重新启用提醒，并按原规则补算有效期内的周期费用。" else "保留资料和历史费用，暂停提醒与计费。可在设置中恢复。",
+        if (restoring) "恢复后将重新启用到期提醒，并纳入单位时间成本统计。" else "保留卡片资料和记录，暂停提醒并从统计中移除。可在设置中恢复。",
         if (restoring) "恢复" else "归档", { archive = false }) {
         save(c.copy(archived = if (restoring) null else today), if (restoring) "已恢复" else "已归档") { ui.back() }
     }
     if (c.expiry != null) RenewSheet(renew, c, c.expiry, { renew = false }) {
         save(it, "已续期至 ${it.expiry}") { renew = false }
     }
-    RecordSheet(add, c, { add = false }) { save(it, "已记录") { add = false } }
     UsageSheet(usage, c, { usage = false }) { save(it, "已更新") { usage = false } }
     Confirm(delete, "删除卡片？", "本机记录、流水和对应提醒都会被移除，无法恢复。", "删除", { delete = false }) {
         Repo.remove(c.id) { ok -> if (ok) { ui.home(); ui.toast("已删除") } else ui.toast("删除失败") }
@@ -227,89 +216,56 @@ private fun RenewSheet(show: Boolean, c: Card, expiry: LocalDate, onDismiss: () 
     Sheet(show, "记录续期", onDismiss) {
         val ui = LocalUi.current
         val today = Repo.today
-        val fromExpiry = c.renewFrom(expiry)
-        var mode by remember(expiry) { mutableIntStateOf(if (fromExpiry < today) 1 else 0) }
-        var custom by remember(expiry) { mutableStateOf(c.renewFrom(maxOf(expiry, today))) }
+        var mode by remember(expiry, c.renewalMode) { mutableStateOf(c.renewalMode) }
         var debit by remember { mutableStateOf("") }
         var note by remember { mutableStateOf("") }
-        val base = if (mode == 1) today else expiry
-        val to = if (mode == 2) custom else c.renewFrom(base)
+        val to = c.renewalDate(today, mode)
+        val base = if (mode == RenewalMode.EXPIRY) expiry else today
         Group {
             Info("原到期日", expiry.toString())
             Info("续期方式备注", c.keepMethod)
-            Choice("计算方式", listOf("从原到期日", "从今天", "自选日期"), mode,
-                summary = if (mode == 2) null else Cycle.label(c.tariff(base).cycle)) { mode = it }
-            if (mode == 2) DateRow("新到期日", custom) { custom = it }
-            else Info("新到期日", if (to < today) "$to（仍已过期）" else to.toString())
+            Choice("本次续期方式", RenewalMode.entries.map { it.label }, mode.ordinal,
+                summary = "起算日 $base · ${Cycle.label(c.renew)}") { mode = RenewalMode.entries[it] }
+            Info("新到期日", if (to < today) "$to（仍已过期）" else to.toString())
             Info("当前余额", if (c.balance.isBlank()) "未填写" else "${c.balance} ${c.currency}")
         }
+        if (to < expiry) Hint("按今天起算会缩短有效期，原到期日为 $expiry。")
+        if (to == expiry) Hint("新旧到期日相同，本次不会扣款。")
         if (c.balance.isNotBlank()) {
             Field("从余额扣除 · 留空不扣款", debit, 14, wide, KeyboardType.Decimal) { debit = it }
             if (debit.isNotBlank()) {
                 val preview = runCatching { c.balanceAfter(Card.amount(debit)) }
-                Hint(preview.fold({ "扣款后余额 $it ${c.currency}，不重复计入成本。" }, { it.message ?: "请检查金额" }))
+                Hint(preview.fold({ "扣款后余额 $it ${c.currency}。" }, { it.message ?: "请检查金额" }))
             }
         } else Hint("如需扣款，请先在卡片详情中更新余额。")
         Field("备注 · 可空", note, 500, wide) { note = it }
-        Buttons("取消", "确认续期", onDismiss, enabled = !Repo.writing) {
-            try { onSave(c.renewed(to, today, debit, note)) }
+        Buttons("取消", if (to < expiry) "确认缩短有效期" else "确认续期", onDismiss, enabled = !Repo.writing && to != expiry) {
+            try { onSave(c.renewed(today, debit, note, mode)) }
             catch (e: IllegalArgumentException) { ui.toast(e.message ?: "请检查日期和金额") }
         }
     }
-
-@Composable
-private fun RecordSheet(show: Boolean, c: Card, onDismiss: () -> Unit, onSave: (Card) -> Unit) = Sheet(show, "添加流水", onDismiss) {
-    val ui = LocalUi.current
-    val kinds = listOf(Kind.TOPUP, Kind.OTHER)
-    var kind by remember { mutableStateOf(Kind.TOPUP) }
-    var deposit by remember { mutableStateOf(c.auto) }
-    var date by remember { mutableStateOf(Repo.today) }
-    var amount by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
-    Group {
-        Choice("类型", kinds.map { it.label }, kinds.indexOf(kind)) { kind = kinds[it] }
-        DateRow("日期", date) { date = it }
-        if (kind == Kind.TOPUP) SwitchPreference(checked = deposit, onCheckedChange = { deposit = it },
-            title = "充值到余额", summary = "只记实付，避免与自动扣费重复。余额仍需手动更新。")
-    }
-    Field("金额 · ${c.currency} · 可空", amount, 14, wide, KeyboardType.Decimal) { amount = it }
-    Field("备注 · 可空", note, 500, wide) { note = it }
-    Buttons("取消", "保存", onDismiss) {
-        try {
-            require(date >= c.start) { "流水不能早于持有日期" }
-            require(date <= Repo.today) { "日期不能晚于今天" }
-            onSave(c.copy(records = c.records + Record(kind = kind, date = date, amount = Card.amount(amount), note = note.trim(), deposit = kind == Kind.TOPUP && deposit)))
-        } catch (e: IllegalArgumentException) { ui.toast(e.message ?: "请检查输入") }
-    }
-}
 
 @Composable
 private fun RecordEditor(show: Boolean, record: Record, card: Card, close: () -> Unit, delete: () -> Unit, onSave: (Card) -> Unit) =
     Sheet(show, "编辑${record.kind.label}流水", close) {
         val ui = LocalUi.current
         var date by remember(record) { mutableStateOf(record.date) }
-        var amount by remember(record) { mutableStateOf(record.amount) }
         var note by remember(record) { mutableStateOf(record.note) }
-        var deposit by remember(record) { mutableStateOf(record.deposit) }
         Group {
             DateRow("日期", date) { date = it }
-            if (record.kind == Kind.TOPUP) SwitchPreference(
-                checked = deposit, onCheckedChange = { deposit = it }, title = "充值到余额",
-                summary = "只记实付，避免与自动扣费重复。余额仍需手动更新。"
-            )
+            if (record.amount != "0") Info("历史金额", "${record.amount} ${card.currency}")
             if (record.kind == Kind.RENEW) {
                 Info("续期后到期日", record.after?.toString())
                 if (record.debit != "0") Info("余额扣除", "${record.debit} ${card.currency}")
             }
         }
-        if (record.kind == Kind.TOPUP || record.kind == Kind.OTHER || record.amount != "0") Field("金额 · ${card.currency}", amount, 14, wide, KeyboardType.Decimal) { amount = it }
         Field("备注", note, 500, wide) { note = it }
         if (record.kind == Kind.RENEW) Hint("修改记录日期不会重新计算到期日或扣款。")
         TextButton("删除这条流水", delete, wide, colors = ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error))
         Buttons("取消", "保存", close) {
             try {
                 require(date in card.start..Repo.today) { "流水日期应在持有日至今天之间" }
-                val next = record.copy(date = date, amount = Card.amount(amount), note = note.trim(), deposit = deposit)
+                val next = record.copy(date = date, note = note.trim())
                 onSave(card.copy(records = card.records.map { if (it.id == next.id) next else it }))
             } catch (e: IllegalArgumentException) { ui.toast(e.message ?: "请检查输入") }
         }
@@ -320,7 +276,7 @@ private fun UsageSheet(show: Boolean, c: Card, onDismiss: () -> Unit, onSave: (C
     val ui = LocalUi.current
     var balance by remember { mutableStateOf(c.balance) }
     Field("余额 · ${c.currency}", balance, 14, wide, KeyboardType.Decimal) { balance = it }
-    Hint("只作记录，不计入成本。")
+    Hint("续期时可选择从余额中扣款。")
     Buttons("取消", "保存", onDismiss) {
         try {
             onSave(c.updateBalance(balance, Repo.today))
