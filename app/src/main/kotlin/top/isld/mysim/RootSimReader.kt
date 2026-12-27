@@ -41,30 +41,37 @@ internal object RootSimReader {
         try {
             val script = context.assets.open("read-telephony.sh").bufferedReader().use { it.readText() }
             val transfer = File(dir, "transfer")
-            val process = try {
-                ProcessBuilder("su", "-c", script).redirectOutput(transfer)
-                    .redirectError(File("/dev/null")).start()
-            } catch (_: java.io.IOException) {
-                throw Failure("无法启动 su，已切回普通读卡", denied = true)
-            }
-            try {
-                process.outputStream.close()
-                if (!process.waitFor(45, TimeUnit.SECONDS)) throw Failure("Root 授权或读取超时，请重试")
-                when (process.exitValue()) {
-                    0 -> Unit
-                    41 -> throw Failure("没有找到可读取的系统电话数据库")
-                    42 -> throw Failure("数据库过大或复制失败，请检查 Root 权限")
-                    43 -> throw Failure("读卡时系统正在更新数据库，请稍后重试")
-                    else -> throw Failure("未取得 Root 权限，已切回普通读卡", denied = true)
-                }
-            } finally {
-                if (process.isAlive) process.destroyForcibly()
+            // Android 可给应用单独的挂载命名空间。UID 为 0 时也可能看不到电话提供程序。
+            // 只有普通 su 找不到文件时，才用 KernelSU / Magisk 的全局挂载选项重试。
+            val code = copyDatabase(listOf("su", "-c", script), transfer)
+            val result = if (code == 41) copyDatabase(listOf("su", "-M", "-c", script), transfer) else code
+            when (result) {
+                0 -> Unit
+                42 -> throw Failure("数据库过大或复制失败，请检查 Root 权限")
+                43 -> throw Failure("读卡时系统正在更新数据库，请稍后重试")
+                else -> if (code == 41) throw Failure("没有找到可读取的系统电话数据库")
+                    else throw Failure("未取得 Root 权限，已切回普通读卡", denied = true)
             }
             transfer.inputStream().buffered().use { unpack(it, dir) }
             transfer.delete()
             return query(File(dir, "telephony.db"))
         } finally {
             clear(context)
+        }
+    }
+
+    private fun copyDatabase(command: List<String>, transfer: File): Int {
+        val process = try {
+            ProcessBuilder(command).redirectOutput(transfer).redirectError(File("/dev/null")).start()
+        } catch (_: java.io.IOException) {
+            throw Failure("无法启动 su，已切回普通读卡", denied = true)
+        }
+        try {
+            process.outputStream.close()
+            if (!process.waitFor(45, TimeUnit.SECONDS)) throw Failure("Root 授权或读取超时，请重试")
+            return process.exitValue()
+        } finally {
+            if (process.isAlive) process.destroyForcibly()
         }
     }
 
