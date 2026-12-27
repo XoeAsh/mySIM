@@ -14,8 +14,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -24,19 +26,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val UNITS = listOf("天", "个月", "年")
 
@@ -86,6 +86,7 @@ private fun Draft.checked(): Card {
     require(Regex("[A-Z]{3}").matches(c.currency)) { "币种请填写三位字母，如 CNY" }
     require(c.start <= Repo.today) { "持有日期不能晚于今天" }
     require(c.expiry == null || c.expiry >= c.start) { "到期日不能早于持有日期" }
+    require(c.records.none { it.date < c.start }) { "持有日期不能晚于已有流水" }
     if (c.host.isNotEmpty()) c.activation().code()
     return if (c.start == c.tariffs.first().from) c else c.restart(c.start)
 }
@@ -94,13 +95,43 @@ private fun Draft.checked(): Card {
 fun EditPage(id: String) {
     val ui = LocalUi.current
     val context = LocalContext.current
+    val assets = context.assets
     val scope = rememberCoroutineScope()
     val original = remember { Repo.find(id) }
-    val initial = remember { draftOf(original ?: Card(start = Repo.today)) }
+    val newId = rememberSaveable { java.util.UUID.randomUUID().toString() }
+    val initial = remember { draftOf(original ?: Card(id = newId, start = Repo.today)) }
     var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf(initial) }
     val c = draft.card
     fun edit(change: Card.() -> Card) { draft = draft.copy(card = draft.card.change()) }
+    var autoLogoData by remember { mutableStateOf<String?>(null) }
+    val latestDraft by rememberUpdatedState(draft)
+    val latestAutoLogo by rememberUpdatedState(autoLogoData)
+    val logoIndex by produceState<List<LogoPreset>?>(null, assets) {
+        value = withContext(Dispatchers.IO) {
+            assets.open("operator_logos.tsv").bufferedReader().useLines { LogoIndex.read(it) }
+        }
+    }
+    LaunchedEffect(c.carrier, logoIndex) {
+        val carrier = c.carrier.trim()
+        if (carrier.isBlank() || logoIndex == null) return@LaunchedEffect
+        delay(450)
+        val current = latestDraft.card
+        val previousAuto = latestAutoLogo
+        if (current.carrier.trim() != carrier || (current.logo.isNotEmpty() && current.logo != previousAuto)) return@LaunchedEffect
+        val match = LogoIndex.bestMatch(logoIndex.orEmpty(), carrier, current.iso) ?: return@LaunchedEffect
+        val encoded = withContext(Dispatchers.IO) {
+            runCatching {
+                java.util.Base64.getEncoder().encodeToString(assets.open("operator_logos/${match.file}").use { it.readBytes() })
+            }.getOrNull()
+        } ?: return@LaunchedEffect
+        val latest = latestDraft.card
+        if (latest.carrier.trim() == carrier && (latest.logo.isEmpty() || latest.logo == latestAutoLogo)) {
+            autoLogoData = encoded
+            edit { copy(logo = encoded) }
+        }
+    }
 
+    var simUpdate by remember { mutableStateOf<Card?>(null) }
     var reveal by remember { mutableStateOf(false) }
     var leave by remember { mutableStateOf(false) }
     var twin by remember { mutableStateOf<Card?>(null) }
@@ -111,6 +142,7 @@ fun EditPage(id: String) {
     var incoming by remember { mutableStateOf<Activation?>(null) }
     var askReplace by remember { mutableStateOf(false) }
     Secure(reveal && c.hasActivation)
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { if (Settings.hideOnLeave) reveal = false }
 
     fun fill(a: Activation) {
         edit { copy(host = a.host, token = a.token, oid = a.oid, required = a.required, confirmation = "") }
@@ -118,9 +150,20 @@ fun EditPage(id: String) {
     }
     fun receive(a: Activation) { if (draft.card.hasActivation) { incoming = a; askReplace = true } else fill(a) }
     LaunchedEffect(ui.scanned) { ui.scanned?.let { ui.scanned = null; receive(it) } }
+    LaunchedEffect(ui.pickedLogo) { ui.pickedLogo?.let { autoLogoData = null; edit { copy(logo = it) }; ui.pickedLogo = null } }
 
     // ---- 保存：查重 → 资费生效时间 → 写入 ----
-    fun commit(card: Card) { if (Repo.save(card)) { ui.back(); if (original == null) ui.open(Route.Detail(card.id)); ui.toast("已保存") } else ui.toast("保存失败，请检查资料与存储空间") }
+    fun commit(card: Card) {
+        if (Repo.writing) return
+        val result = if (original == null) card else card.copy(auto = original.auto).withBilling(card.auto, Repo.today)
+        Repo.save(result) { ok ->
+            if (ok) {
+                ui.back()
+                if (original == null) ui.open(Route.Detail(card.id))
+                ui.toast("已保存")
+            } else ui.toast("保存失败，请检查资料与存储空间")
+        }
+    }
     fun attempt(block: () -> Unit) = try { block() } catch (e: IllegalArgumentException) { ui.toast(e.message ?: "请检查卡片信息") }
     fun price(all: Boolean) = attempt {
         val card = draft.checked(); val fee = Card.amount(draft.fee); val cycle = draft.bill.value("计费周期")
@@ -128,7 +171,13 @@ fun EditPage(id: String) {
     }
     fun submit(ignoreTwin: Boolean = false) = attempt {
         val card = draft.checked(); val fee = Card.amount(draft.fee); val cycle = draft.bill.value("计费周期")
-        val same = if (card.iccid.isEmpty()) null else Repo.cards.firstOrNull { it.id != card.id && it.iccid.equals(card.iccid, true) }
+        if (original != null && card.currency != original.currency) {
+            require(original.records.isEmpty() && original.tariffs.all { it.fee == "0" } &&
+                original.initial == "0" && original.extra == "0" && original.balance.isEmpty()) {
+                "已有费用或余额，不能直接更换历史币种"
+            }
+        }
+        val same = if (card.iccid.isEmpty()) null else Repo.cards.firstOrNull { it.id != card.id && Backup.iccidKey(it.iccid) == Backup.iccidKey(card.iccid) }
         val latest = card.tariffs.last()
         when {
             same != null && !ignoreTwin -> { twin = same; askTwin = true }
@@ -137,7 +186,7 @@ fun EditPage(id: String) {
             else -> askTariff = true
         }
     }
-    fun close() { if (draft == initial) ui.back() else leave = true }
+    fun close() { if (Repo.writing) return; if (draft == initial) ui.back() else leave = true }
     BackHandler { close() }
 
     // ---- 系统能力 ----
@@ -157,7 +206,7 @@ fun EditPage(id: String) {
         }
     }
     val image = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-    val logo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) load({ Images.thumbnail(Images.read(context, uri)) }) { edit { copy(logo = it) } } }
+    val logo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) load({ Images.thumbnail(Images.read(context, uri)) }) { autoLogoData = null; edit { copy(logo = it) } } }
     val code = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) load({ Images.activation(Images.read(context, uri)) }, ::receive) }
 
     ListPage(if (original == null) "添加卡片" else "编辑卡片", ::close, actions = {
@@ -165,15 +214,18 @@ fun EditPage(id: String) {
     }) {
         item("basic") {
             Group("卡片资料") {
-                ArrowPreference(title = "读取系统 SIM 卡", summary = "只填入系统允许读取的字段", onClick = {
+                ArrowPreference(title = "读取系统 SIM 卡", summary = "自动填入系统允许读取的字段；其余字段可手动填写", onClick = {
                     if (granted(Manifest.permission.READ_PHONE_STATE) && granted(Manifest.permission.READ_PHONE_NUMBERS)) loadSlots()
                     else phone.launch(arrayOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_PHONE_NUMBERS))
                 })
-                ArrowPreference(title = "运营商 Logo", summary = if (c.logo.isEmpty()) "从相册选择" else "点按更换", startAction = { Logo(c.logo) }, onClick = { logo.launch(image) })
-                if (c.logo.isNotEmpty()) ArrowPreference(title = "移除 Logo", onClick = { edit { copy(logo = "") } })
+                ArrowPreference(title = "运营商 Logo", summary = if (c.logo.isEmpty()) "自动匹配；未匹配时显示默认图标" else "从预设库更换", startAction = { Logo(c.logo) }, onClick = { ui.open(Route.Logos(c.iso, c.carrier)) })
+                ArrowPreference(title = "从相册选择 Logo", onClick = { logo.launch(image) })
+                if (c.logo.isNotEmpty()) ArrowPreference(title = "移除 Logo", onClick = { autoLogoData = null; edit { copy(logo = "") } })
                 Choice("卡片类型", listOf(ESIM, PHYSICAL), if (c.type == ESIM) 0 else 1) { edit { copy(type = if (it == 0) ESIM else PHYSICAL) } }
             }
-            Field("运营商", c.carrier, 80) { edit { copy(carrier = it) } }
+            Field("运营商", c.carrier, 80) { value ->
+                edit { copy(carrier = value) }
+            }
             Field("备注 · 可空", c.name, 60) { edit { copy(name = it) } }
             Field("国际区号，如 +86", c.dial, 6, type = KeyboardType.Phone) { v ->
                 val zones = Dial.countries(v); edit { copy(dial = v, iso = if (iso in zones) iso else zones.singleOrNull().orEmpty()) }
@@ -195,14 +247,22 @@ fun EditPage(id: String) {
                 SwitchPreference(checked = c.expiry != null, onCheckedChange = { on -> edit { copy(expiry = if (on) maxOf(start, Repo.today).plusMonths(1) else null) } }, title = "有到期日", summary = "关闭表示长期有效")
                 if (c.expiry != null) DateRow("到期日期", c.expiry) { edit { copy(expiry = it) } }
                 SwitchPreference(checked = draft.keepOn, onCheckedChange = { draft = draft.copy(keepOn = it) }, title = "需要定期保号", summary = "到期前要有通话、短信或消费的卡")
-                Choice("提醒", Card.LEAD_LABELS, Card.LEADS.indexOf(c.lead), enabled = c.expiry != null || draft.keepOn, summary = "到期和保号共用，约 09:00") { edit { copy(lead = Card.LEADS[it]) } }
+                if (c.expiry != null) Choice("到期提醒", Card.LEAD_LABELS, Card.LEADS.indexOf(c.lead)) {
+                    edit { copy(keepLead = keepLead ?: lead, lead = Card.LEADS[it]) }
+                }
+                if (draft.keepOn) Choice("保号提醒", Card.LEAD_LABELS, Card.LEADS.indexOf(c.keepLead ?: c.lead)) {
+                    edit { copy(keepLead = Card.LEADS[it]) }
+                }
             }
             CycleField("续期周期", draft.renew) { draft = draft.copy(renew = it) }
-            if (draft.keepOn) CycleField("保号周期", draft.keep) { draft = draft.copy(keep = it) }
+            if (draft.keepOn) {
+                CycleField("保号周期", draft.keep) { draft = draft.copy(keep = it) }
+                Field("保号方式，如发短信、消费 1 元", c.keepMethod, 120) { edit { copy(keepMethod = it) } }
+            }
         }
         item("cost") {
             Group("费用") {
-                SwitchPreference(checked = c.auto, onCheckedChange = { edit { copy(auto = it) } }, title = "自动累计周期费用", summary = "关闭后只统计实际记录的流水")
+                SwitchPreference(checked = c.auto, onCheckedChange = { edit { copy(auto = it) } }, title = "自动累计周期费用", summary = if (original == null) "关闭后不自动计入套餐扣费" else "修改后从明天开始的账期生效，保留已计费用")
             }
             Field("币种代码，如 CNY", c.currency, 3) { edit { copy(currency = it) } }
             Field("购卡费", c.initial, 14, type = KeyboardType.Decimal) { edit { copy(initial = it) } }
@@ -227,6 +287,17 @@ fun EditPage(id: String) {
         item("save") { TextButton("保存", { submit() }, Modifier.fillMaxWidth().padding(horizontal = 12.dp), colors = ButtonDefaults.textButtonColorsPrimary()) }
     }
 
+    simUpdate?.let { next ->
+        val updates = listOf(
+            Triple("类型", c.type, next.type), Triple("运营商", c.carrier, next.carrier),
+            Triple("号码", c.dial + c.number, next.dial + next.number),
+            Triple("ICCID", c.iccid, next.iccid), Triple("EID", c.eid, next.eid),
+            Triple("地区", c.iso, next.iso)
+        ).filter { it.second != it.third }.joinToString("\n") { (label, from, to) ->
+            "$label  ${from.ifBlank { "空" }} → ${to.ifBlank { "空" }}"
+        }
+        Confirm(true, "确认更新 SIM 资料？", "$updates\n未读到的字段保留原值，请核对是否为同一张卡。", "填入", { simUpdate = null }) { edit { next } }
+    }
     Confirm(leave, "放弃编辑？", "本次修改不会保存。", "放弃", { leave = false }, ui::back)
     Confirm(askTwin, "ICCID 已存在", "“${twin?.title}”使用了相同的 ICCID，可能是同一张卡。", "仍然保存", { askTwin = false }) { submit(true) }
     Confirm(askReplace, "替换激活信息？", "原来的激活信息和确认码会被替换。", "替换", { askReplace = false }) { incoming?.let(::fill) }
@@ -244,7 +315,8 @@ fun EditPage(id: String) {
                     askSlot = false
                     val r = runCatching { SimReader.read(context, slot, draft.card) }.getOrNull()
                     if (r == null) ui.toast("卡槽有变化或系统不允许读取，请重试")
-                    else { edit { r.first }; ui.toast(if (r.second.isEmpty()) "已填入，请核对" else "已填入，系统未提供：${r.second.joinToString("、")}") }
+                    else if (r.first == draft.card) ui.toast("没有可更新的资料")
+                    else simUpdate = r.first
                 })
             }
             TextButton("取消", { askSlot = false }, Modifier.fillMaxWidth().padding(top = 12.dp))

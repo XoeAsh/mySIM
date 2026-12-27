@@ -43,12 +43,16 @@ sealed interface Route : NavKey {
     /** [id] 为空表示新建。 */
     @Serializable data class Edit(val id: String) : Route
     @Serializable data object Scan : Route
+    @Serializable data class Logos(val iso: String, val carrier: String, val defaultTarget: Boolean = false) : Route
+    @Serializable data object Costs : Route
+    @Serializable data object Archive : Route
     @Serializable data object Backup : Route
 }
 
 class Ui(private val stack: NavBackStack, private val scope: CoroutineScope, val snackbar: SnackbarHostState) {
     /** 扫码页的结果，由编辑页取走。 */
     var scanned by mutableStateOf<Activation?>(null)
+    var pickedLogo by mutableStateOf<String?>(null)
 
     fun open(route: Route) { if (route !in stack) stack.add(route) }
     fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
@@ -70,6 +74,11 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); requested = intent.getStringExtra(EXTRA_CARD) }
+    override fun onStop() {
+        if (Settings.hideOnLeave && Settings.showNumbers) Settings.showNumbers(false)
+        super.onStop()
+    }
+
     override fun onResume() { super.onResume(); Repo.refresh() }
 
     /** 多处同时要求禁止截屏时按计数处理。 */
@@ -92,6 +101,7 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
             val ui = remember { Ui(stack, scope, SnackbarHostState()) }
             Secure(Settings.secure)
+            if (!Repo.ready) return@MiuixTheme
             LaunchedEffect(requested) {
                 val id = requested ?: return@LaunchedEffect
                 requested = null
@@ -105,6 +115,9 @@ class MainActivity : ComponentActivity() {
                         entry<Route.Detail> { DetailPage(it.id) }
                         entry<Route.Edit> { EditPage(it.id) }
                         entry<Route.Scan> { ScanPage() }
+                        entry<Route.Logos> { LogoPage(it.iso, it.carrier, it.defaultTarget) }
+                        entry<Route.Costs> { CostPage() }
+                        entry<Route.Archive> { ArchivePage() }
                         entry<Route.Backup> { BackupPage() }
                     }
                 }

@@ -1,5 +1,6 @@
 package top.isld.mysim
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -58,7 +59,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.Hide
-import top.yukonga.miuix.kmp.icon.symbol.DigitalStatistics
+import top.yukonga.miuix.kmp.icon.symbol.Schedule
 import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
 import top.yukonga.miuix.kmp.icon.symbol.AppSettings
 import top.yukonga.miuix.kmp.icon.symbol.Show
@@ -86,7 +87,7 @@ fun MainPage() {
             }
         },
     ) { padding ->
-        // 首帧之后预先加载另一页，切换时不再现场生成
+        // 首帧之后预先加载其他页，切换时不再现场生成
         var ready by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { withFrameNanos { }; ready = true }
         val fling = PagerDefaults.flingBehavior(pager, snapAnimationSpec = PagerNavigationSpringSpec)
@@ -94,11 +95,11 @@ fun MainPage() {
             pager, Modifier.pagerGestureOverride(pager, fling).then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
             beyondViewportPageCount = if (ready) tabs.lastIndex else 0, userScrollEnabled = false, overscrollEffect = null,
             pageNestedScrollConnection = PagerGestureNestedScrollConnection, flingBehavior = fling,
-        ) { when (it) { 0 -> HomePage(padding) { main.go(1) }; 1 -> CostPage(padding); else -> SettingsPage(padding) } }
+        ) { when (it) { 0 -> HomePage(padding) { ui.open(Route.Costs) }; 1 -> SchedulePage(padding); else -> SettingsPage(padding) } }
     }
 }
 
-private val tabs = listOf(GlassNavigationItem(MiuixIcons.Symbol.HomeScreen.toImageVector(), "主页"), GlassNavigationItem(MiuixIcons.Symbol.DigitalStatistics.toImageVector(), "统计"), GlassNavigationItem(MiuixIcons.Symbol.AppSettings.toImageVector(), "设置"))
+private val tabs = listOf(GlassNavigationItem(MiuixIcons.Symbol.HomeScreen.toImageVector(), "主页"), GlassNavigationItem(MiuixIcons.Symbol.Schedule.toImageVector(), "日程"), GlassNavigationItem(MiuixIcons.Symbol.AppSettings.toImageVector(), "设置"))
 
 /** 底栏与分页同步；用 miuix 的弹簧动画切换，做法同官方示例的 MainPagerState。 */
 private class Tabs(private val pager: PagerState, private val scope: CoroutineScope) {
@@ -125,10 +126,10 @@ private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
     val ui = LocalUi.current
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableIntStateOf(0) }
-    val cards = Repo.cards; val today = Repo.today; val show = Settings.showNumbers
-    val shown = cards.filter {
+    val cards = remember(Repo.cards) { Repo.cards.filter { it.archived == null } }; val today = Repo.today; val show = Settings.showNumbers
+    val shown = remember(cards, today, query, filter) { cards.filter {
         it.matches(query) && when (filter) { 1 -> it.dueWithin(today, 30); 2 -> it.expired(today); 3, 4 -> it.type == filters[filter]; else -> true }
-    }.sortedBy { it.order(today) }
+    }.sortedBy { it.order(today) } }
 
     ListPage("我的卡包", outer = padding, actions = { behavior ->
         // 展开时与大标题齐平，折叠时随标题移到顶栏一行
@@ -144,10 +145,13 @@ private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
         item("summary") {
             Group {
                 Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp)) {
-                    Metric("持有", cards.size); Metric("30 天内待办", cards.count { it.dueWithin(today, 30) }); Metric("已过期", cards.count { it.expired(today) })
+                    Metric("持有", cards.size) { query = ""; filter = 0 }
+                    Metric("30 天内待办", cards.count { it.dueWithin(today, 30) }) { query = ""; filter = 1 }
+                    Metric("已过期", cards.count { it.expired(today) }) { query = ""; filter = 2 }
                 }
                 ArrowPreference(title = "成本统计", onClick = onCost)
             }
+            if (cards.any { it.isDemo }) Hint("含预览示例，可在设置中移除")
             Repo.problem?.let { Hint(it) }
         }
         if (cards.isEmpty()) {
@@ -177,7 +181,7 @@ private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
 }
 
 @Composable
-private fun RowScope.Metric(label: String, count: Int) = Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+private fun RowScope.Metric(label: String, count: Int, onClick: () -> Unit) = Column(Modifier.weight(1f).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
     Text("$count", style = MiuixTheme.textStyles.title2, color = MiuixTheme.colorScheme.primary)
     Text(label, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
 }

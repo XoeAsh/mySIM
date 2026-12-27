@@ -49,7 +49,7 @@ fun ScanPage() {
         }
         controller.initializationFuture.addListener({
             if (!runCatching { controller.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) }.getOrDefault(false)) hint = "相机不可用，请返回后从图片识别"
-        }, context.mainExecutor)
+        }, androidx.core.content.ContextCompat.getMainExecutor(context))
         runCatching { controller.bindToLifecycle(owner); view.controller = controller }.onFailure { hint = "相机不可用，请返回后从图片识别" }
         onDispose { view.controller = null; controller.unbind(); worker.shutdown() }
     }

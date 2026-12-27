@@ -118,7 +118,8 @@ fun Info(name: String, value: String?) { if (!value.isNullOrBlank()) BasicCompon
 
 @Composable
 fun Logo(data: String) {
-    val image = remember(data) { Images.logo(data)?.asImageBitmap() }
+    val actual = data.ifEmpty { Settings.defaultLogo }
+    val image = remember(actual) { Images.logo(actual)?.asImageBitmap() }
     val m = Modifier.padding(end = 4.dp).size(36.dp)
     if (image == null) Icon(rememberSymbolPainter(MiuixIcons.Symbol.BankCards), null, m, tint = MiuixTheme.colorScheme.primary) else Image(image, "运营商 Logo", m.squircleClip(8.dp))
 }
@@ -170,10 +171,10 @@ fun DateDialog(show: Boolean, title: String, initial: LocalDate, onDismiss: () -
     }
 
 @Composable
-fun DateRow(title: String, value: LocalDate?, empty: String = "未设置", fallback: LocalDate = Repo.today, onPick: (LocalDate) -> Unit) {
+fun DateRow(title: String, value: LocalDate, onPick: (LocalDate) -> Unit) {
     var show by remember { mutableStateOf(false) }
     ArrowPreference(title = title, endActions = {
-        Text(value?.toString() ?: empty, style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantActions)
+        Text(value.toString(), style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantActions)
     }, onClick = { show = true }, holdDownState = show)
-    DateDialog(show, title, value ?: fallback, { show = false }, onPick)
+    DateDialog(show, title, value, { show = false }, onPick)
 }

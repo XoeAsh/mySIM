@@ -11,6 +11,7 @@ object Dial {
 
     fun normalize(value: String) = value.trim().let { if (it.isEmpty() || it.startsWith("+")) it else "+$it" }
     fun countries(code: String): List<String> = zones[normalize(code)].orEmpty()
+    fun codeForCountry(iso: String): String? = zones.entries.firstOrNull { iso.uppercase(Locale.ROOT) in it.value }?.key
     fun flag(iso: String) = if (iso.length != 2) "" else
         String(Character.toChars(127397 + iso[0].code)) + String(Character.toChars(127397 + iso[1].code))
     fun country(iso: String): String = if (iso.isEmpty()) "" else Locale("", iso).getDisplayCountry(Locale.SIMPLIFIED_CHINESE)

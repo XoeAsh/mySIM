@@ -33,11 +33,13 @@ object SimReader {
         val number = split?.second ?: raw.removePrefix("+")
         val region = info.countryIso.clean().uppercase()
         val zones = split?.let { Dial.countries(it.first) }.orEmpty()
+        val regionDial = Dial.codeForCountry(region)
         val card = into.copy(
             type = type, carrier = info.carrierName.clean().take(80).ifEmpty { into.carrier },
             iccid = iccid.ifEmpty { into.iccid }, eid = eid.ifEmpty { into.eid }, number = number.ifEmpty { into.number },
-            dial = split?.first ?: into.dial,
-            iso = if (split == null) into.iso else if (region in zones) region else zones.singleOrNull().orEmpty(),
+            dial = split?.first ?: regionDial ?: into.dial,
+            iso = if (split == null) region.takeIf { regionDial != null } ?: into.iso
+                else if (region in zones) region else zones.singleOrNull() ?: into.iso,
         )
         return card to listOfNotNull("号码".takeIf { number.isEmpty() }, "ICCID".takeIf { iccid.isEmpty() }, "EID".takeIf { type == ESIM && eid.isEmpty() })
     }
