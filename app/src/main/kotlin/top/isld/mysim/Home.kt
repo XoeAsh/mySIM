@@ -139,7 +139,7 @@ private fun String.containsWideCharacter() = codePoints().anyMatch { code ->
 
 private fun Card.homeTitle(): String {
     if (name.isEmpty() || carrier.isEmpty() || carrier.containsWideCharacter() || name.containsWideCharacter()) return title
-    return "$carrier($name)"
+    return "$carrier ($name)"
 }
 
 private val filters = listOf("全部", "待办", "已过期", ESIM, PHYSICAL)
@@ -152,7 +152,7 @@ private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
     val cards = remember(Repo.cards) { Repo.cards.filter { it.archived == null } }; val today = Repo.today; val show = Settings.showNumbers
     val shown = remember(cards, today, query, filter) { cards.filter {
         it.matches(query) && when (filter) { 1 -> it.dueWithin(today, 30); 2 -> it.expired(today); 3, 4 -> it.type == filters[filter]; else -> true }
-    }.sortedBy { it.order(today) } }
+    }.sortedBy { it.expiryOrder } }
 
     ListPage("我的卡包", outer = padding, actions = { behavior ->
         // 展开时与大标题齐平，折叠时随标题移到顶栏一行

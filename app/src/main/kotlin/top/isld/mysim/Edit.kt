@@ -56,7 +56,7 @@ data class CycleInput(val count: String, val unit: Int) {
 
 /** 编辑中的草稿；旋转屏幕或进程被回收后可恢复。 */
 @Serializable
-private data class Draft(val card: Card, val fee: String, val cycle: CycleInput)
+private data class Draft(val card: Card, val fee: String, val cycle: CycleInput, val balance: String = card.balance)
 
 private val DraftSaver = Saver<Draft, String>({ JSON.encodeToString(Draft.serializer(), it) }, { JSON.decodeFromString(Draft.serializer(), it) })
 
@@ -82,7 +82,7 @@ private fun Draft.checked(): Card {
     require(c.expiry == null || c.expiry >= c.start) { "到期日不能早于持有日期" }
     require(c.records.none { it.date < c.start }) { "持有日期不能晚于已有流水" }
     if (c.host.isNotEmpty()) c.activation().code()
-    return c
+    return c.withEditedBalance(balance, Repo.today)
 }
 
 @Composable
@@ -192,6 +192,7 @@ fun EditPage(id: String) {
                 ArrowPreference(title = "运营商 Logo", summary = if (c.logo.isEmpty()) "自动匹配；未匹配时显示应用图标" else "从预设库更换", startAction = { Logo(c.logo) }, onClick = { ui.open(Route.Logos(c.iso, c.carrier)) })
                 ArrowPreference(title = "从相册选择 Logo", onClick = { logo.launch(image) })
                 if (c.logo.isNotEmpty()) ArrowPreference(title = "移除 Logo", onClick = { autoLogo = false; edit { copy(logo = "") } })
+                DateRow("持有日期", c.start) { edit { copy(start = it) } }
                 Choice("卡片类型", listOf(ESIM, PHYSICAL), if (c.type == ESIM) 0 else 1) { edit { copy(type = if (it == 0) ESIM else PHYSICAL) } }
             }
             Field("运营商", c.carrier, 80) { value ->
@@ -215,7 +216,6 @@ fun EditPage(id: String) {
         }
         item("term") {
             Group(c.termTitle) {
-                DateRow("持有日期", c.start) { edit { copy(start = it) } }
                 SwitchPreference(checked = c.expiry != null, onCheckedChange = { on ->
                     val cycle = runCatching { draft.cycle.value("续期周期") }.getOrDefault(-1)
                     edit { copy(expiry = if (on) original?.expiry ?: Cycle.step(maxOf(start, Repo.today), cycle) else null) }
@@ -235,6 +235,10 @@ fun EditPage(id: String) {
             }
             CycleField(c.cycleTitle, draft.cycle) { draft = draft.copy(cycle = it) }
             Field("币种代码，如 CNY", c.currency, 3) { edit { copy(currency = it) } }
+            Field("当前余额 · 可空", draft.balance, 14, type = KeyboardType.Decimal) { draft = draft.copy(balance = it) }
+            if (draft.balance != c.balance && c.records.any { it.debitApplied }) {
+                Hint("更改余额后，删除之前的流水将不再回退余额。")
+            }
             Field("每期费用", draft.fee, 14, type = KeyboardType.Decimal) { draft = draft.copy(fee = it) }
         }
         if (c.type == ESIM) item("esim") {

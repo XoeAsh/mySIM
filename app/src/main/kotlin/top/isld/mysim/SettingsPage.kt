@@ -70,7 +70,7 @@ fun SettingsPage(padding: PaddingValues) {
             }
             Hint("系统省电可能造成延迟，重要的卡请另外留一份提醒。")
             Group("隐私") {
-                SwitchPreference(checked = Settings.secure, onCheckedChange = { Settings.secure(it) }, title = "始终禁止截屏", summary = "激活码、二维码和扫码页面不受此开关影响，一直禁止")
+                SwitchPreference(checked = Settings.secure, onCheckedChange = { Settings.secure(it) }, title = "始终禁止截屏", summary = "关闭后可截取激活二维码。显示激活码明文和扫码时仍禁止截屏")
             }
             Group("数据") {
                 ArrowPreference(title = "备份与恢复", summary = if (Settings.backup.isEmpty()) "尚未备份" else if (Settings.dirty) "上次备份后有更改" else Settings.backup,

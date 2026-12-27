@@ -123,6 +123,7 @@ data class Card(
 ) {
     val title: String
         get() = carrier.ifEmpty { "未知运营商" }.let { if (name.isEmpty()) it else "$it（$name）" }
+    val balanceLabel get() = if (balance.isBlank()) "未填写" else "$balance $currency"
     val cycleTitle get() = if (expiry == null) "费用周期" else "续期周期"
     val termTitle get() = if (expiry == null) "有效期与费用" else "有效期与续期"
     val hasActivation get() = (host + token + oid + confirmation).isNotEmpty()
@@ -140,10 +141,7 @@ data class Card(
 
     fun dueWithin(day: LocalDate, days: Long) = archived == null && left(day)?.let { it in 0L..days } == true
 
-    fun order(day: LocalDate): Long = when {
-        expired(day) -> Long.MAX_VALUE
-        else -> left(day) ?: Long.MAX_VALUE - 1
-    }
+    val expiryOrder: LocalDate get() = expiry ?: LocalDate.MAX
 
     fun status(day: LocalDate): String {
         if (archived != null) return "已归档"
@@ -187,6 +185,13 @@ data class Card(
             debit = debit, debitApplied = debit != "0", initializedBalance = balance.isEmpty() && debit.startsWith('-'))
         return copy(expiry = to, records = records + record, balance = balanceAfter(debit),
             usageDate = if (debit == "0") usageDate else maxOf(usageDate ?: date, date))
+    }
+
+    /** 仅编辑其他资料或修改金额格式时，保留流水对余额的回退能力。 */
+    fun withEditedBalance(value: String, day: LocalDate): Card {
+        if (value == balance) return this
+        val updated = updateBalance(value, day)
+        return if (updated.balance == balance) this else updated
     }
 
     fun updateBalance(value: String, day: LocalDate): Card {

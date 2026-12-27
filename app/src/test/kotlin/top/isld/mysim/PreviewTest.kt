@@ -36,6 +36,29 @@ class PreviewTest {
         assertFailsWith<IllegalArgumentException> { Backup.check(c.copy(renew = 36501)) }
     }
 
+    @Test fun expiryOrderIncludesExpiredCardsFirst() {
+        val expired = c.copy(expiry = feb.minusDays(1))
+        val older = c.copy(expiry = start)
+        val future = c.copy(expiry = mar)
+        val permanent = c.copy(expiry = null)
+        val cards = listOf(permanent, future, expired, c, older)
+        assertEquals(listOf(older, expired, c, future, permanent), cards.sortedBy { it.expiryOrder })
+    }
+
+    @Test fun editingBalancePreservesUnchangedHistory() {
+        val card = c.copy(currency = "HKD")
+        assertEquals("未填写", card.balanceLabel)
+        val funded = card.withEditedBalance("10.00", start)
+        val renewed = funded.quickRenewed(feb)
+        assertEquals("0 HKD", renewed.balanceLabel)
+        assertEquals(renewed, renewed.withEditedBalance("0.00", mar))
+        val changed = renewed.withEditedBalance("1.25", mar)
+        assertEquals("1.25 HKD", changed.balanceLabel)
+        assertEquals("1.25", changed.without(changed.records.single()).balance)
+        assertEquals("未填写", renewed.withEditedBalance("", mar).balanceLabel)
+        assertFailsWith<IllegalArgumentException> { funded.withEditedBalance("-5", feb) }
+    }
+
     @Test fun overdueSchedule() {
         val card = c
         val rows = agenda(listOf(card), start)

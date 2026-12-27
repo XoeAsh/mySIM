@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.maxLengthReject
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -77,7 +77,7 @@ fun DetailPage(id: String) {
     var archive by remember { mutableStateOf(false) }
     var delete by remember { mutableStateOf(false) }
     var renew by remember { mutableStateOf(false) }
-    Secure(qr || (reveal && c.hasActivation))
+    Secure(reveal && c.hasActivation)
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
         qr = false
         reveal = false
@@ -102,12 +102,18 @@ fun DetailPage(id: String) {
                         summary = listOf("到期日 ${c.expiry}", c.keepMethod).filter { it.isNotBlank() }.joinToString(" · "),
                         onClick = { renew = true }, holdDownState = renew)
                 }
-                ArrowPreference(title = "更新余额", summary = c.balance.takeIf { it.isNotEmpty() }?.let { "$it ${c.currency}" }
-                    ?: "未填写", onClick = { usage = true }, holdDownState = usage)
+                ArrowPreference(title = "更新余额", onClick = { usage = true }, holdDownState = usage)
             }
-            Group(c.termTitle) {
+            Group("卡片资料") {
+                Info("当前余额", c.balanceLabel)
                 Info("套餐信息", c.plan)
                 Info("持有日期", "${c.start} · 已持有 ${c.held(today)} 天")
+                Info("国家或地区", Dial.country(c.iso))
+                Info("ICCID", c.iccid)
+                if (c.type == ESIM) Info("EID", c.eid)
+                Info("详细说明", c.note)
+            }
+            Group(c.termTitle) {
                 Info("到期日期", c.expiry?.toString() ?: "长期有效")
                 if (c.expiry != null) {
                     Info("续期方式", c.renewalMode.label)
@@ -122,16 +128,11 @@ fun DetailPage(id: String) {
                 ArrowPreference(title = "流水记录", summary = "共 ${c.records.size} 条",
                     onClick = { ui.open(Route.Records(c.id)) })
             }
-            if (listOf(c.iccid, c.eid, c.iso, c.note).any { it.isNotEmpty() }) Group("卡片资料") {
-                Info("国家或地区", Dial.country(c.iso)); Info("ICCID", c.iccid)
-                if (c.type == ESIM) Info("EID", c.eid)
-                Info("详细说明", c.note)
-            }
             if (c.type == ESIM && c.hasActivation) Group("eSIM 激活信息") {
                 Info("SM-DP+ 地址", c.host)
                 if (reveal) { Info("激活码", c.token); Info("OID", c.oid); Info("确认码", c.confirmation) }
                 SwitchPreference(checked = reveal, onCheckedChange = { reveal = it }, title = "显示激活码和确认码", summary = "显示期间禁止截屏")
-                if (c.host.isNotEmpty()) ArrowPreference(title = "查看激活二维码", onClick = { qr = true }, holdDownState = qr)
+                if (c.host.isNotEmpty()) ArrowPreference(title = "查看激活二维码", onClick = { reveal = false; qr = true }, holdDownState = qr)
             }
             TextButton(if (c.archived == null) "归档卡片" else "恢复卡片", { archive = true }, sheetField.padding(horizontal = 12.dp))
             TextButton("删除卡片", { delete = true }, Modifier.fillMaxWidth().padding(horizontal = 12.dp), colors = ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error))
@@ -151,7 +152,10 @@ fun DetailPage(id: String) {
     Confirm(delete, "删除卡片？", "本机记录、流水和对应提醒都会被移除，无法恢复。", "删除", { delete = false }) {
         Repo.remove(c.id) { ok -> if (ok) { ui.home(); ui.toast("已删除") } else ui.toast("删除失败") }
     }
-    OverlayDialog(show = qr, title = "eSIM 激活二维码", summary = "请勿向他人展示。二维码不包含确认码本身。", onDismissRequest = { qr = false }) {
+    OverlayDialog(show = qr, title = "eSIM 激活二维码",
+        summary = if (Settings.secure) "已开启「始终禁止截屏」，可在设置中关闭。"
+            else "可截图用于激活，请勿分享。二维码不含确认码。",
+        onDismissRequest = { qr = false }) {
         val image = remember(c) { runCatching { Images.qr(c.activation().code()).asImageBitmap() }.getOrNull() }
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (image == null) Text("激活信息不完整，请编辑后重试") else Image(image, "激活二维码", Modifier.fillMaxWidth().heightIn(max = 320.dp))
@@ -254,7 +258,7 @@ private fun RenewSheet(show: Boolean, c: Card, expiry: LocalDate, onDismiss: () 
                 DateRow("操作日期", date) { date = it }
             }
             Info("新到期日", if (to < today) "$to（仍已过期）" else to.toString())
-            Info("当前余额", if (c.balance.isBlank()) "未填写" else "${c.balance} ${c.currency}")
+            Info("当前余额", c.balanceLabel)
         }
         val validDate = date in c.start..today
         when {
@@ -265,7 +269,7 @@ private fun RenewSheet(show: Boolean, c: Card, expiry: LocalDate, onDismiss: () 
         TextField(
             state = amount, label = "续期金额 · ${c.currency}", modifier = sheetField,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            lineLimits = TextFieldLineLimits.SingleLine, inputTransformation = InputTransformation.maxLength(14),
+            lineLimits = TextFieldLineLimits.SingleLine, inputTransformation = InputTransformation.maxLengthReject(14),
             leadingIcon = {
                 Box(Modifier.size(44.dp).clickable(role = Role.Button, onClickLabel = "切换正负号") {
                     val value = if (debit.startsWith('-')) debit.drop(1) else "-" + debit.removePrefix("+")
