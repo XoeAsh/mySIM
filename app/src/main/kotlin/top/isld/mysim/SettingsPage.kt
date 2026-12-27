@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -19,7 +20,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -27,7 +30,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import top.yukonga.miuix.kmp.basic.TabRow
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
@@ -184,35 +188,47 @@ private fun PasswordDialog(show: Boolean, title: String, create: Boolean, onDism
 fun CostPage() {
     val ui = LocalUi.current
     val today = Repo.today
-    var unit by rememberSaveable { mutableStateOf(RateUnit.MONTH) }
-    val groups = remember(Repo.cards, today, unit) {
+    val rows = remember(Repo.cards, today) {
         Repo.cards.filter { it.archived == null && !it.expired(today) && it.start <= today }
-            .map { it to it.rate(unit) }.groupBy { it.first.currency }
-            .toSortedMap().mapValues { (_, rows) -> rows.sortedByDescending { it.second } }
+            .map { it to it.rate(RateUnit.MONTH) }
     }
-    ListPage("单位时间成本", ui::back) {
-        item {
-            TabRow(RateUnit.entries.map { it.label }, unit.ordinal, { unit = RateUnit.entries[it] },
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp))
+    val totals = remember(rows) {
+        rows.groupBy { it.first.currency }.toSortedMap().mapValues { (_, group) ->
+            Card.money(group.sumOf { it.second })
         }
-        if (groups.isEmpty()) item { Hint("暂无有效卡片") }
-        groups.forEach { (currency, rows) ->
-            item(key = currency) {
-                Group("$currency · ${rows.size} 张卡") {
-                    BasicComponent(title = "${unit.label}费用", endActions = {
-                        Text(Card.money(rows.sumOf { it.second }), style = MiuixTheme.textStyles.title4)
+    }
+    ListPage("持有成本", ui::back, gap = 0.dp) {
+        item {
+            Group("合计") {
+                if (rows.isEmpty()) BasicComponent(title = "暂无有效卡片")
+                totals.forEach { (currency, monthly) ->
+                    BasicComponent(title = currency, endActions = {
+                        Text("$monthly / 月", style = MiuixTheme.textStyles.title4)
                     })
                 }
             }
-            items(rows, key = { it.first.id }) { (card, rate) ->
-                Group {
-                    ArrowPreference(title = card.title, startAction = { Logo(card.logo) },
-                        summary = card.plan.ifBlank { null }, endActions = {
-                            Text(Card.money(rate), style = MiuixTheme.textStyles.body2)
-                        }, onClick = { ui.open(Route.Detail(card.id)) })
+        }
+        items(rows, key = { it.first.id }) { (card, monthly) ->
+            MiuixCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp),
+                pressFeedbackType = PressFeedbackType.Sink, showIndication = true,
+                onClick = { ui.open(Route.Detail(card.id)) }) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(card.title, Modifier.weight(1f).padding(end = 8.dp), style = MiuixTheme.textStyles.body1,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${card.currency} ${card.fee} / ${Cycle.duration(card.renew)}",
+                            style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                    }
+                    val averages = remember(card.fee, card.renew) {
+                        RateUnit.entries.joinToString(" · ") { unit ->
+                            val rate = if (unit == RateUnit.MONTH) monthly else card.rate(unit)
+                            "${unit.label} ${Card.money(rate)}"
+                        }
+                    }
+                    Text(averages, Modifier.padding(top = 4.dp), style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                 }
             }
         }
-        if (groups.isNotEmpty()) item { Hint("仅统计有效且未归档的卡片。按一年 365 天、12 个月折算，按币种分别汇总。") }
     }
 }

@@ -73,7 +73,7 @@ private fun Draft.checked(): Card {
         number = split?.second ?: card.number.trim(), iso = if (card.iso in zones) card.iso else zones.singleOrNull().orEmpty(),
         iccid = card.iccid.filterNot { it.isWhitespace() }, eid = card.eid.filterNot { it.isWhitespace() },
         host = card.host.trim(), token = card.token.trim(), oid = card.oid.trim(), confirmation = card.confirmation.trim(), note = card.note.trim(),
-        currency = card.currency.trim().uppercase(), fee = Card.amount(fee), renew = cycle.value("续期周期"),
+        currency = card.currency.trim().uppercase(), fee = Card.amount(fee), renew = cycle.value(if (card.expiry == null) "费用周期" else "续期周期"),
         plan = card.plan.trim(), keepMethod = card.keepMethod.trim(),
     )
     require((c.name + c.carrier + c.number + c.iccid + c.host).isNotEmpty()) { "运营商、备注、号码、ICCID、SM-DP+ 地址至少填一项" }
@@ -226,7 +226,7 @@ fun EditPage(id: String) {
             Field("详细说明 · 可空", c.note, 4000, multiline = true) { edit { copy(note = it) } }
         }
         item("term") {
-            Group("有效期与续期") {
+            Group(if (c.expiry == null) "有效期与费用" else "有效期与续期") {
                 DateRow("持有日期", c.start) { edit { copy(start = it) } }
                 SwitchPreference(checked = c.expiry != null, onCheckedChange = { on ->
                     val cycle = runCatching { draft.cycle.value("续期周期") }.getOrDefault(-1)
@@ -245,7 +245,7 @@ fun EditPage(id: String) {
             if (c.expiry != null) {
                 Field("续期方式备注，如发短信、充值", c.keepMethod, 120) { edit { copy(keepMethod = it) } }
             }
-            CycleField("续期周期", draft.cycle) { draft = draft.copy(cycle = it) }
+            CycleField(if (c.expiry == null) "费用周期" else "续期周期", draft.cycle) { draft = draft.copy(cycle = it) }
             Field("币种代码，如 CNY", c.currency, 3) { edit { copy(currency = it) } }
             Field("每期费用", draft.fee, 14, type = KeyboardType.Decimal) { draft = draft.copy(fee = it) }
         }

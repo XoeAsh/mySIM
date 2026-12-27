@@ -27,6 +27,13 @@ object Cycle {
     fun step(from: LocalDate, cycle: Int): LocalDate =
         if (cycle > 0) from.plusDays(cycle.toLong()) else from.plusMonths(-cycle.toLong())
 
+    fun duration(cycle: Int): String = when {
+        cycle > 0 -> "${cycle}天"
+        cycle == 0 -> "未设置"
+        cycle % 12 == 0 -> "${-cycle / 12}年"
+        else -> "${-cycle}个月"
+    }
+
     fun label(cycle: Int): String = when {
         cycle == 0 -> "未设置"
         cycle > 0 -> if (cycle == 1) "每天" else "每 $cycle 天"
@@ -150,20 +157,24 @@ data class Card(
         if (debit == "0") return balance
         require(balance.isNotEmpty()) { "请先填写余额" }
         val remaining = BigDecimal(balance) - BigDecimal(debit)
-        require(remaining.signum() >= 0) { "余额不足，请调整扣款金额" }
+        require(remaining.signum() >= 0) { "余额不足，请更新余额或调整扣款金额" }
         return amount(remaining.toPlainString())
     }
+
+    fun quickRenewed(today: LocalDate): Card =
+        renewed(today, if (balance.isEmpty()) "0" else fee)
 
     fun renewed(date: LocalDate, deduction: String, note: String = "", mode: RenewalMode = renewalMode): Card {
         val from = requireNotNull(expiry) { "请先设置到期日" }
         val to = renewalDate(date, mode)
-        require(to.year <= 9999 && to != from) { "请检查新到期日，续期后日期应有变化" }
+        require(to.year <= 9999) { "新到期日超出范围" }
+        require(to != from) { "到期日未变，本次不扣款" }
         require(date >= start) { "续期日期不能早于持有日期" }
         val debit = amount(deduction)
         val record = Record(kind = Kind.RENEW, date = date, note = note.trim(), before = from, after = to,
             debit = debit, debitApplied = debit != "0")
         return copy(expiry = to, records = records + record, balance = balanceAfter(debit),
-            usageDate = if (debit == "0") usageDate else date)
+            usageDate = if (debit == "0") usageDate else maxOf(usageDate ?: date, date))
     }
 
     fun updateBalance(value: String, day: LocalDate): Card {
