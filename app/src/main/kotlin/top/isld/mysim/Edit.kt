@@ -7,6 +7,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -121,7 +124,7 @@ fun EditPage(id: String) {
     var twin by remember { mutableStateOf<Card?>(null) }
     var askTwin by remember { mutableStateOf(false) }
     var slots by remember { mutableStateOf(emptyList<SimSlot>()) }
-    var askSlot by remember { mutableStateOf(false) }
+    var readingSim by remember { mutableStateOf(false) }
     var incoming by remember { mutableStateOf<Activation?>(null) }
     var askReplace by remember { mutableStateOf(false) }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { reveal = false }
@@ -161,8 +164,27 @@ fun EditPage(id: String) {
 
     // ---- 系统能力 ----
     fun loadSlots() {
-        slots = runCatching { SimReader.slots(context) }.getOrDefault(emptyList())
-        if (slots.isEmpty()) ui.toast("没有读到启用中的 SIM 卡，请手动填写") else askSlot = true
+        if (readingSim) return
+        readingSim = true
+        val root = Settings.rootSim
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    if (root) RootSimReader.read(context).map {
+                        SimSlot(-1, it.slot, it.label, it)
+                    } else SimReader.slots(context)
+                }
+            }
+            readingSim = false
+            result.onSuccess {
+                slots = it
+                if (it.isEmpty()) ui.toast(if (root) "电话数据库中没有 SIM 记录" else "没有读到启用中的 SIM 卡，请手动填写")
+            }.onFailure {
+                val failure = it as? RootSimReader.Failure
+                if (failure?.denied == true) Settings.rootSim(false)
+                ui.toast(failure?.reason ?: if (root) "无法读取电话数据库副本，请检查系统兼容性" else "系统不允许读取，请检查电话权限")
+            }
+        }
     }
     val phone = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (it[Manifest.permission.READ_PHONE_STATE] == true) loadSlots() else ui.toast("未授权电话权限，可手动填写")
@@ -184,8 +206,12 @@ fun EditPage(id: String) {
     }) {
         item("basic") {
             Group("卡片资料") {
-                ArrowPreference(title = "读取系统 SIM 卡", summary = "自动填入系统允许读取的字段；其余字段可手动填写", onClick = {
-                    if (granted(Manifest.permission.READ_PHONE_STATE) && granted(Manifest.permission.READ_PHONE_NUMBERS)) loadSlots()
+                ArrowPreference(title = "读取系统 SIM 卡", enabled = !readingSim, summary = when {
+                    readingSim -> "正在读取…"
+                    Settings.rootSim -> "Root 模式 · 读取 ICCID、EID 和手机号"
+                    else -> "读取系统允许访问的字段，未读到的可手动填写"
+                }, onClick = {
+                    if (Settings.rootSim || (granted(Manifest.permission.READ_PHONE_STATE) && granted(Manifest.permission.READ_PHONE_NUMBERS))) loadSlots()
                     else phone.launch(arrayOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_PHONE_NUMBERS))
                 })
                 ArrowPreference(title = "运营商 Logo", summary = if (c.logo.isEmpty()) "自动匹配；未匹配时显示应用图标" else "从预设库更换", startAction = { Logo(c.logo) }, onClick = { ui.open(Route.Logos(c.iso, c.carrier)) })
@@ -267,18 +293,22 @@ fun EditPage(id: String) {
     Confirm(leave, "放弃编辑？", "本次修改不会保存。", "放弃", { leave = false }, ui::back)
     Confirm(askTwin, "ICCID 已存在", "“${twin?.title}”使用了相同的 ICCID，可能是同一张卡。", "仍然保存", { askTwin = false }) { submit(true) }
     Confirm(askReplace, "替换激活信息？", "原来的激活信息和确认码会被替换。", "替换", { askReplace = false }) { incoming?.let(::fill) }
-    OverlayDialog(show = askSlot, title = "选择要读取的卡", summary = "会更新能读到的资料，不会自动保存。", onDismissRequest = { askSlot = false }) {
+    OverlayDialog(show = slots.isNotEmpty(), title = "选择要读取的卡",
+        summary = if (slots.any { it.details?.enabled == false }) "未启用项可能包含历史记录，请核对 ICCID 后再填入。" else "会更新能读到的资料，不会自动保存。",
+        onDismissRequest = { slots = emptyList() }) {
         Column {
-            slots.forEach { slot ->
-                ArrowPreference(title = slot.label, onClick = {
-                    askSlot = false
-                    val r = runCatching { SimReader.read(context, slot, draft.card) }.getOrNull()
-                    if (r == null) ui.toast("卡槽有变化或系统不允许读取，请重试")
-                    else if (r.first == draft.card) ui.toast("没有可更新的资料")
-                    else simUpdate = r.first
-                })
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                slots.forEach { slot ->
+                    ArrowPreference(title = slot.label, summary = slot.details?.summary, onClick = {
+                        slots = emptyList()
+                        val r = slot.details?.applyTo(draft.card) ?: runCatching { SimReader.read(context, slot, draft.card) }.getOrNull()
+                        if (r == null) ui.toast("卡槽有变化或系统不允许读取，请重试")
+                        else if (r.first == draft.card) ui.toast("没有可更新的资料")
+                        else simUpdate = r.first
+                    })
+                }
             }
-            TextButton("取消", { askSlot = false }, Modifier.fillMaxWidth().padding(top = 12.dp))
+            TextButton("取消", { slots = emptyList() }, Modifier.fillMaxWidth().padding(top = 12.dp))
         }
     }
 }

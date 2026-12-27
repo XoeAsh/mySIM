@@ -43,6 +43,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun SettingsPage(padding: PaddingValues) {
     val ui = LocalUi.current
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var checkingRoot by remember { mutableStateOf(false) }
     var clearDemo by remember { mutableStateOf(false) }
     var notified by remember { mutableStateOf(Reminder.enabled(context)) }
     LifecycleResumeEffect(Unit) { notified = Reminder.enabled(context); onPauseOrDispose { } }
@@ -77,6 +79,22 @@ fun SettingsPage(padding: PaddingValues) {
             }
             Hint("系统省电可能造成延迟，重要的卡请另外留一份提醒。")
             Group("隐私") {
+                if (BuildConfig.BUILD_TYPE == "preview") SwitchPreference(
+                    title = "使用 Root 模式读卡", checked = Settings.rootSim, enabled = !checkingRoot,
+                    summary = if (checkingRoot) "正在检查 su 授权…" else "读取系统 SIM 卡时临时复制电话数据库，读取后删除副本",
+                    onCheckedChange = { enable ->
+                        if (!enable) Settings.rootSim(false)
+                        else if (!checkingRoot) {
+                            checkingRoot = true
+                            scope.launch {
+                                val granted = withContext(Dispatchers.IO) { RootSimReader.hasRoot() }
+                                checkingRoot = false
+                                Settings.rootSim(granted)
+                                if (!granted) ui.toast("未取得 Root 权限，读卡模式保持关闭")
+                            }
+                        }
+                    },
+                )
                 SwitchPreference(checked = Settings.secure, onCheckedChange = { Settings.secure(it) }, title = "始终禁止截屏", summary = "开启后所有页面禁止截屏。扫码页面始终禁止截屏")
             }
             Group("数据") {

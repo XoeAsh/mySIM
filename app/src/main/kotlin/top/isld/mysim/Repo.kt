@@ -55,7 +55,10 @@ object Repo {
         app = context.applicationContext
         file = AtomicFile(File(app.filesDir, "wallet.json"))
         scope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { load() } }
+            val result = withContext(Dispatchers.IO) {
+                if (BuildConfig.BUILD_TYPE == "preview") runCatching { RootSimReader.clear(app) }
+                runCatching { load() }
+            }
             result.onSuccess { (good, bad) ->
                 Settings.migrateLead(good)
                 cards = good
@@ -146,6 +149,7 @@ object Settings {
     var dirty by mutableStateOf(false); private set
     var lead by mutableIntStateOf(Milestone.DEFAULT_LEAD); private set
     var hour by mutableIntStateOf(9); private set
+    var rootSim by mutableStateOf(false); private set
     var secure by mutableStateOf(false); private set
 
     fun init(context: Context) {
@@ -155,6 +159,7 @@ object Settings {
         hour = prefs.getInt("hour", 9).coerceIn(0, 23)
         theme = ThemeOptions.read(prefs)
         showNumbers = prefs.getBoolean("numbers", false)
+        rootSim = BuildConfig.BUILD_TYPE == "preview" && prefs.getBoolean("rootSimDb", false)
         secure = prefs.getBoolean("secure", false)
     }
     fun theme(value: ThemeOptions) {
@@ -181,5 +186,6 @@ object Settings {
     }
     fun hour(v: Int) { hour = v; prefs.edit().putInt("hour", v).apply(); Repo.refresh() }
     fun showNumbers(v: Boolean) { showNumbers = v; prefs.edit().putBoolean("numbers", v).apply() }
+    fun rootSim(v: Boolean) { rootSim = v; prefs.edit().putBoolean("rootSimDb", v).apply() }
     fun secure(v: Boolean) { secure = v; prefs.edit().putBoolean("secure", v).apply() }
 }
