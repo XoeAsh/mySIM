@@ -87,8 +87,11 @@ object Backup {
         val latest = tariffs?.lastOrNull()?.jsonObject
         if (tariffs != null && latest == null) bad()
         if (version == 4 && (latest == null || "cycle" !in latest || "fee" !in latest)) bad()
-        val cycle = latest?.get("cycle") ?: item["renew"] ?: JsonPrimitive(-1)
         val fee = latest?.get("fee") ?: JsonPrimitive("0")
+        val billing = latest?.get("cycle")
+        // 旧版免费卡常只填写续期周期，计费周期仍是默认的每月。
+        val keepRenew = fee.jsonPrimitive.content == "0" && billing?.jsonPrimitive?.intOrNull == -1
+        val cycle = if (billing == null || keepRenew) item["renew"] ?: JsonPrimitive(-1) else billing
         val migrated = JsonObject(item + mapOf("renew" to cycle, "fee" to fee))
         return JSON.decodeFromJsonElement(Card.serializer(), migrated)
     }
@@ -121,6 +124,7 @@ object Backup {
         ok(c.archived == null || c.archived >= c.start && c.archived.year in years)
         ok(canonical(c.fee) && (c.balance.isEmpty() || canonical(c.balance)))
         c.records.forEach {
+            ok(listOfNotNull(it.before, it.after).all { date -> date.year in years })
             ok(canonical(it.amount) && it.note.length <= 500 && it.date.year in years && (!it.deposit || it.kind == Kind.TOPUP))
             ok(canonical(it.debit) && (it.debit == "0" || it.kind == Kind.RENEW && it.amount == "0"))
         }

@@ -28,6 +28,16 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 private fun AssetManager.logoBytes(item: LogoPreset) =
     open("operator_logos/${item.file}").use { it.readBytes() }
 
+fun AssetManager.encodedLogo(item: LogoPreset) =
+    runCatching { Base64.getEncoder().encodeToString(logoBytes(item)) }.getOrNull()
+
+@Composable
+fun rememberLogoIndex(assets: AssetManager) = produceState<List<LogoPreset>?>(null, assets) {
+    value = withContext(Dispatchers.IO) {
+        assets.open("operator_logos.tsv").bufferedReader().useLines { LogoIndex.read(it) }
+    }
+}
+
 @Composable
 fun LogoPage(iso: String, carrier: String, defaultTarget: Boolean = false) {
     val ui = LocalUi.current
@@ -35,11 +45,7 @@ fun LogoPage(iso: String, carrier: String, defaultTarget: Boolean = false) {
     val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
     var picking by remember { mutableStateOf(false) }
-    val index by produceState<List<LogoPreset>?>(null, assets) {
-        value = withContext(Dispatchers.IO) {
-            assets.open("operator_logos.tsv").bufferedReader().useLines { LogoIndex.read(it) }
-        }
-    }
+    val index by rememberLogoIndex(assets)
     val matches = remember(index, query, iso, carrier) { LogoIndex.search(index.orEmpty(), query, iso, carrier) }
     val rows = remember(matches) { matches.chunked(4) }
     fun pick(item: LogoPreset) {
@@ -47,7 +53,7 @@ fun LogoPage(iso: String, carrier: String, defaultTarget: Boolean = false) {
         picking = true
         scope.launch {
             val data = withContext(Dispatchers.IO) {
-                runCatching { Base64.getEncoder().encodeToString(assets.logoBytes(item)) }.getOrNull()
+                assets.encodedLogo(item)
             }
             if (data.isNullOrEmpty()) {
                 picking = false

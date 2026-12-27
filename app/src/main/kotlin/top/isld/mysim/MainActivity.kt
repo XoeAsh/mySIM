@@ -40,6 +40,7 @@ const val EXTRA_CARD = "card"
 sealed interface Route : NavKey {
     @Serializable data object Main : Route
     @Serializable data class Detail(val id: String) : Route
+    @Serializable data class Records(val id: String) : Route
     /** [id] 为空表示新建。 */
     @Serializable data class Edit(val id: String) : Route
     @Serializable data object Scan : Route
@@ -113,6 +114,7 @@ class MainActivity : ComponentActivity() {
                     NavDisplay(backStack = stack, onBack = ui::back) {
                         entry<Route.Main> { MainPage() }
                         entry<Route.Detail> { DetailPage(it.id) }
+                        entry<Route.Records> { RecordsPage(it.id) }
                         entry<Route.Edit> { EditPage(it.id) }
                         entry<Route.Scan> { ScanPage() }
                         entry<Route.Logos> { LogoPage(it.iso, it.carrier, it.defaultTarget) }

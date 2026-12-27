@@ -1,6 +1,9 @@
 package top.isld.mysim
 
 import androidx.compose.foundation.Image
+import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -144,6 +147,14 @@ fun Buttons(left: String, right: String, onLeft: () -> Unit, enabled: Boolean = 
         TextButton(left, onLeft, Modifier.weight(1f))
         TextButton(right, onRight, Modifier.weight(1f), enabled = enabled, colors = ButtonDefaults.textButtonColorsPrimary())
     }
+
+@Composable
+fun Sheet(show: Boolean, title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) =
+    OverlayBottomSheet(show = show, title = title, onDismissRequest = onDismiss) {
+        Column(Modifier.imePadding().scrollEndHaptic().overScrollVertical().verticalScroll(rememberScrollState(), overscrollEffect = null).padding(bottom = 16.dp)) { content() }
+    }
+
+val sheetField = Modifier.fillMaxWidth().padding(bottom = 12.dp)
 
 @Composable
 fun Confirm(show: Boolean, title: String, message: String, yes: String, onDismiss: () -> Unit, onYes: () -> Unit) =

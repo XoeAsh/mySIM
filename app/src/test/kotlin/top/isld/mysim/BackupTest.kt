@@ -38,6 +38,21 @@ class BackupTest {
         assertEquals("LPA:1\$test.example\$T\$\$1", b.activation().code())
     }
 
+    @Test fun mergesOldCyclesWithoutChangingExpiry() {
+        fun migrate(fee: String) = Backup.parse("""{"format":"mySIM","version":4,"cards":[{
+            "id":"${full.id}","start":"$day","expiry":"2026-09-01","renew":180,"balance":"12",
+            "records":[],"changes":[],"tariffs":[{"from":"$day","fee":"$fee","cycle":-1}]
+        }]}""").single()
+        val free = migrate("0")
+        assertEquals(180, free.renew)
+        assertEquals(LocalDate.parse("2026-09-01"), free.expiry)
+        val paid = migrate("8")
+        assertEquals(-1, paid.renew)
+        assertEquals("8", paid.fee)
+        assertEquals("12", paid.balance)
+        assertEquals(listOf(paid), Backup.parse(Backup.export(listOf(paid), null)))
+    }
+
     @Test fun rejectsBroken() {
         for (bad in listOf("", "[]", "{}", old(4), old(1).replace("THB", "thb"), old(1).replace("\"interval\":-12", "\"interval\":0"), old(1).replace("2027-01-31", "2020-01-01"), old(1).dropLast(3)))
             assertFailsWith<IllegalArgumentException>(bad.take(60)) { Backup.parse(bad) }

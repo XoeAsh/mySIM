@@ -114,6 +114,8 @@ data class Card(
 ) {
     val title: String
         get() = carrier.ifEmpty { "未知运营商" }.let { if (name.isEmpty()) it else "$it（$name）" }
+    val cycleTitle get() = if (expiry == null) "费用周期" else "续期周期"
+    val termTitle get() = if (expiry == null) "有效期与费用" else "有效期与续期"
     val hasActivation get() = (host + token + oid + confirmation).isNotEmpty()
 
     fun phone(show: Boolean): String =
@@ -180,7 +182,7 @@ data class Card(
     fun updateBalance(value: String, day: LocalDate): Card {
         val updated = if (value.isBlank()) "" else amount(value)
         return copy(balance = updated, usageDate = day,
-            records = if (updated == balance) records else records.map { if (it.debitApplied) it.copy(debitApplied = false) else it })
+            records = records.map { if (it.debitApplied) it.copy(debitApplied = false) else it })
     }
 
     /** 仅回退仍由这条记录决定的到期日和余额，保留之后手动校正的值。 */
@@ -189,10 +191,9 @@ data class Card(
         val undo = saved.kind == Kind.RENEW && saved.after == expiry && saved.after != null &&
             (saved.before == null || saved.before >= start) &&
             records.lastOrNull { it.kind == Kind.RENEW } == saved
-        val refund = saved.debitApplied
         return copy(records = records.filterNot { it.id == saved.id },
             expiry = if (undo) saved.before else expiry,
-            balance = if (refund) amount((BigDecimal(balance) + BigDecimal(saved.debit)).toPlainString()) else balance)
+            balance = if (saved.debitApplied) amount((BigDecimal(balance) + BigDecimal(saved.debit)).toPlainString()) else balance)
     }
 
     fun matches(query: String): Boolean {

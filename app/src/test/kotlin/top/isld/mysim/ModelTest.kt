@@ -23,6 +23,34 @@ class ModelTest {
         assertEquals(d("2025-01-01"), moved.without(moved.records[0]).expiry)
     }
 
+    @Test fun quickRenewalAndBalanceCorrection() {
+        val c = card("5", 30).copy(expiry = s.plusDays(10), balance = "12")
+        val first = c.quickRenewed(s)
+        val second = first.quickRenewed(s)
+        assertEquals(s.plusDays(70), second.expiry)
+        assertEquals("2", second.balance)
+        assertFailsWith<IllegalArgumentException> { second.quickRenewed(s) }
+        val last = second.records.last()
+        assertEquals(first, second.without(last))
+        val corrected = second.updateBalance("2.00", s)
+        assertEquals("2", corrected.without(last).balance)
+        assertEquals(second.expiry, second.without(second.records.first()).expiry)
+        assertEquals("", c.copy(balance = "").quickRenewed(s).balance)
+        assertFailsWith<IllegalArgumentException> { c.copy(expiry = null).quickRenewed(s) }
+    }
+
+    @Test fun backdatedRenewalUsesOperationDate() {
+        val c = card("8", -1).copy(expiry = s.plusDays(5), balance = "10",
+            renewalMode = RenewalMode.TODAY, usageDate = s.plusDays(10))
+        val renewed = c.renewed(s, "8")
+        assertEquals(d("2024-02-29"), renewed.expiry)
+        assertEquals(s, renewed.records.single().date)
+        assertEquals(c.usageDate, renewed.usageDate)
+        assertEquals(c, renewed.without(renewed.records.single()))
+        assertFailsWith<IllegalArgumentException> { renewed.quickRenewed(s) }
+        assertFailsWith<IllegalArgumentException> { c.renewed(s.minusDays(1), "0") }
+    }
+
     @Test fun legacyKeepDoesNotScheduleReminders() {
         val c = card().copy(renew = -1, expiry = d("2025-01-31"))
         assertEquals(c.expiry, c.due?.date)

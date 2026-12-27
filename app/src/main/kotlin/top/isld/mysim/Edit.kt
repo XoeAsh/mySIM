@@ -13,10 +13,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -73,7 +71,7 @@ private fun Draft.checked(): Card {
         number = split?.second ?: card.number.trim(), iso = if (card.iso in zones) card.iso else zones.singleOrNull().orEmpty(),
         iccid = card.iccid.filterNot { it.isWhitespace() }, eid = card.eid.filterNot { it.isWhitespace() },
         host = card.host.trim(), token = card.token.trim(), oid = card.oid.trim(), confirmation = card.confirmation.trim(), note = card.note.trim(),
-        currency = card.currency.trim().uppercase(), fee = Card.amount(fee), renew = cycle.value(if (card.expiry == null) "费用周期" else "续期周期"),
+        currency = card.currency.trim().uppercase(), fee = Card.amount(fee), renew = cycle.value(card.cycleTitle),
         plan = card.plan.trim(), keepMethod = card.keepMethod.trim(),
     )
     require((c.name + c.carrier + c.number + c.iccid + c.host).isNotEmpty()) { "运营商、备注、号码、ICCID、SM-DP+ 地址至少填一项" }
@@ -99,31 +97,21 @@ fun EditPage(id: String) {
     var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf(initial) }
     val c = draft.card
     fun edit(change: Card.() -> Card) { draft = draft.copy(card = draft.card.change()) }
-    var autoLogoData by remember { mutableStateOf<String?>(null) }
-    val latestDraft by rememberUpdatedState(draft)
-    val latestAutoLogo by rememberUpdatedState(autoLogoData)
-    val logoIndex by produceState<List<LogoPreset>?>(null, assets) {
-        value = withContext(Dispatchers.IO) {
-            assets.open("operator_logos.tsv").bufferedReader().useLines { LogoIndex.read(it) }
-        }
-    }
-    LaunchedEffect(c.carrier, logoIndex) {
+    var autoLogo by rememberSaveable { mutableStateOf(false) }
+    val logoIndex by rememberLogoIndex(assets)
+    LaunchedEffect(c.carrier, c.iso, logoIndex) {
+        val presets = logoIndex ?: return@LaunchedEffect
         val carrier = c.carrier.trim()
-        if (carrier.isBlank() || logoIndex == null) return@LaunchedEffect
-        delay(450)
-        val current = latestDraft.card
-        val previousAuto = latestAutoLogo
-        if (current.carrier.trim() != carrier || (current.logo.isNotEmpty() && current.logo != previousAuto)) return@LaunchedEffect
-        val match = LogoIndex.bestMatch(logoIndex.orEmpty(), carrier, current.iso) ?: return@LaunchedEffect
+        fun canMatch() = draft.card.logo.isEmpty() || autoLogo
+        if (!canMatch()) return@LaunchedEffect
+        if (carrier.isNotEmpty()) delay(450)
+        if (!canMatch()) return@LaunchedEffect
         val encoded = withContext(Dispatchers.IO) {
-            runCatching {
-                java.util.Base64.getEncoder().encodeToString(assets.open("operator_logos/${match.file}").use { it.readBytes() })
-            }.getOrNull()
-        } ?: return@LaunchedEffect
-        val latest = latestDraft.card
-        if (latest.carrier.trim() == carrier && (latest.logo.isEmpty() || latest.logo == latestAutoLogo)) {
-            autoLogoData = encoded
-            edit { copy(logo = encoded) }
+            LogoIndex.bestMatch(presets, carrier, c.iso)?.let { assets.encodedLogo(it) }
+        }
+        if (canMatch() && draft.card.carrier.trim() == carrier && draft.card.iso == c.iso) {
+            autoLogo = encoded != null
+            edit { copy(logo = encoded.orEmpty()) }
         }
     }
 
@@ -145,7 +133,7 @@ fun EditPage(id: String) {
     }
     fun receive(a: Activation) { if (draft.card.hasActivation) { incoming = a; askReplace = true } else fill(a) }
     LaunchedEffect(ui.scanned) { ui.scanned?.let { ui.scanned = null; receive(it) } }
-    LaunchedEffect(ui.pickedLogo) { ui.pickedLogo?.let { autoLogoData = null; edit { copy(logo = it) }; ui.pickedLogo = null } }
+    LaunchedEffect(ui.pickedLogo) { ui.pickedLogo?.let { autoLogo = false; edit { copy(logo = it) }; ui.pickedLogo = null } }
 
     // ---- 保存：查重 → 写入 ----
     fun commit(card: Card) {
@@ -189,7 +177,7 @@ fun EditPage(id: String) {
         }
     }
     val image = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-    val logo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) load({ Images.thumbnail(Images.read(context, uri)) }) { autoLogoData = null; edit { copy(logo = it) } } }
+    val logo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) load({ Images.thumbnail(Images.read(context, uri)) }) { autoLogo = false; edit { copy(logo = it) } } }
     val code = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) load({ Images.activation(Images.read(context, uri)) }, ::receive) }
 
     ListPage(if (original == null) "添加卡片" else "编辑卡片", ::close, actions = {
@@ -203,7 +191,7 @@ fun EditPage(id: String) {
                 })
                 ArrowPreference(title = "运营商 Logo", summary = if (c.logo.isEmpty()) "自动匹配；未匹配时显示默认图标" else "从预设库更换", startAction = { Logo(c.logo) }, onClick = { ui.open(Route.Logos(c.iso, c.carrier)) })
                 ArrowPreference(title = "从相册选择 Logo", onClick = { logo.launch(image) })
-                if (c.logo.isNotEmpty()) ArrowPreference(title = "移除 Logo", onClick = { autoLogoData = null; edit { copy(logo = "") } })
+                if (c.logo.isNotEmpty()) ArrowPreference(title = "移除 Logo", onClick = { autoLogo = false; edit { copy(logo = "") } })
                 Choice("卡片类型", listOf(ESIM, PHYSICAL), if (c.type == ESIM) 0 else 1) { edit { copy(type = if (it == 0) ESIM else PHYSICAL) } }
             }
             Field("运营商", c.carrier, 80) { value ->
@@ -226,7 +214,7 @@ fun EditPage(id: String) {
             Field("详细说明 · 可空", c.note, 4000, multiline = true) { edit { copy(note = it) } }
         }
         item("term") {
-            Group(if (c.expiry == null) "有效期与费用" else "有效期与续期") {
+            Group(c.termTitle) {
                 DateRow("持有日期", c.start) { edit { copy(start = it) } }
                 SwitchPreference(checked = c.expiry != null, onCheckedChange = { on ->
                     val cycle = runCatching { draft.cycle.value("续期周期") }.getOrDefault(-1)
@@ -245,7 +233,7 @@ fun EditPage(id: String) {
             if (c.expiry != null) {
                 Field("续期方式备注，如发短信、充值", c.keepMethod, 120) { edit { copy(keepMethod = it) } }
             }
-            CycleField(if (c.expiry == null) "费用周期" else "续期周期", draft.cycle) { draft = draft.copy(cycle = it) }
+            CycleField(c.cycleTitle, draft.cycle) { draft = draft.copy(cycle = it) }
             Field("币种代码，如 CNY", c.currency, 3) { edit { copy(currency = it) } }
             Field("每期费用", draft.fee, 14, type = KeyboardType.Decimal) { draft = draft.copy(fee = it) }
         }
