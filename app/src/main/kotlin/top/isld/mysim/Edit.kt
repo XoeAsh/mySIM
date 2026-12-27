@@ -59,12 +59,12 @@ data class CycleInput(val count: String, val unit: Int) {
 
 /** 编辑中的草稿；旋转屏幕或进程被回收后可恢复。 */
 @Serializable
-private data class Draft(val card: Card, val fee: String, val bill: CycleInput, val renew: CycleInput, val keepOn: Boolean, val keep: CycleInput)
+private data class Draft(val card: Card, val fee: String, val bill: CycleInput, val keepOn: Boolean, val keep: CycleInput)
 
 private val DraftSaver = Saver<Draft, String>({ JSON.encodeToString(Draft.serializer(), it) }, { JSON.decodeFromString(Draft.serializer(), it) })
 
 private fun draftOf(c: Card) = c.tariffs.last().let {
-    Draft(c, it.fee, CycleInput.of(it.cycle), CycleInput.of(c.renew), c.keep != 0, if (c.keep == 0) CycleInput("180", 0) else CycleInput.of(c.keep))
+    Draft(c, it.fee, CycleInput.of(it.cycle), c.keep != 0, if (c.keep == 0) CycleInput("180", 0) else CycleInput.of(c.keep))
 }
 
 /** 校验并整理草稿；资费改动由调用方决定从何时生效。 */
@@ -78,7 +78,7 @@ private fun Draft.checked(): Card {
         iccid = card.iccid.filterNot { it.isWhitespace() }, eid = card.eid.filterNot { it.isWhitespace() },
         host = card.host.trim(), token = card.token.trim(), oid = card.oid.trim(), confirmation = card.confirmation.trim(), note = card.note.trim(),
         currency = card.currency.trim().uppercase(), initial = Card.amount(card.initial), extra = Card.amount(card.extra),
-        renew = renew.value("续期周期"), keep = if (keepOn) keep.value("保号周期") else 0,
+        keep = if (keepOn) keep.value("延时周期") else 0,
     )
     require((c.name + c.carrier + c.number + c.iccid + c.host).isNotEmpty()) { "运营商、备注、号码、ICCID、SM-DP+ 地址至少填一项" }
     require(!c.number.startsWith("+") && (dial.isEmpty() || zones.isNotEmpty())) { "请检查号码及国际区号" }
@@ -242,22 +242,22 @@ fun EditPage(id: String) {
             Field("详细说明 · 可空", c.note, 4000, multiline = true) { edit { copy(note = it) } }
         }
         item("term") {
-            Group("有效期与保号") {
+            Group("到期与延时") {
                 DateRow("持有日期", c.start) { edit { copy(start = it) } }
-                SwitchPreference(checked = c.expiry != null, onCheckedChange = { on -> edit { copy(expiry = if (on) maxOf(start, Repo.today).plusMonths(1) else null) } }, title = "有到期日", summary = "关闭表示长期有效")
+                SwitchPreference(checked = c.expiry != null, onCheckedChange = { on -> edit { copy(expiry = if (on) maxOf(start, Repo.today).plusMonths(1) else null) } }, title = "有独立到期日", summary = "只记录到期时间，延时操作不会更改")
                 if (c.expiry != null) DateRow("到期日期", c.expiry) { edit { copy(expiry = it) } }
-                SwitchPreference(checked = draft.keepOn, onCheckedChange = { draft = draft.copy(keepOn = it) }, title = "需要定期保号", summary = "到期前要有通话、短信或消费的卡")
+                SwitchPreference(checked = draft.keepOn, onCheckedChange = { draft = draft.copy(keepOn = it) }, title = "需要定期延时", summary = "按周期提醒并记录一次延时操作")
                 if (c.expiry != null) Choice("到期提醒", Card.LEAD_LABELS, Card.LEADS.indexOf(c.lead)) {
                     edit { copy(keepLead = keepLead ?: lead, lead = Card.LEADS[it]) }
                 }
-                if (draft.keepOn) Choice("保号提醒", Card.LEAD_LABELS, Card.LEADS.indexOf(c.keepLead ?: c.lead)) {
+                if (draft.keepOn) Choice("延时提醒", Card.LEAD_LABELS, Card.LEADS.indexOf(c.keepLead ?: c.lead)) {
                     edit { copy(keepLead = Card.LEADS[it]) }
                 }
+                if (c.expiry != null && draft.keepOn) Hint("到期日与延时周期分别计算；延时不会改到期日，也不单独计费。")
             }
-            CycleField("续期周期", draft.renew) { draft = draft.copy(renew = it) }
             if (draft.keepOn) {
-                CycleField("保号周期", draft.keep) { draft = draft.copy(keep = it) }
-                Field("保号方式，如发短信、消费 1 元", c.keepMethod, 120) { edit { copy(keepMethod = it) } }
+                CycleField("延时周期", draft.keep) { draft = draft.copy(keep = it) }
+                Field("延时方式，如发短信、消费 1 元", c.keepMethod, 120) { edit { copy(keepMethod = it) } }
             }
         }
         item("cost") {

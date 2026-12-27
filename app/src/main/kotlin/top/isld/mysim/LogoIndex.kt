@@ -31,7 +31,6 @@ object LogoIndex {
         "us_at_t" to "AT&T", "us_att" to "AT&T", "us_tmobile" to "T-Mobile", "us_t_mobile" to "T-Mobile",
         "de_1_1" to "1&1", "de_telekom" to "Telekom|德国电信", "th_ais" to "AIS", "th_dtac" to "dtac",
         "au_vodafone" to "Vodafone|沃达丰", "jp_au_kddi" to "au KDDI",
-        "00_esim_gg" to "eSIM.gg|esim gg", "us_1psim" to "1P SIM|1PSIM",
     )
     private val capitals = setOf("ais","ee","kt","sim","mtn","stc","vi","lg","ntt","sfr","tim","csl","bt","o2","a1","xl","du","lte")
     private fun key(s: String) = s.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }

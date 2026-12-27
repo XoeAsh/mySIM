@@ -16,11 +16,17 @@ object Dial {
         String(Character.toChars(127397 + iso[0].code)) + String(Character.toChars(127397 + iso[1].code))
     fun country(iso: String): String = if (iso.isEmpty()) "" else Locale("", iso).getDisplayCountry(Locale.SIMPLIFIED_CHINESE)
 
-    /** 只拆分带 + 的号码，不猜测没有区号的号码。返回 (区号, 本地号码)。 */
-    fun split(number: String): Pair<String, String>? {
+    /** 优先拆分明确带 + 的国际号码；无 + 时仅按系统报告的国家代码拆分。 */
+    fun split(number: String, countryHint: String = ""): Pair<String, String>? {
         val compact = number.trim().replace(Regex("[ ()-]"), "")
-        if (!Regex("[+][0-9]+").matches(compact)) return null
-        return (2..4).filter { it < compact.length }.map { compact.take(it) }.firstOrNull { it in zones }
-            ?.let { it to compact.drop(it.length) }
+        val international = compact.startsWith("+")
+        val digits = compact.removePrefix("+")
+        if (!digits.all(Char::isDigit)) return null
+        val code = if (international) {
+            (2..4).filter { it < digits.length }.map { "+" + digits.take(it) }.firstOrNull { it in zones }
+        } else {
+            codeForCountry(countryHint)?.takeIf { digits.startsWith(it.drop(1)) && digits.length > it.length + 4 }
+        }
+        return code?.let { it to digits.drop(it.length - 1) }
     }
 }

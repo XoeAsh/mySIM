@@ -63,7 +63,7 @@ fun SettingsPage(padding: PaddingValues) {
                 if (Settings.defaultLogo.isNotEmpty()) ArrowPreference(title = "恢复内置图标", onClick = { Settings.defaultLogo("") })
             }
             Group("提醒") {
-                ArrowPreference(title = "到期与保号通知", summary = if (notified) "已开启" else "未开启，点按授权", onClick = {
+                ArrowPreference(title = "到期与延时通知", summary = if (notified) "已开启" else "未开启，点按授权", onClick = {
                     if (!notified && Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else openSystem()
                 })
                 Choice("提醒时间", (0..23).map { "%02d:00".format(it) }, Settings.hour) { Settings.hour(it) }

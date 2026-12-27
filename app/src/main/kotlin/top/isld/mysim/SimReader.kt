@@ -29,9 +29,9 @@ object SimReader {
         @Suppress("DEPRECATION")
         val raw = attempt { (if (Build.VERSION.SDK_INT >= 33) manager(c).getPhoneNumber(slot.id) else info.number).clean() }
             .takeIf { Regex("[+]?[0-9 ()-]{3,32}").matches(it) }.orEmpty()
-        val split = Dial.split(raw)
-        val number = split?.second ?: raw.removePrefix("+")
         val region = info.countryIso.clean().uppercase()
+        val split = Dial.split(raw, region)
+        val number = split?.second ?: raw.removePrefix("+")
         val zones = split?.let { Dial.countries(it.first) }.orEmpty()
         val regionDial = Dial.codeForCountry(region)
         val card = into.copy(

@@ -22,9 +22,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -32,7 +30,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -68,11 +65,10 @@ fun DetailPage(id: String) {
     val c = last ?: return
     var reveal by remember { mutableStateOf(false) }
     var qr by remember { mutableStateOf(false) }
-    var renew by remember { mutableStateOf(false) }
     var usage by remember { mutableStateOf(false) }
     var archive by remember { mutableStateOf(false) }
     var delete by remember { mutableStateOf(false) }
-    var adding by remember { mutableStateOf(Kind.KEEP) }
+    var adding by remember { mutableStateOf(Kind.DELAY) }
     var add by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf<Record?>(null) }
     var editRecord by remember { mutableStateOf(false) }
@@ -95,17 +91,17 @@ fun DetailPage(id: String) {
         item {
             NumberCard(c, today)
             if (c.archived == null) Group("快捷操作") {
-                if (c.expiry != null) QuickRenew(c, today) { save(it, "已续期至 ${it.expiry}") }
-                ArrowPreference(title = if (c.expiry != null) "自定义续期" else "续期", summary = c.expiry?.let { "当前到期日 $it" } ?: "长期有效，尚未设置到期日", onClick = { renew = true }, holdDownState = renew)
-                if (c.keep != 0) ArrowPreference(title = "记录保号", summary = listOf("下次保号 ${c.keepDue}", c.keepMethod).filter { it.isNotBlank() }.joinToString(" · "), onClick = { adding = Kind.KEEP; add = true })
+                ArrowPreference(title = "记录延时", summary = listOfNotNull(c.delayDue?.let { "下次提醒 $it" }, c.keepMethod.ifBlank { null }).joinToString(" · ").ifEmpty { "不更改到期日，也不单独计费" }, onClick = { adding = Kind.DELAY; add = true })
                 ArrowPreference(title = "记录充值或支出", onClick = { adding = Kind.TOPUP; add = true })
                 ArrowPreference(title = "更新余额与流量", summary = listOfNotNull(c.balance.ifEmpty { null }?.let { "余额 $it ${c.currency}" }, c.data.ifEmpty { null }?.let { "流量 $it" }, c.usageDate?.let { "更新于 $it" }).joinToString(" · ").ifEmpty { null }, onClick = { usage = true }, holdDownState = usage)
             }
-            Group("有效期") {
+            Group("到期与延时") {
                 Info("持有日期", "${c.start} · 已持有 ${c.held(today)} 天")
                 Info("到期日期", c.expiry?.toString() ?: "长期有效")
-                Info("续期周期", Cycle.label(c.renew))
-                if (c.keep != 0) Info("保号周期", "${Cycle.label(c.keep)} · 上次 ${if (c.records.any { it.kind == Kind.KEEP }) c.lastKeep else "无记录，从持有日算起"}")
+                if (c.keep != 0) {
+                    Info("延时周期", "${Cycle.label(c.keep)} · 上次 ${c.lastDelay}")
+                    Info("下次延时", c.delayDue?.toString())
+                }
                 if (c.archived != null) Info("归档日期", c.archived.toString())
                 else for (due in c.dues()) Info("${due.label}提醒", Card.LEAD_LABELS[Card.LEADS.indexOf(c.leadFor(due.label))])
             }
@@ -127,7 +123,7 @@ fun DetailPage(id: String) {
                     BasicComponent(
                         title = r.kind.label + if (r.deposit) " · 存入余额" else "",
                         onClick = if (c.archived == null) ({ picked = r; editRecord = true }) else null,
-                        summary = listOfNotNull("${r.date}", r.after?.let { "续至 $it" }, r.note.ifEmpty { null }).joinToString(" · "),
+                        summary = listOfNotNull("${r.date}", r.after?.takeIf { r.kind == Kind.RENEW }?.let { "旧记录续至 $it" }, r.note.ifEmpty { null }).joinToString(" · "),
                         endActions = { if (r.amount != "0") Text(r.amount, style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantActions) },
                     )
                 }
@@ -156,7 +152,6 @@ fun DetailPage(id: String) {
         if (restoring) "恢复" else "归档", { archive = false }) {
         save(c.copy(archived = if (restoring) null else today), if (restoring) "已恢复" else "已归档") { ui.back() }
     }
-    RenewSheet(renew, c, { renew = false }) { save(it, "已续期至 ${it.expiry}") { renew = false } }
     RecordSheet(add, adding, c, { add = false }) { save(it, "已记录") { add = false } }
     UsageSheet(usage, c, { usage = false }) { save(it, "已更新") { usage = false } }
     Confirm(delete, "删除卡片？", "本机记录、流水和对应提醒都会被移除，无法恢复。", "删除", { delete = false }) {
@@ -167,8 +162,7 @@ fun DetailPage(id: String) {
             save(it, "流水已更新") { editRecord = false }
         }
     }
-    val undo = picked?.let { it.kind == Kind.RENEW && c.without(it).expiry != c.expiry } == true
-    Confirm(remove, "删除这条流水？", if (undo) "到期日会恢复为 ${picked?.before ?: "长期有效"}。" else "不会改变到期日。", "删除", { remove = false }) {
+    Confirm(remove, "删除这条流水？", "不会改变单独设置的到期日期。", "删除", { remove = false }) {
         picked?.let { save(c.without(it), "已删除") }
     }
     OverlayDialog(show = qr, title = "eSIM 激活二维码", summary = "请勿向他人展示。二维码不包含确认码本身。", onDismissRequest = { qr = false }) {
@@ -206,30 +200,6 @@ private fun NumberCard(c: Card, today: LocalDate) {
     }
 }
 
-/** 第一次点按变为确认状态，再点一次才续期；4 秒不操作自动恢复。 */
-@Composable
-private fun QuickRenew(c: Card, today: LocalDate, onSave: (Card) -> Unit) {
-    val haptic = LocalHapticFeedback.current
-    var armed by remember { mutableStateOf(false) }
-    var since by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(armed) { if (armed) { delay(4000); armed = false } }
-    val to = c.expiry?.let(c::renewFrom)?.takeIf { it >= today } ?: c.renewFrom(today)
-    val fee = Card.amount(if (c.auto) "" else c.tariff(today).fee)
-    val scheme = MiuixTheme.colorScheme
-    val back by animateColorAsState(if (armed) scheme.error else scheme.primary, label = "back")
-    val front by animateColorAsState(if (armed) scheme.onError else scheme.onPrimary, label = "front")
-    TextButton(
-        if (armed) "确认续期至 $to" + (if (fee != "0") "，记 $fee ${c.currency}" else "") + "？" else "快速续期",
-        onClick = {
-            val now = SystemClock.uptimeMillis()
-            if (!armed) { armed = true; since = now; haptic.performHapticFeedback(HapticFeedbackType.ContextClick) }
-            else if (now - since > 350) { armed = false; haptic.performHapticFeedback(HapticFeedbackType.Confirm); onSave(c.renewed(to, today, fee)) }
-        },
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 4.dp),
-        colors = ButtonDefaults.textButtonColors(color = back, textColor = front),
-    )
-}
-
 @Composable
 private fun Sheet(show: Boolean, title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) =
     OverlayBottomSheet(show = show, title = title, onDismissRequest = onDismiss) {
@@ -239,32 +209,9 @@ private fun Sheet(show: Boolean, title: String, onDismiss: () -> Unit, content: 
 private val wide = Modifier.fillMaxWidth().padding(bottom = 12.dp)
 
 @Composable
-private fun RenewSheet(show: Boolean, c: Card, onDismiss: () -> Unit, onSave: (Card) -> Unit) = Sheet(show, "续期", onDismiss) {
-    val ui = LocalUi.current; val today = Repo.today
-    // 从原到期日续一期仍已过期时，默认改从今天算
-    val fromOld = c.expiry?.let(c::renewFrom); val fromToday = c.renewFrom(today)
-    var mode by remember { mutableIntStateOf(if (fromOld == null || fromOld < today) 1 else 0) }
-    var custom by remember { mutableStateOf(maxOf(fromToday, today)) }
-    var amount by remember { mutableStateOf(if (c.auto) "" else c.tariff(today).fee) }
-    var note by remember { mutableStateOf("") }
-    val to = when (mode) { 0 -> fromOld ?: fromToday; 1 -> fromToday; else -> custom }
-    Group {
-        Choice("计算方式", listOf("从原到期日", "从今天", "自选日期"), mode, summary = "续期周期 ${Cycle.label(c.renew)}") { mode = if (it == 0 && fromOld == null) 1 else it }
-        if (mode == 2) DateRow("新到期日", custom) { custom = it }
-        Info("续期后到期日", if (to < today) "$to（仍已过期）" else "$to")
-    }
-    Field(if (c.auto) "额外实付 · 可空" else "实付金额 · ${c.currency}", amount, 14, wide, KeyboardType.Decimal) { amount = it }
-    if (c.auto) Hint("这张卡会自动累计周期费用，不用在这里重复填写。")
-    Field("备注 · 可空", note, 500, wide) { note = it }
-    Buttons("取消", "续期", onDismiss) {
-        try { onSave(c.renewed(to, today, Card.amount(amount), note.trim())) } catch (e: IllegalArgumentException) { ui.toast(e.message ?: "请检查输入") }
-    }
-}
-
-@Composable
 private fun RecordSheet(show: Boolean, initial: Kind, c: Card, onDismiss: () -> Unit, onSave: (Card) -> Unit) = Sheet(show, "添加流水", onDismiss) {
     val ui = LocalUi.current
-    val kinds = listOf(Kind.KEEP, Kind.TOPUP, Kind.OTHER)
+    val kinds = listOf(Kind.DELAY, Kind.TOPUP, Kind.OTHER)
     var kind by remember { mutableStateOf(initial) }
     var deposit by remember { mutableStateOf(c.auto) }
     var date by remember { mutableStateOf(Repo.today) }
@@ -276,13 +223,13 @@ private fun RecordSheet(show: Boolean, initial: Kind, c: Card, onDismiss: () -> 
         if (kind == Kind.TOPUP) SwitchPreference(checked = deposit, onCheckedChange = { deposit = it },
             title = "充值到余额", summary = "只记实付，避免与自动扣费重复。余额仍需手动更新。")
     }
-    Field("金额 · ${c.currency} · 可空", amount, 14, wide, KeyboardType.Decimal) { amount = it }
-    Field(if (kind == Kind.KEEP) "保号方式，如发短信、拨打电话 · 可空" else "备注 · 可空", note, 500, wide) { note = it }
+    if (kind != Kind.DELAY) Field("金额 · ${c.currency} · 可空", amount, 14, wide, KeyboardType.Decimal) { amount = it }
+    Field(if (kind == Kind.DELAY) "延时方式或备注 · 可空" else "备注 · 可空", note, 500, wide) { note = it }
     Buttons("取消", "保存", onDismiss) {
         try {
             require(date >= c.start) { "流水不能早于持有日期" }
             require(date <= Repo.today) { "日期不能晚于今天" }
-            onSave(c.copy(records = c.records + Record(kind = kind, date = date, amount = Card.amount(amount), note = note.trim(), deposit = kind == Kind.TOPUP && deposit)))
+            onSave(c.copy(records = c.records + Record(kind = kind, date = date, amount = if (kind == Kind.DELAY) "0" else Card.amount(amount), note = note.trim(), deposit = kind == Kind.TOPUP && deposit)))
         } catch (e: IllegalArgumentException) { ui.toast(e.message ?: "请检查输入") }
     }
 }
@@ -301,16 +248,16 @@ private fun RecordEditor(show: Boolean, record: Record, card: Card, close: () ->
                 checked = deposit, onCheckedChange = { deposit = it }, title = "充值到余额",
                 summary = "只记实付，避免与自动扣费重复。余额仍需手动更新。"
             )
-            if (record.kind == Kind.RENEW) Info("原续期结果", record.after?.toString())
+            if (record.kind == Kind.RENEW) Info("历史续期结果", record.after?.toString())
         }
-        Field("金额 · ${card.currency}", amount, 14, wide, KeyboardType.Decimal) { amount = it }
+        if (record.kind != Kind.DELAY) Field("金额 · ${card.currency}", amount, 14, wide, KeyboardType.Decimal) { amount = it }
         Field("备注", note, 500, wide) { note = it }
-        if (record.kind == Kind.RENEW) Hint("修改流水日期不会更改卡片到期日。")
+        if (record.kind == Kind.DELAY) Hint("延时不改变独立设置的到期日，也不单独计费。")
         TextButton("删除这条流水", delete, wide, colors = ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error))
         Buttons("取消", "保存", close) {
             try {
                 require(date in card.start..Repo.today) { "流水日期应在持有日至今天之间" }
-                val next = record.copy(date = date, amount = Card.amount(amount), note = note.trim(), deposit = deposit)
+                val next = record.copy(date = date, amount = if (record.kind == Kind.DELAY) "0" else Card.amount(amount), note = note.trim(), deposit = deposit)
                 onSave(card.copy(records = card.records.map { if (it.id == next.id) next else it }))
             } catch (e: IllegalArgumentException) { ui.toast(e.message ?: "请检查输入") }
         }

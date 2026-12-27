@@ -12,7 +12,7 @@ fun agenda(cards: List<Card>, today: LocalDate): List<Event> = buildList {
     for (c in cards) {
         if (c.archived != null) continue
         for (due in c.dues()) {
-            if (due.date > end || c.expired(today) && due.label == "保号") continue
+            if (due.date > end) continue
             add(Event(c, due))
         }
         val stop = minOf(c.expiry ?: end, end)
@@ -47,7 +47,7 @@ fun demoCards(day: LocalDate): List<Card> {
         demo(2, "中国移动", "主卡", "CN", "+86", "CNY", "8").copy(type = PHYSICAL, balance = "42", data = "3.2 GB",
             records = listOf(Record(id = "demo-2", kind = Kind.TOPUP, date = start, amount = "50", deposit = true))),
         demo(3, "giffgaff", "备用", "GB", "+44", "GBP", "0").copy(keep = 58, keepMethod = "拨打一次电话", type = PHYSICAL),
-        demo(4, "Sakura Mobile", "日本", "JP", "+81", "JPY", "980").copy(expiry = day.plusDays(6), renew = 30),
-        demo(5, "AIS", "旅行", "TH", "+66", "THB", "0").copy(expiry = day.minusDays(2), renew = 30)
+        demo(4, "Sakura Mobile", "日本", "JP", "+81", "JPY", "980").copy(expiry = day.plusDays(6)),
+        demo(5, "AIS", "旅行", "TH", "+66", "THB", "0").copy(expiry = day.minusDays(2))
     )
 }

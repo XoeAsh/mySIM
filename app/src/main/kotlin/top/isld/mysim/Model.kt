@@ -61,7 +61,7 @@ data class Tariff(val from: Day, val fee: String = "0", val cycle: Int = -1, val
 data class BillingChange(val from: Day, val previous: Boolean)
 
 @Serializable
-enum class Kind(val label: String) { RENEW("续期"), KEEP("保号"), TOPUP("充值"), OTHER("其他支出") }
+enum class Kind(val label: String) { RENEW("续期"), KEEP("保号"), DELAY("延时"), TOPUP("充值"), OTHER("其他支出") }
 
 @Serializable
 data class Record(
@@ -70,7 +70,7 @@ data class Record(
     val date: Day,
     val amount: String = "0",
     val note: String = "",
-    /** 续期前后的到期日。 */
+    /** 旧版本续期流水携带的到期日，保留用于读取旧备份。 */
     val before: Day? = null,
     val after: Day? = null,
     /** 充值到余额，已由套餐扣费统计，避免再次计入消耗。旧流水保留原口径。 */
@@ -100,9 +100,9 @@ data class Card(
     val confirmation: String = "",
     val start: Day,
     val expiry: Day? = null,
-    /** 续期周期，与计费周期无关。 */
+    /** 旧备份兼容字段；当前不参与到期或延时计算。 */
     val renew: Int = -1,
-    /** 保号周期，0 为不需要。 */
+    /** 延时周期，0 为不需要周期提醒。 */
     val keep: Int = 0,
     /** 提前提醒天数，-1 为关闭。 */
     val lead: Int = 7,
@@ -133,25 +133,36 @@ data class Card(
     fun left(day: LocalDate): Long? = expiry?.let { ChronoUnit.DAYS.between(day, it) }
     fun expired(day: LocalDate) = (left(day) ?: 0) < 0
 
-    // ---- 保号与到期 ----
-    val lastKeep: LocalDate get() = records.filter { it.kind == Kind.KEEP && it.date >= start }.maxOfOrNull { it.date } ?: start
-    val keepDue: LocalDate? get() = if (keep == 0) null else Cycle.step(lastKeep, keep)
-    fun leadFor(label: String) = if (label == "保号") keepLead ?: lead else lead
-    fun dues(): List<Due> = if (archived != null) emptyList() else listOfNotNull(expiry?.let { Due("到期", it) }, keepDue?.let { Due("保号", it) })
+    // ---- 独立到期日与延时 ----
+    val lastDelay: LocalDate get() = records.filter {
+        it.kind in setOf(Kind.DELAY, Kind.KEEP, Kind.RENEW) && it.date >= start
+    }.maxOfOrNull { it.date } ?: start
+    val delayDue: LocalDate? get() = if (keep == 0) null else Cycle.step(lastDelay, keep)
+    /** 旧调用点与旧备份兼容。 */
+    fun leadFor(label: String) = if (label == "延时") keepLead ?: lead else lead
+    fun dues(): List<Due> = if (archived != null) emptyList() else listOfNotNull(
+        expiry?.let { Due("到期", it) }, delayDue?.let { Due("延时", it) },
+    )
 
-    /** 离现在最近的待办；卡已到期时不再催保号。 */
-    fun nextDue(day: LocalDate): Due? = if (expired(day)) dues().firstOrNull() else dues().minByOrNull { it.date }
-    fun dueWithin(day: LocalDate, days: Long): Boolean =
-        !expired(day) && nextDue(day)?.let { ChronoUnit.DAYS.between(day, it.date) <= days } == true
+    /** 离现在最近的到期或延时节点。 */
+    fun nextDue(day: LocalDate): Due? = if (expired(day)) {
+        dues().firstOrNull { it.label == "延时" } ?: dues().minByOrNull { it.date }
+    } else dues().minByOrNull { it.date }
+    fun dueWithin(day: LocalDate, days: Long): Boolean = dues().any {
+        (it.label == "延时" || !expired(day)) && ChronoUnit.DAYS.between(day, it.date) <= days
+    }
 
     /** 先排待办近的，再排长期有效的，已过期的放最后。 */
-    fun order(day: LocalDate): Long = when {
-        expired(day) -> Long.MAX_VALUE
-        else -> nextDue(day)?.let { ChronoUnit.DAYS.between(day, it.date) } ?: (Long.MAX_VALUE - 1)
-    }
+    fun order(day: LocalDate): Long = if (expired(day) && delayDue == null) Long.MAX_VALUE
+        else nextDue(day)?.let { ChronoUnit.DAYS.between(day, it.date) } ?: Long.MAX_VALUE - 1
 
     fun status(day: LocalDate): String {
         if (archived != null) return "已归档"
+        if (expired(day)) {
+            val delay = delayDue
+            return if (delay != null) "已到期 · ${describe(Due("延时", delay), day)}"
+            else expiry?.let { describe(Due("到期", it), day) } ?: "已过期"
+        }
         val due = nextDue(day) ?: return "长期有效"
         return describe(due, day)
     }
@@ -229,21 +240,12 @@ data class Card(
     }
 
     // ---- 流水 ----
-    fun renewFrom(base: LocalDate): LocalDate = Cycle.step(base, renew)
-    fun renewed(to: LocalDate, date: LocalDate, amount: String, note: String = ""): Card {
-        require(to >= start && (expiry == null || to > expiry)) { "续期需延长有效期，修改原到期日请到编辑页" }
-        return copy(
-            expiry = to,
-            records = records + Record(kind = Kind.RENEW, date = date, amount = amount, note = note, before = expiry, after = to),
-        )
-    }
+    fun delayed(date: LocalDate, note: String = ""): Card = copy(
+        records = records + Record(kind = Kind.DELAY, date = date, amount = "0", note = note),
+    )
 
-    /** 删除流水；若删的是最近一次续期且到期日未再改动，则恢复原到期日。 */
-    fun without(record: Record): Card {
-        val last = records.lastOrNull { it.kind == Kind.RENEW }
-        val undo = record.kind == Kind.RENEW && record.id == last?.id && record.after == expiry
-        return copy(records = records.filter { it.id != record.id }, expiry = if (undo) record.before else expiry)
-    }
+    /** 删除流水不会修改独立设置的到期日期。 */
+    fun without(record: Record): Card = copy(records = records.filter { it.id != record.id })
 
     fun matches(query: String): Boolean {
         val q = query.trim()
@@ -260,11 +262,11 @@ data class Card(
 
         fun describe(due: Due, day: LocalDate): String {
             val d = ChronoUnit.DAYS.between(day, due.date)
-            val keep = due.label == "保号"
+            val keep = due.label == "延时"
             return when {
-                d < 0 -> if (keep) "保号逾期 ${-d} 天" else "已过期 ${-d} 天"
+                d < 0 -> if (keep) "延时逾期 ${-d} 天" else "已过期 ${-d} 天"
                 d == 0L -> "今天${due.label}"
-                else -> if (keep) "$d 天后保号" else "剩 $d 天"
+                else -> if (keep) "$d 天后延时" else "剩 $d 天"
             }
         }
 

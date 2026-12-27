@@ -33,7 +33,7 @@ class Reminder : BroadcastReceiver() {
         fun enabled(c: Context): Boolean {
             val m = manager(c)
             if (m.getNotificationChannel(CHANNEL) == null) {
-                m.createNotificationChannel(NotificationChannel(CHANNEL, "到期与保号", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                m.createNotificationChannel(NotificationChannel(CHANNEL, "到期与延时", NotificationManager.IMPORTANCE_DEFAULT).apply {
                     lockscreenVisibility = Notification.VISIBILITY_SECRET
                 })
             }
@@ -62,7 +62,6 @@ class Reminder : BroadcastReceiver() {
             var next: LocalDate? = null
             fun schedule(date: LocalDate) { if (next == null || date < next!!) next = date }
             if (allowed) for (card in Repo.cards) for (due in card.dues()) {
-                if (due.label == "保号" && card.expired(today)) continue
                 val lead = card.leadFor(due.label)
                 if (lead < 0 || due.date < today.minusDays(1)) continue
                 val tag = "${card.id}:${due.label}"

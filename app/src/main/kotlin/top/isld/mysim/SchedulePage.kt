@@ -28,7 +28,7 @@ fun SchedulePage(padding: PaddingValues) {
     val shown = remember(events, filter) {
         events.filter { when (filter) {
             1 -> it.due.label == "到期"
-            2 -> it.due.label == "保号"
+            2 -> it.due.label == "延时"
             3 -> it.fee != null
             else -> true
         } }.groupBy { it.section(today) }
@@ -43,7 +43,7 @@ fun SchedulePage(padding: PaddingValues) {
                 ArrowPreference(title = "未来 30 天预计扣费", summary = forecast.ifBlank { "暂无自动扣费" },
                     onClick = { ui.open(Route.Costs) })
             }
-            TabRow(listOf("全部", "到期", "保号", "扣费"), filter, { filter = it },
+            TabRow(listOf("全部", "到期", "延时", "扣费"), filter, { filter = it },
                 Modifier.fillMaxWidth().padding(horizontal = 12.dp))
         }
         if (shown.isEmpty()) item { Hint("未来 30 天没有这类日程") }
@@ -54,8 +54,8 @@ fun SchedulePage(padding: PaddingValues) {
                 val d = event.due.date
                 val action = when (event.due.label) {
                     "扣费" -> "预计扣费"
-                    "保号" -> c.keepMethod.ifBlank { "保号" }
-                    else -> if (d < today) "已过期" else "到期续费"
+                    "延时" -> c.keepMethod.ifBlank { "记录延时" }
+                    else -> if (d < today) "已到期" else "到期日"
                 }
                 Group {
                     BasicComponent(title = c.title, summary = "${d.monthValue} 月 ${d.dayOfMonth} 日 · $action",

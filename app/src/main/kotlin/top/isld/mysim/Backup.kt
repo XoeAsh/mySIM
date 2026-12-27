@@ -125,7 +125,7 @@ object Backup {
 
     private fun canonical(s: String) = runCatching { Card.amount(s) == s }.getOrDefault(false)
 
-    /** 1.x 的备份：计费周期同时用作续期周期。 */
+    /** 1.x 备份：旧计费周期用于恢复资费；不再作为到期延长周期。 */
     private fun legacy(o: JsonObject): Card {
         fun s(k: String) = (o[k] as? JsonPrimitive)?.contentOrNull.orEmpty()
         val start = LocalDate.parse(s("start"))
@@ -138,7 +138,7 @@ object Backup {
             host = s("host"), token = s("token"), oid = s("oid"), confirmation = s("confirmation"),
             required = o["required"]?.jsonPrimitive?.booleanOrNull ?: false,
             start = start, expiry = s("expiry").ifEmpty { null }?.let(LocalDate::parse),
-            renew = cycle, lead = o["lead"]?.jsonPrimitive?.intOrNull ?: 7,
+            lead = o["lead"]?.jsonPrimitive?.intOrNull ?: 7,
             currency = s("currency"), initial = Card.amount(s("initial")), extra = Card.amount(s("extra")),
             tariffs = listOf(Tariff(start, Card.amount(s("fee")), cycle)),
         )
