@@ -11,10 +11,7 @@ fun agenda(cards: List<Card>, today: LocalDate): List<Event> = buildList {
     val end = today.plusDays(30)
     for (c in cards) {
         if (c.archived != null) continue
-        for (due in c.dues()) {
-            if (due.date > end) continue
-            add(Event(c, due))
-        }
+        c.due?.takeIf { it.date <= end }?.let { add(Event(c, it)) }
         val stop = minOf(c.expiry ?: end, end)
         var date = today
         while (date < stop) {
@@ -43,10 +40,10 @@ fun demoCards(day: LocalDate): List<Card> {
             number = "00000000$n", currency = unit, start = start, tariffs = listOf(Tariff(start, fee, 30)),
             note = "预览示例，不含真实卡片信息")
     return listOf(
-        demo(1, "Club SIM", "旅行", "HK", "+852", "HKD", "0").copy(keep = 60, keepMethod = "发送一条短信", expiry = day.plusDays(24)),
-        demo(2, "中国移动", "主卡", "CN", "+86", "CNY", "8").copy(type = PHYSICAL, balance = "42", data = "3.2 GB",
+        demo(1, "Club SIM", "旅行", "HK", "+852", "HKD", "0").copy(keepMethod = "发送一条短信", expiry = day.plusDays(24)),
+        demo(2, "中国移动", "主卡", "CN", "+86", "CNY", "8").copy(type = PHYSICAL, balance = "42", plan = "8 元月租套餐",
             records = listOf(Record(id = "demo-2", kind = Kind.TOPUP, date = start, amount = "50", deposit = true))),
-        demo(3, "giffgaff", "备用", "GB", "+44", "GBP", "0").copy(keep = 58, keepMethod = "拨打一次电话", type = PHYSICAL),
+        demo(3, "giffgaff", "备用", "GB", "+44", "GBP", "0").copy(expiry = day, keepMethod = "拨打一次电话", type = PHYSICAL),
         demo(4, "Sakura Mobile", "日本", "JP", "+81", "JPY", "980").copy(expiry = day.plusDays(6)),
         demo(5, "AIS", "旅行", "TH", "+66", "THB", "0").copy(expiry = day.minusDays(2))
     )

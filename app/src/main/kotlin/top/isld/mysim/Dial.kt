@@ -23,7 +23,7 @@ object Dial {
         val digits = compact.removePrefix("+")
         if (!digits.all(Char::isDigit)) return null
         val code = if (international) {
-            (2..4).filter { it < digits.length }.map { "+" + digits.take(it) }.firstOrNull { it in zones }
+            (1..3).filter { it < digits.length }.map { "+" + digits.take(it) }.firstOrNull { it in zones }
         } else {
             codeForCountry(countryHint)?.takeIf { digits.startsWith(it.drop(1)) && digits.length > it.length + 4 }
         }

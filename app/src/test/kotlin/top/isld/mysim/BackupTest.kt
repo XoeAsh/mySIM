@@ -32,7 +32,7 @@ class BackupTest {
 
     @Test fun readsLegacy() {
         val a = Backup.parse(old(1)).single()
-        assertEquals(-12, a.renew); assertEquals(Tariff(day, "15", -12), a.tariffs.single()); assertEquals("说明\n原套餐：99 套餐", a.note)
+        assertEquals(-12, a.renew); assertEquals(Tariff(day, "15", -12), a.tariffs.single()); assertEquals("99 套餐", a.plan)
         assertEquals("64.00", Card.money(a.cost(day)))
         val b = Backup.parse(old(2, ""","host":"test.example","token":"T","oid":"","required":true,"confirmation":"9"""")).single()
         assertEquals("LPA:1\$test.example\$T\$\$1", b.activation().code())

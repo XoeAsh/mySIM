@@ -59,12 +59,12 @@ data class CycleInput(val count: String, val unit: Int) {
 
 /** 编辑中的草稿；旋转屏幕或进程被回收后可恢复。 */
 @Serializable
-private data class Draft(val card: Card, val fee: String, val bill: CycleInput, val keepOn: Boolean, val keep: CycleInput)
+private data class Draft(val card: Card, val fee: String, val bill: CycleInput)
 
 private val DraftSaver = Saver<Draft, String>({ JSON.encodeToString(Draft.serializer(), it) }, { JSON.decodeFromString(Draft.serializer(), it) })
 
 private fun draftOf(c: Card) = c.tariffs.last().let {
-    Draft(c, it.fee, CycleInput.of(it.cycle), c.keep != 0, if (c.keep == 0) CycleInput("180", 0) else CycleInput.of(c.keep))
+    Draft(c, it.fee, CycleInput.of(it.cycle))
 }
 
 /** 校验并整理草稿；资费改动由调用方决定从何时生效。 */
@@ -78,7 +78,7 @@ private fun Draft.checked(): Card {
         iccid = card.iccid.filterNot { it.isWhitespace() }, eid = card.eid.filterNot { it.isWhitespace() },
         host = card.host.trim(), token = card.token.trim(), oid = card.oid.trim(), confirmation = card.confirmation.trim(), note = card.note.trim(),
         currency = card.currency.trim().uppercase(), initial = Card.amount(card.initial), extra = Card.amount(card.extra),
-        keep = if (keepOn) keep.value("延时周期") else 0,
+        plan = card.plan.trim(), keepMethod = card.keepMethod.trim(), keep = 0, keepLead = null,
     )
     require((c.name + c.carrier + c.number + c.iccid + c.host).isNotEmpty()) { "运营商、备注、号码、ICCID、SM-DP+ 地址至少填一项" }
     require(!c.number.startsWith("+") && (dial.isEmpty() || zones.isNotEmpty())) { "请检查号码及国际区号" }
@@ -172,7 +172,7 @@ fun EditPage(id: String) {
     fun submit(ignoreTwin: Boolean = false) = attempt {
         val card = draft.checked(); val fee = Card.amount(draft.fee); val cycle = draft.bill.value("计费周期")
         if (original != null && card.currency != original.currency) {
-            require(original.records.isEmpty() && original.tariffs.all { it.fee == "0" } &&
+            require(original.records.none { it.amount != "0" || it.debit != "0" } && original.tariffs.all { it.fee == "0" } &&
                 original.initial == "0" && original.extra == "0" && original.balance.isEmpty()) {
                 "已有费用或余额，不能直接更换历史币种"
             }
@@ -239,25 +239,25 @@ fun EditPage(id: String) {
             Field("自定义 emoji，留空使用国旗", c.emoji, 64) { edit { copy(emoji = it) } }
             Field("ICCID", c.iccid, 32) { edit { copy(iccid = it) } }
             if (c.type == ESIM) Field("EID", c.eid, 40) { edit { copy(eid = it) } }
+            Field("套餐信息 · 可空", c.plan, 500, multiline = true) { edit { copy(plan = it) } }
             Field("详细说明 · 可空", c.note, 4000, multiline = true) { edit { copy(note = it) } }
         }
         item("term") {
-            Group("到期与延时") {
+            Group("有效期与续期") {
                 DateRow("持有日期", c.start) { edit { copy(start = it) } }
-                SwitchPreference(checked = c.expiry != null, onCheckedChange = { on -> edit { copy(expiry = if (on) maxOf(start, Repo.today).plusMonths(1) else null) } }, title = "有独立到期日", summary = "只记录到期时间，延时操作不会更改")
-                if (c.expiry != null) DateRow("到期日期", c.expiry) { edit { copy(expiry = it) } }
-                SwitchPreference(checked = draft.keepOn, onCheckedChange = { draft = draft.copy(keepOn = it) }, title = "需要定期延时", summary = "按周期提醒并记录一次延时操作")
-                if (c.expiry != null) Choice("到期提醒", Card.LEAD_LABELS, Card.LEADS.indexOf(c.lead)) {
-                    edit { copy(keepLead = keepLead ?: lead, lead = Card.LEADS[it]) }
+                SwitchPreference(checked = c.expiry != null, onCheckedChange = { on ->
+                    val cycle = runCatching { draft.bill.value("计费周期") }.getOrDefault(-1)
+                    edit { copy(expiry = if (on) original?.expiry ?: Cycle.step(maxOf(start, Repo.today), cycle) else null) }
+                }, title = "有到期日", summary = "关闭表示长期有效")
+                if (c.expiry != null) {
+                    DateRow("到期日期", c.expiry) { edit { copy(expiry = it) } }
+                    Choice("到期提醒", Card.LEAD_LABELS, Card.LEADS.indexOf(c.lead)) {
+                        edit { copy(lead = Card.LEADS[it]) }
+                    }
                 }
-                if (draft.keepOn) Choice("延时提醒", Card.LEAD_LABELS, Card.LEADS.indexOf(c.keepLead ?: c.lead)) {
-                    edit { copy(keepLead = Card.LEADS[it]) }
-                }
-                if (c.expiry != null && draft.keepOn) Hint("到期日与延时周期分别计算；延时不会改到期日，也不单独计费。")
             }
-            if (draft.keepOn) {
-                CycleField("延时周期", draft.keep) { draft = draft.copy(keep = it) }
-                Field("延时方式，如发短信、消费 1 元", c.keepMethod, 120) { edit { copy(keepMethod = it) } }
+            if (c.expiry != null) {
+                Field("续期方式备注，如发短信、充值", c.keepMethod, 120) { edit { copy(keepMethod = it) } }
             }
         }
         item("cost") {
@@ -268,7 +268,7 @@ fun EditPage(id: String) {
             Field("购卡费", c.initial, 14, type = KeyboardType.Decimal) { edit { copy(initial = it) } }
             Field("额外支出", c.extra, 14, type = KeyboardType.Decimal) { edit { copy(extra = it) } }
             Field("每期费用", draft.fee, 14, type = KeyboardType.Decimal) { draft = draft.copy(fee = it) }
-            CycleField("计费周期", draft.bill) { draft = draft.copy(bill = it) }
+            CycleField(if (c.expiry == null) "计费周期" else "计费与续期周期", draft.bill) { draft = draft.copy(bill = it) }
             Hint("持有当天计入首期。如果购卡费已包含首期，请不要重复填写。")
         }
         if (c.type == ESIM) item("esim") {

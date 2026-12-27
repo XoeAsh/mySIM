@@ -60,26 +60,26 @@ class ModelTest {
     }
 
     @Test fun renewAndUndo() {
-        val c = card().copy(expiry = d("2024-01-31"))
+        val c = card().copy(expiry = d("2024-01-31"), balance = "10")
         val r = c.renewed(c.renewFrom(c.expiry!!), s, "9.9")
         assertEquals(d("2024-02-29"), r.expiry)
-        assertEquals("9.90", Card.money(r.copy(auto = false).cost(s)))
+        assertEquals("0.00", Card.money(r.copy(auto = false).cost(s)))
         assertEquals(c.expiry, r.without(r.records[0]).expiry)
         val moved = r.copy(expiry = d("2025-01-01"))
         assertEquals(d("2025-01-01"), moved.without(moved.records[0]).expiry)
     }
 
-    @Test fun keepAliveIsIndependent() {
+    @Test fun legacyKeepDoesNotScheduleReminders() {
         val c = card().copy(renew = -1, keep = 180, expiry = d("2025-01-31"))
-        assertEquals(s.plusDays(180), c.keepDue)
+        assertEquals(c.expiry, c.due?.date)
         val kept = c.copy(records = listOf(Record(kind = Kind.KEEP, date = d("2024-06-01"))))
-        assertEquals(d("2024-06-01").plusDays(180), kept.keepDue)
-        assertEquals("保号", c.nextDue(s)!!.label)
-        assertEquals("保号逾期 1 天", c.status(s.plusDays(181)))
+        assertEquals(c.due, kept.due)
+        assertEquals("到期", c.due!!.label)
+        assertEquals("剩 185 天", c.status(s.plusDays(181)))
         assertEquals("已过期 1 天", c.status(d("2025-02-01")))
         assertEquals("长期有效", card().status(s))
-        assertTrue(c.dueWithin(s.plusDays(160), 30)); assertFalse(c.dueWithin(d("2025-02-01"), 30))
-        assertNull(card().nextDue(s))
+        assertFalse(c.dueWithin(s.plusDays(160), 30)); assertFalse(c.dueWithin(d("2025-02-01"), 30))
+        assertNull(card().due)
     }
 
     @Test fun rates() {

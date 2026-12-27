@@ -140,7 +140,7 @@ private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
     }) {
         item("search") {
             val focus = LocalFocusManager.current
-            InputField(query, { query = it }, { focus.clearFocus() }, false, {}, Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), label = "搜索运营商、号码、备注或说明")
+            InputField(query, { query = it }, { focus.clearFocus() }, false, {}, Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), label = "搜索运营商、号码、套餐或备注")
         }
         item("summary") {
             Group {
@@ -163,7 +163,7 @@ private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
         items(shown, key = { it.id }) { c ->
             MiuixCard(Modifier.animateItem().fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), pressFeedbackType = PressFeedbackType.Sink, showIndication = true, onClick = { ui.open(Route.Detail(c.id)) }) {
                 BasicComponent(title = c.title, startAction = { Logo(c.logo) }, endActions = {
-                    val urgent = c.nextDue(today)?.let { it.date < today } == true
+                    val urgent = c.expired(today)
                     Text(c.status(today), style = MiuixTheme.textStyles.footnote1, color = if (urgent) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary)
                 })
                 c.phone(show).ifEmpty { null }?.let {
@@ -171,7 +171,7 @@ private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp), Arrangement.SpaceBetween) {
                     val style = MiuixTheme.textStyles.footnote1; val color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    Text("${c.type} · " + (c.nextDue(today)?.let { "${it.date} ${it.label}" } ?: "未设到期日"), style = style, color = color)
+                    Text("${c.type} · " + (c.due?.let { "${it.date} ${it.label}" } ?: "未设到期日"), style = style, color = color)
                     Text("持有 ${c.held(today)} 天", style = style, color = color)
                 }
             }

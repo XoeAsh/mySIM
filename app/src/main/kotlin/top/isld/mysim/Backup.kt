@@ -116,29 +116,39 @@ object Backup {
                 Cycle.step(base, it.cycle, Cycle.started(base, it.from, it.cycle) - 1) == it.from)
         }
         ok(canonical(c.initial) && canonical(c.extra) && (c.balance.isEmpty() || canonical(c.balance)))
-        c.records.forEach { ok(canonical(it.amount) && it.note.length <= 500 && it.date.year in years && (!it.deposit || it.kind == Kind.TOPUP)) }
+        c.records.forEach {
+            ok(canonical(it.amount) && it.note.length <= 500 && it.date.year in years && (!it.deposit || it.kind == Kind.TOPUP))
+            ok(canonical(it.debit) && (it.debit == "0" || it.kind == Kind.RENEW && it.amount == "0"))
+        }
+        val applied = c.records.filter { it.debitApplied }
+        if (applied.isNotEmpty()) {
+            ok(c.balance.isNotEmpty() && applied.all { it.debit != "0" })
+            val before = c.balance.toBigDecimal() + applied.sumOf { it.debit.toBigDecimal() }
+            ok(canonical(before.stripTrailingZeros().toPlainString()))
+        }
         ok(c.records.distinctBy { it.id }.size == c.records.size)
-        ok(c.name.length <= 60 && c.carrier.length <= 80 && c.note.length <= 4000 && c.number.length <= 32 && c.data.length <= 40)
+        ok(c.name.length <= 60 && c.carrier.length <= 80 && c.note.length <= 4000 && c.number.length <= 32 && c.data.length <= 40 && c.plan.length <= 500)
         ok(c.iccid.length <= 32 && c.eid.length <= 40 && c.emoji.length <= 64 && c.logo.length <= 80_000)
         ok(c.host.length <= 253 && c.token.length <= 255 && c.oid.length <= 128 && c.confirmation.length <= 64)
     }
 
     private fun canonical(s: String) = runCatching { Card.amount(s) == s }.getOrDefault(false)
 
-    /** 1.x 备份：旧计费周期用于恢复资费；不再作为到期延长周期。 */
+    /** 1.x 备份：沿用旧计费周期。 */
     private fun legacy(o: JsonObject): Card {
         fun s(k: String) = (o[k] as? JsonPrimitive)?.contentOrNull.orEmpty()
         val start = LocalDate.parse(s("start"))
         val cycle = o["interval"]!!.jsonPrimitive.intOrNull!!
-        val old = listOf("原地区" to s("region"), "原套餐" to s("plan")).filter { it.second.isNotBlank() }.joinToString("\n") { "${it.first}：${it.second}" }
+        val old = listOf("原地区" to s("region"), "原套餐" to s("plan").takeIf { it.length > 500 }.orEmpty()).filter { it.second.isNotBlank() }.joinToString("\n") { "${it.first}：${it.second}" }
         return Card(
             id = s("id"), name = s("name"), type = s("type"), carrier = s("carrier"), logo = s("logo"),
             dial = s("dial"), iso = s("iso"), number = s("number"), emoji = s("emoji"), iccid = s("iccid"), eid = s("eid"),
+            plan = s("plan").takeIf { it.length <= 500 }.orEmpty(),
             note = listOf(s("note"), old).filter { it.isNotBlank() }.joinToString("\n"),
             host = s("host"), token = s("token"), oid = s("oid"), confirmation = s("confirmation"),
             required = o["required"]?.jsonPrimitive?.booleanOrNull ?: false,
             start = start, expiry = s("expiry").ifEmpty { null }?.let(LocalDate::parse),
-            lead = o["lead"]?.jsonPrimitive?.intOrNull ?: 7,
+            renew = cycle, lead = o["lead"]?.jsonPrimitive?.intOrNull ?: 7,
             currency = s("currency"), initial = Card.amount(s("initial")), extra = Card.amount(s("extra")),
             tariffs = listOf(Tariff(start, Card.amount(s("fee")), cycle)),
         )

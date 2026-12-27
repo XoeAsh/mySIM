@@ -32,8 +32,8 @@ class Reminder : BroadcastReceiver() {
 
         fun enabled(c: Context): Boolean {
             val m = manager(c)
-            if (m.getNotificationChannel(CHANNEL) == null) {
-                m.createNotificationChannel(NotificationChannel(CHANNEL, "到期与延时", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            if (m.getNotificationChannel(CHANNEL)?.name?.toString() != "到期提醒") {
+                m.createNotificationChannel(NotificationChannel(CHANNEL, "到期提醒", NotificationManager.IMPORTANCE_DEFAULT).apply {
                     lockscreenVisibility = Notification.VISIBILITY_SECRET
                 })
             }
@@ -61,8 +61,9 @@ class Reminder : BroadcastReceiver() {
             val stale = prefs.all.keys.toMutableSet()
             var next: LocalDate? = null
             fun schedule(date: LocalDate) { if (next == null || date < next!!) next = date }
-            if (allowed) for (card in Repo.cards) for (due in card.dues()) {
-                val lead = card.leadFor(due.label)
+            if (allowed) for (card in Repo.cards) {
+                val due = card.due ?: continue
+                val lead = card.lead
                 if (lead < 0 || due.date < today.minusDays(1)) continue
                 val tag = "${card.id}:${due.label}"
                 val mark = prefs.getString(tag, null)
