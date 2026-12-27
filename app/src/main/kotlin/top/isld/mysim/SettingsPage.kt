@@ -62,15 +62,22 @@ fun SettingsPage(padding: PaddingValues) {
                 ArrowPreference(title = "主题设置", summary = Settings.theme.summary, onClick = { ui.open(Route.Theme) })
             }
             Group("提醒") {
-                ArrowPreference(title = "到期通知", summary = if (notified) "已开启" else "未开启，点按授权", onClick = {
+                ArrowPreference(title = "通知权限", summary = if (notified) "已开启" else "未开启，点按授权", onClick = {
                     if (!notified && Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else openSystem()
                 })
-                Choice("提醒时间", (0..23).map { "%02d:00".format(it) }, Settings.hour) { Settings.hour(it) }
+                Choice("到期提醒", Milestone.labels, Milestone.leads.indexOf(Settings.lead),
+                    summary = when {
+                        Settings.lead > 1 -> "所有卡片在到期前 1 天和当天也会提醒"
+                        Settings.lead == 1 -> "所有卡片在到期当天也会提醒"
+                        else -> "适用于所有设有到期日的卡片"
+                    }) { Settings.lead(Milestone.leads[it]) }
+                Choice("提醒时间", (0..23).map { "%02d:00".format(it) }, Settings.hour,
+                    enabled = Settings.lead >= 0) { Settings.hour(it) }
                 if (notified) ArrowPreference(title = "发送测试通知", onClick = { Reminder.test(context) })
             }
             Hint("系统省电可能造成延迟，重要的卡请另外留一份提醒。")
             Group("隐私") {
-                SwitchPreference(checked = Settings.secure, onCheckedChange = { Settings.secure(it) }, title = "始终禁止截屏", summary = "关闭后可截取激活二维码。显示激活码明文和扫码时仍禁止截屏")
+                SwitchPreference(checked = Settings.secure, onCheckedChange = { Settings.secure(it) }, title = "始终禁止截屏", summary = "开启后所有页面禁止截屏。扫码页面始终禁止截屏")
             }
             Group("数据") {
                 ArrowPreference(title = "备份与恢复", summary = if (Settings.backup.isEmpty()) "尚未备份" else if (Settings.dirty) "上次备份后有更改" else Settings.backup,
@@ -206,7 +213,7 @@ fun CostPage() {
                 onClick = { ui.open(Route.Detail(card.id)) }) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(card.title, Modifier.weight(1f).padding(end = 8.dp), style = MiuixTheme.textStyles.body1,
+                        Text(remember(card.carrier, card.name) { card.listTitle() }, Modifier.weight(1f).padding(end = 8.dp), style = MiuixTheme.textStyles.body1,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${card.currency} ${card.fee} / ${Cycle.duration(card.renew)}",
                             style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantActions)

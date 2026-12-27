@@ -54,6 +54,7 @@ class Reminder : BroadcastReceiver() {
             val allowed = enabled(c)
             val now = ZonedDateTime.now()
             val today = now.toLocalDate()
+            val lead = Settings.lead
             val hour = Settings.hour
             val before = now.hour < hour
             val check = if (before) today.minusDays(1) else today
@@ -61,10 +62,9 @@ class Reminder : BroadcastReceiver() {
             val stale = prefs.all.keys.toMutableSet()
             var next: LocalDate? = null
             fun schedule(date: LocalDate) { if (next == null || date < next!!) next = date }
-            if (allowed) for (card in Repo.cards) {
+            if (allowed && lead >= 0) for (card in Repo.cards) {
                 val due = card.due ?: continue
-                val lead = card.lead
-                if (lead < 0 || due.date < today.minusDays(1)) continue
+                if (due.date < today.minusDays(1)) continue
                 val tag = "${card.id}:${due.label}"
                 val mark = prefs.getString(tag, null)
                 val at = Milestone.of(due.date, lead, today)

@@ -1,5 +1,7 @@
 package top.isld.mysim
 
+import android.icu.lang.UCharacter
+import android.icu.lang.UProperty
 import androidx.compose.foundation.Image
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import androidx.compose.foundation.verticalScroll
@@ -119,6 +121,18 @@ fun Hint(text: String) = Text(
 
 @Composable
 fun Info(name: String, value: String?) { if (!value.isNullOrBlank()) BasicComponent(title = name, summary = value) }
+
+private fun String.containsWideCharacter() = codePoints().anyMatch { code ->
+    when (UCharacter.getIntPropertyValue(code, UProperty.EAST_ASIAN_WIDTH)) {
+        UCharacter.EastAsianWidth.WIDE, UCharacter.EastAsianWidth.FULLWIDTH -> true
+        else -> false
+    }
+}
+
+internal fun Card.listTitle(): String {
+    if (name.isEmpty() || carrier.isEmpty() || carrier.containsWideCharacter() || name.containsWideCharacter()) return title
+    return "$carrier ($name)"
+}
 
 @Composable
 fun Logo(data: String) {

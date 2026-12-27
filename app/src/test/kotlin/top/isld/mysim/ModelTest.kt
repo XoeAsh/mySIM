@@ -72,6 +72,31 @@ class ModelTest {
         assertEquals("10.00", Card.money(card("30", -3).rate(RateUnit.MONTH)))
     }
 
+    @Test fun homeStatusIncludesCardType() {
+        val physical = card().copy(type = PHYSICAL, expiry = s.plusDays(3))
+        assertEquals("实体卡 · 剩3天", physical.homeStatus(s))
+        assertEquals("${s.plusDays(3)} 到期", physical.homeExpiry)
+        assertEquals("未设定", physical.copy(expiry = null).homeExpiry)
+        val esim = physical.copy(type = ESIM)
+        assertEquals("eSIM · 今天到期", esim.homeStatus(s.plusDays(3)))
+        assertEquals("eSIM · 已过期1天", esim.homeStatus(s.plusDays(4)))
+        assertEquals("eSIM · 长期有效", esim.copy(expiry = null).homeStatus(s))
+    }
+
+    @Test fun migrateReminderLead() {
+        val active = card().copy(expiry = s.plusDays(5), lead = 3)
+        val off = active.copy(lead = -1)
+        val archived = off.copy(archived = s)
+        val permanent = off.copy(expiry = null)
+        assertEquals(3, Milestone.initialLead(listOf(active, archived, permanent)))
+        assertEquals(-1, Milestone.initialLead(listOf(off, off.copy(expiry = s))))
+        assertEquals(0, Milestone.initialLead(listOf(active.copy(lead = 0))))
+        assertEquals(7, Milestone.initialLead(listOf(active, off)))
+        assertEquals(7, Milestone.initialLead(emptyList()))
+        assertNull(Milestone.next(s.plusDays(2), -1, s))
+        assertEquals(s.plusDays(2), Milestone.next(s.plusDays(2), 0, s))
+    }
+
     @Test fun milestones() {
         val due = s.plusDays(7)
         assertEquals(listOf(-1, 7, 7, 7, 7, 7, 7, 1, 0, 0, -1), (-1L..9L).map { Milestone.of(due, 7, s.plusDays(it)) })

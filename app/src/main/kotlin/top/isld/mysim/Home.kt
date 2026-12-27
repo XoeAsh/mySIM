@@ -1,7 +1,5 @@
 package top.isld.mysim
 
-import android.icu.lang.UCharacter
-import android.icu.lang.UProperty
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -130,18 +128,6 @@ private class Tabs(private val pager: PagerState, private val scope: CoroutineSc
     fun sync() { if (job == null) selected = pager.currentPage }
 }
 
-private fun String.containsWideCharacter() = codePoints().anyMatch { code ->
-    when (UCharacter.getIntPropertyValue(code, UProperty.EAST_ASIAN_WIDTH)) {
-        UCharacter.EastAsianWidth.WIDE, UCharacter.EastAsianWidth.FULLWIDTH -> true
-        else -> false
-    }
-}
-
-private fun Card.homeTitle(): String {
-    if (name.isEmpty() || carrier.isEmpty() || carrier.containsWideCharacter() || name.containsWideCharacter()) return title
-    return "$carrier ($name)"
-}
-
 private val filters = listOf("全部", "待办", "已过期", ESIM, PHYSICAL)
 
 @Composable
@@ -185,17 +171,22 @@ private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
         if (shown.isEmpty()) item("none") { Hint("没有符合条件的卡片") }
         items(shown, key = { it.id }) { c ->
             MiuixCard(Modifier.animateItem().fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), pressFeedbackType = PressFeedbackType.Sink, showIndication = true, onClick = { ui.open(Route.Detail(c.id)) }) {
-                BasicComponent(title = remember(c.carrier, c.name) { c.homeTitle() }, startAction = { Logo(c.logo) }, endActions = {
-                    val urgent = c.expired(today)
-                    Text(c.status(today), style = MiuixTheme.textStyles.footnote1, color = if (urgent) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary)
-                })
+                BasicComponent(
+                    title = remember(c.carrier, c.name) { c.listTitle() },
+                    insideMargin = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 12.dp),
+                    startAction = { Logo(c.logo) },
+                    endActions = {
+                        Text(c.homeStatus(today), style = MiuixTheme.textStyles.footnote1,
+                            color = if (c.expired(today)) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary)
+                    },
+                )
                 c.phone(show).ifEmpty { null }?.let {
                     Text(it, Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp), style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurface)
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp), Arrangement.SpaceBetween) {
                     val style = MiuixTheme.textStyles.footnote1; val color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    Text("${c.type} · " + (c.due?.let { "${it.date} ${it.label}" } ?: "未设到期日"), style = style, color = color)
-                    Text("持有 ${c.held(today)} 天", style = style, color = color)
+                    Text(c.homeExpiry, Modifier.alignByBaseline(), style = style, color = color)
+                    Text("持有 ${c.held(today)} 天", Modifier.alignByBaseline(), style = style, color = color)
                 }
             }
         }

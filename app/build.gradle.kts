@@ -14,8 +14,8 @@ android {
         applicationId = "top.isld.mysim"
         minSdk = 26
         targetSdk = 36
-        versionCode = 20208
-        versionName = "2.2.3"
+        versionCode = 20210
+        versionName = "2.2.4"
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }

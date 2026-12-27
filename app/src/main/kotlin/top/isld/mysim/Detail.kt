@@ -77,7 +77,6 @@ fun DetailPage(id: String) {
     var archive by remember { mutableStateOf(false) }
     var delete by remember { mutableStateOf(false) }
     var renew by remember { mutableStateOf(false) }
-    Secure(reveal && c.hasActivation)
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
         qr = false
         reveal = false
@@ -116,9 +115,8 @@ fun DetailPage(id: String) {
             Group(c.termTitle) {
                 Info("到期日期", c.expiry?.toString() ?: "长期有效")
                 if (c.expiry != null) {
-                    Info("续期方式", c.renewalMode.label)
-                    Info("续期方式备注", c.keepMethod)
-                    if (c.archived == null) Info("到期提醒", Card.LEAD_LABELS[Card.LEADS.indexOf(c.lead)])
+                    Info("续期逻辑", c.renewalMode.label)
+                    Info("续期方式", c.keepMethod)
                 }
                 Info(c.cycleTitle, Cycle.label(c.renew))
                 Info("每期费用", "${c.fee} ${c.currency}")
@@ -131,7 +129,7 @@ fun DetailPage(id: String) {
             if (c.type == ESIM && c.hasActivation) Group("eSIM 激活信息") {
                 Info("SM-DP+ 地址", c.host)
                 if (reveal) { Info("激活码", c.token); Info("OID", c.oid); Info("确认码", c.confirmation) }
-                SwitchPreference(checked = reveal, onCheckedChange = { reveal = it }, title = "显示激活码和确认码", summary = "显示期间禁止截屏")
+                SwitchPreference(checked = reveal, onCheckedChange = { reveal = it }, title = "显示激活码和确认码")
                 if (c.host.isNotEmpty()) ArrowPreference(title = "查看激活二维码", onClick = { reveal = false; qr = true }, holdDownState = qr)
             }
             TextButton(if (c.archived == null) "归档卡片" else "恢复卡片", { archive = true }, sheetField.padding(horizontal = 12.dp))
@@ -141,7 +139,7 @@ fun DetailPage(id: String) {
 
     val restoring = c.archived != null
     Confirm(archive, if (restoring) "恢复卡片？" else "归档卡片？",
-        if (restoring) "恢复后将重新启用到期提醒，有效卡片将纳入持有成本统计。" else "保留卡片资料和记录，暂停提醒并从统计中移除。可在设置中恢复。",
+        if (restoring) "恢复后将按全局设置提醒到期，有效卡片将纳入持有成本统计。" else "保留卡片资料和记录，暂停提醒并从统计中移除。可在设置中恢复。",
         if (restoring) "恢复" else "归档", { archive = false }) {
         save(c.copy(archived = if (restoring) null else today), if (restoring) "已恢复" else "已归档") { ui.back() }
     }

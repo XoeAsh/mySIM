@@ -121,7 +121,7 @@ object Backup {
         fun ok(b: Boolean) { if (!b) bad() }
         ok(runCatching { UUID.fromString(c.id).toString() == c.id }.getOrDefault(false))
         ok(c.type == ESIM || c.type == PHYSICAL)
-        ok(Regex("[A-Z]{3}").matches(c.currency) && c.lead in Card.LEADS)
+        ok(Regex("[A-Z]{3}").matches(c.currency) && c.lead in Milestone.leads)
         val years = 1..9999
         ok(c.start.year in years && (c.expiry == null || (c.expiry >= c.start && c.expiry.year in years)))
         ok(c.renew != 0 && c.renew in -1200..36500 && c.keepMethod.length <= 120)
@@ -161,7 +161,7 @@ object Backup {
             host = s("host"), token = s("token"), oid = s("oid"), confirmation = s("confirmation"),
             required = o["required"]?.jsonPrimitive?.booleanOrNull ?: false,
             start = start, expiry = s("expiry").ifEmpty { null }?.let(LocalDate::parse),
-            renew = cycle, lead = o["lead"]?.jsonPrimitive?.intOrNull ?: 7,
+            renew = cycle, lead = o["lead"]?.jsonPrimitive?.intOrNull ?: Milestone.DEFAULT_LEAD,
             currency = s("currency"), fee = Card.amount(s("fee")),
         )
     }

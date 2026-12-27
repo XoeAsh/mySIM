@@ -110,8 +110,8 @@ data class Card(
     val renew: Int = -1,
     val renewalMode: RenewalMode = RenewalMode.EXPIRY,
     val fee: String = "0",
-    /** 提前提醒天数，-1 为关闭。 */
-    val lead: Int = 7,
+    /** 兼容旧卡片和备份，仅首次迁移全局提醒设置时读取。 */
+    val lead: Int = Milestone.DEFAULT_LEAD,
     val currency: String = "CNY",
     val balance: String = "",
     val plan: String = "",
@@ -142,6 +142,10 @@ data class Card(
     fun dueWithin(day: LocalDate, days: Long) = archived == null && left(day)?.let { it in 0L..days } == true
 
     val expiryOrder: LocalDate get() = expiry ?: LocalDate.MAX
+
+    val homeExpiry get() = expiry?.let { "$it 到期" } ?: "未设定"
+
+    fun homeStatus(day: LocalDate) = "$type · ${status(day).replace(" ", "")}"
 
     fun status(day: LocalDate): String {
         if (archived != null) return "已归档"
@@ -227,9 +231,6 @@ data class Card(
     }
 
     companion object {
-        val LEADS = listOf(-1, 0, 1, 3, 7, 14, 30, 60)
-        val LEAD_LABELS = listOf("关闭", "仅当天", "提前 1 天", "提前 3 天", "提前 7 天", "提前 14 天", "提前 30 天", "提前 60 天")
-
         fun describe(due: Due, day: LocalDate): String {
             val d = ChronoUnit.DAYS.between(day, due.date)
             return when {
@@ -270,6 +271,17 @@ data class Card(
 }
 
 object Milestone {
+    const val DEFAULT_LEAD = 7
+    val leads = listOf(-1, 0, 1, 3, 7, 14, 30, 60)
+    val labels = leads.map { when (it) {
+        -1 -> "关闭"
+        0 -> "仅当天"
+        else -> "提前 $it 天"
+    } }
+
+    fun initialLead(cards: List<Card>): Int =
+        cards.mapNotNull { if (it.due != null) it.lead else null }.distinct().singleOrNull() ?: DEFAULT_LEAD
+
     /** 已到达的最近提醒节点；漏掉的只补一次。返回 -1 表示无需提醒。 */
     fun of(due: LocalDate, lead: Int, day: LocalDate): Int {
         val d = ChronoUnit.DAYS.between(day, due)

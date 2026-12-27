@@ -57,6 +57,7 @@ object Repo {
         scope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { load() } }
             result.onSuccess { (good, bad) ->
+                Settings.migrateLead(good)
                 cards = good
                 broken = bad
                 if (bad.isNotEmpty()) problem = "有 ${bad.size} 条记录无法读取，原始数据已保留"
@@ -143,6 +144,7 @@ object Settings {
     var showNumbers by mutableStateOf(false); private set
     var backup by mutableStateOf(""); private set
     var dirty by mutableStateOf(false); private set
+    var lead by mutableIntStateOf(Milestone.DEFAULT_LEAD); private set
     var hour by mutableIntStateOf(9); private set
     var secure by mutableStateOf(false); private set
 
@@ -164,6 +166,18 @@ object Settings {
     fun backedUp(value: String, modified: Boolean) {
         backup = value; dirty = modified
         prefs.edit().putString("lastBackup", value).putBoolean("changed", modified).apply()
+    }
+    fun migrateLead(cards: List<Card>) {
+        val stored = prefs.getInt("lead", Int.MIN_VALUE)
+        lead = if (stored in Milestone.leads) stored else Milestone.initialLead(cards).also {
+            prefs.edit().putInt("lead", it).apply()
+        }
+    }
+    fun lead(v: Int) {
+        require(v in Milestone.leads)
+        lead = v
+        prefs.edit().putInt("lead", v).apply()
+        Repo.refresh()
     }
     fun hour(v: Int) { hour = v; prefs.edit().putInt("hour", v).apply(); Repo.refresh() }
     fun showNumbers(v: Boolean) { showNumbers = v; prefs.edit().putBoolean("numbers", v).apply() }

@@ -93,7 +93,7 @@ fun EditPage(id: String) {
     val scope = rememberCoroutineScope()
     val original = remember { Repo.find(id) }
     val newId = rememberSaveable { java.util.UUID.randomUUID().toString() }
-    val initial = remember { draftOf(original ?: Card(id = newId, start = Repo.today)) }
+    val initial = remember { draftOf(original ?: Card(id = newId, type = PHYSICAL, start = Repo.today)) }
     var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf(initial) }
     val c = draft.card
     fun edit(change: Card.() -> Card) { draft = draft.copy(card = draft.card.change()) }
@@ -124,7 +124,6 @@ fun EditPage(id: String) {
     var askSlot by remember { mutableStateOf(false) }
     var incoming by remember { mutableStateOf<Activation?>(null) }
     var askReplace by remember { mutableStateOf(false) }
-    Secure(reveal && c.hasActivation)
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { reveal = false }
 
     fun fill(a: Activation) {
@@ -222,16 +221,13 @@ fun EditPage(id: String) {
                 }, title = "有到期日", summary = "关闭表示长期有效")
                 if (c.expiry != null) {
                     DateRow("到期日期", c.expiry) { edit { copy(expiry = it) } }
-                    Choice("到期提醒", Card.LEAD_LABELS, Card.LEADS.indexOf(c.lead)) {
-                        edit { copy(lead = Card.LEADS[it]) }
-                    }
-                    Choice("续期方式", RenewalMode.entries.map { it.label }, c.renewalMode.ordinal) { index ->
+                    Choice("续期逻辑", RenewalMode.entries.map { it.label }, c.renewalMode.ordinal) { index ->
                         edit { copy(renewalMode = RenewalMode.entries[index]) }
                     }
                 }
             }
             if (c.expiry != null) {
-                Field("续期方式备注，如发短信、充值", c.keepMethod, 120) { edit { copy(keepMethod = it) } }
+                Field("续期方式，如发短信、充值", c.keepMethod, 120) { edit { copy(keepMethod = it) } }
             }
             CycleField(c.cycleTitle, draft.cycle) { draft = draft.copy(cycle = it) }
             Field("币种代码，如 CNY", c.currency, 3) { edit { copy(currency = it) } }
@@ -245,7 +241,7 @@ fun EditPage(id: String) {
             Group("eSIM 激活信息 · 选填") {
                 ArrowPreference(title = "扫描二维码", onClick = { if (granted(Manifest.permission.CAMERA)) ui.open(Route.Scan) else camera.launch(Manifest.permission.CAMERA) })
                 ArrowPreference(title = "从图片识别", onClick = { code.launch(image) })
-                SwitchPreference(checked = reveal, onCheckedChange = { reveal = it }, title = "显示激活码和确认码", summary = "显示期间禁止截屏")
+                SwitchPreference(checked = reveal, onCheckedChange = { reveal = it }, title = "显示激活码和确认码")
                 SwitchPreference(checked = c.required, onCheckedChange = { edit { copy(required = it) } }, title = "激活需要确认码")
             }
             Field("SM-DP+ 地址", c.host, 253, type = KeyboardType.Uri) { edit { copy(host = it) } }
