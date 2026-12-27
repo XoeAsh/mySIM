@@ -10,10 +10,11 @@ class PreviewTest {
     private val c = Card(start = start, carrier = "测试", expiry = feb, fee = "10", renew = -1)
 
     @Test fun renewalModesAndCycles() {
-        assertEquals(feb, c.renewalDate(start, RenewalMode.TODAY))
-        assertEquals(mar.minusDays(3), c.renewalDate(start, RenewalMode.EXPIRY))
-        assertEquals(start.plusDays(30), c.copy(renew = 30).renewalDate(start, RenewalMode.TODAY))
-        assertEquals(LocalDate.of(2025,2,28), c.copy(renew = -12).renewalDate(LocalDate.of(2024,2,29), RenewalMode.TODAY))
+        val fromOperation = c.copy(renewalMode = RenewalMode.TODAY)
+        assertEquals(feb, fromOperation.renewalDate(start))
+        assertEquals(mar.minusDays(3), c.renewalDate(start))
+        assertEquals(start.plusDays(30), fromOperation.copy(renew = 30).renewalDate(start))
+        assertEquals(LocalDate.of(2025,2,28), fromOperation.copy(renew = -12).renewalDate(LocalDate.of(2024,2,29)))
         assertEquals(c, Backup.parse(Backup.export(listOf(c), null)).single())
     }
 

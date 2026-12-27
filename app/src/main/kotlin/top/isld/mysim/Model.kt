@@ -156,8 +156,8 @@ data class Card(
         return (BigDecimal(fee) * BigDecimal(periods)).divide(BigDecimal(divisor), 16, RoundingMode.HALF_UP)
     }
 
-    fun renewalDate(date: LocalDate, mode: RenewalMode = renewalMode): LocalDate {
-        val base = when (mode) {
+    fun renewalDate(date: LocalDate): LocalDate {
+        val base = when (renewalMode) {
             RenewalMode.EXPIRY -> requireNotNull(expiry) { "请先设置到期日" }
             RenewalMode.TODAY -> date
         }
@@ -176,9 +176,9 @@ data class Card(
     fun quickRenewed(today: LocalDate): Card =
         renewed(today, if (balance.isEmpty()) "0" else fee)
 
-    fun renewed(date: LocalDate, deduction: String, note: String = "", mode: RenewalMode = renewalMode): Card {
+    fun renewed(date: LocalDate, deduction: String, note: String = ""): Card {
         val from = requireNotNull(expiry) { "请先设置到期日" }
-        val to = renewalDate(date, mode)
+        val to = renewalDate(date)
         require(to.year <= 9999) { "新到期日超出范围" }
         require(to != from) { "到期日未变，本次余额不变" }
         require(date >= start) { "续期日期不能早于持有日期" }

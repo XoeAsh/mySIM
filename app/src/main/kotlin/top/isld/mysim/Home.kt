@@ -1,5 +1,7 @@
 package top.isld.mysim
 
+import android.icu.lang.UCharacter
+import android.icu.lang.UProperty
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -128,6 +130,18 @@ private class Tabs(private val pager: PagerState, private val scope: CoroutineSc
     fun sync() { if (job == null) selected = pager.currentPage }
 }
 
+private fun String.containsWideCharacter() = codePoints().anyMatch { code ->
+    when (UCharacter.getIntPropertyValue(code, UProperty.EAST_ASIAN_WIDTH)) {
+        UCharacter.EastAsianWidth.WIDE, UCharacter.EastAsianWidth.FULLWIDTH -> true
+        else -> false
+    }
+}
+
+private fun Card.homeTitle(): String {
+    if (name.isEmpty() || carrier.isEmpty() || carrier.containsWideCharacter() || name.containsWideCharacter()) return title
+    return "$carrier($name)"
+}
+
 private val filters = listOf("全部", "待办", "已过期", ESIM, PHYSICAL)
 
 @Composable
@@ -171,7 +185,7 @@ private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
         if (shown.isEmpty()) item("none") { Hint("没有符合条件的卡片") }
         items(shown, key = { it.id }) { c ->
             MiuixCard(Modifier.animateItem().fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), pressFeedbackType = PressFeedbackType.Sink, showIndication = true, onClick = { ui.open(Route.Detail(c.id)) }) {
-                BasicComponent(title = c.title, startAction = { Logo(c.logo) }, endActions = {
+                BasicComponent(title = remember(c.carrier, c.name) { c.homeTitle() }, startAction = { Logo(c.logo) }, endActions = {
                     val urgent = c.expired(today)
                     Text(c.status(today), style = MiuixTheme.textStyles.footnote1, color = if (urgent) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary)
                 })

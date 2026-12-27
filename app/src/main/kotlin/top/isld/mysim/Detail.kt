@@ -3,7 +3,15 @@ package top.isld.mysim
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -16,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -43,6 +52,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.icon.symbol.Copy
@@ -233,20 +243,15 @@ private fun RenewSheet(show: Boolean, c: Card, expiry: LocalDate, onDismiss: () 
     Sheet(show, "记录续期", onDismiss) {
         val ui = LocalUi.current
         val today = Repo.today
-        var mode by remember(expiry, c.renewalMode) { mutableStateOf(c.renewalMode) }
-        var debit by remember { mutableStateOf("") }
+        val amount = rememberTextFieldState()
+        val debit = amount.text.toString().replace('−', '-').replace('－', '-')
         var note by remember { mutableStateOf("") }
-        var operationDate by remember(show, today) { mutableStateOf(today) }
-        val date = if (mode == RenewalMode.TODAY) operationDate else today
-        val to = c.renewalDate(date, mode)
-        val base = if (mode == RenewalMode.EXPIRY) expiry else date
+        var date by remember(show, today) { mutableStateOf(today) }
+        val to = c.renewalDate(date)
         Group {
             Info("原到期日", expiry.toString())
-            Info("续期方式备注", c.keepMethod)
-            Choice("本次续期方式", RenewalMode.entries.map { it.label }, mode.ordinal,
-                summary = "起算日 $base · ${Cycle.label(c.renew)}") { mode = RenewalMode.entries[it] }
-            if (mode == RenewalMode.TODAY) {
-                DateRow("操作日期", operationDate) { operationDate = it }
+            if (c.renewalMode == RenewalMode.TODAY) {
+                DateRow("操作日期", date) { date = it }
             }
             Info("新到期日", if (to < today) "$to（仍已过期）" else to.toString())
             Info("当前余额", if (c.balance.isBlank()) "未填写" else "${c.balance} ${c.currency}")
@@ -257,14 +262,19 @@ private fun RenewSheet(show: Boolean, c: Card, expiry: LocalDate, onDismiss: () 
             to < expiry -> Hint("按 $date 起算会缩短有效期，原到期日为 $expiry。")
             to == expiry -> Hint("新旧到期日相同，本次余额不变。")
         }
-        Row(sheetField, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Field("续期金额 · ${c.currency}", debit, 14, Modifier.weight(1f), KeyboardType.Decimal) {
-                debit = it.replace('−', '-').replace('－', '-')
-            }
-            TextButton("正负切换", {
-                debit = if (debit.startsWith('-')) debit.drop(1) else "-" + debit.removePrefix("+")
-            })
-        }
+        TextField(
+            state = amount, label = "续期金额 · ${c.currency}", modifier = sheetField,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            lineLimits = TextFieldLineLimits.SingleLine, inputTransformation = InputTransformation.maxLength(14),
+            leadingIcon = {
+                Box(Modifier.size(44.dp).clickable(role = Role.Button, onClickLabel = "切换正负号") {
+                    val value = if (debit.startsWith('-')) debit.drop(1) else "-" + debit.removePrefix("+")
+                    amount.setTextAndPlaceCursorAtEnd(value)
+                }, contentAlignment = Alignment.Center) {
+                    Text("±", style = MiuixTheme.textStyles.title3, color = MiuixTheme.colorScheme.primary)
+                }
+            },
+        )
         val preview = runCatching {
             val value = Card.renewalAmount(debit)
             val remaining = c.balanceAfter(value)
@@ -278,7 +288,7 @@ private fun RenewSheet(show: Boolean, c: Card, expiry: LocalDate, onDismiss: () 
         Hint(preview.getOrElse { it.message ?: "请检查金额" })
         Field("备注 · 可空", note, 500, sheetField) { note = it }
         Buttons("取消", if (to < expiry) "确认缩短有效期" else "确认续期", onDismiss, enabled = !Repo.writing && validDate && to != expiry && preview.isSuccess) {
-            try { onSave(c.renewed(date, debit, note, mode)) }
+            try { onSave(c.renewed(date, debit, note)) }
             catch (e: IllegalArgumentException) { ui.toast(e.message ?: "请检查日期和金额") }
         }
     }
