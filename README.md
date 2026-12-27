@@ -23,7 +23,7 @@
 
 ## 状态
 
-2.1.0。Android 8.0 及以上可安装，磨砂与玻璃效果需要 Android 13 及以上。
+2.1.1。Android 8.0 及以上可安装，磨砂与玻璃效果需要 Android 13 及以上。
 
 ## 构建
 
@@ -48,7 +48,7 @@ Copyright (C) 2026 XoeAsh
 
 ## 独立预览版
 
-在 ARM 开发环境中运行 `./build.sh testDebugUnitTest lintDebug assemblePreview`。生成的 `app/build/outputs/apk/preview/app-preview.apk` 使用包名 `top.isld.mysim2.preview`，与 QA 分开安装。debug 仍与原 QA 共用包名，体验本分支请安装 preview。
+在 ARM 开发环境中运行 `./build.sh testDebugUnitTest lintDebug assemblePreview`。生成的 `app/build/outputs/apk/preview/app-preview.apk` 使用包名 `top.isld.mysim.preview`，与 QA 分开安装。debug 仍与原 QA 共用包名，体验本分支请安装 preview。
 
 首次打开预览版会展示 5 张模拟卡。“设置”中的“移除预览示例”只移除示例。预览版能读旧版备份，新导出使用第 4 版格式，旧 QA 不能读取。请保留原始备份。数据和更改不会自动同步到其他版本。
 

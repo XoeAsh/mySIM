@@ -11,11 +11,11 @@ android {
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     buildToolsVersion = "37.0.0"
     defaultConfig {
-        applicationId = "top.isld.mysim2"
+        applicationId = "top.isld.mysim"
         minSdk = 26
         targetSdk = 36
-        versionCode = 20100
-        versionName = "2.1.0"
+        versionCode = 20101
+        versionName = "2.1.1"
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
@@ -30,7 +30,7 @@ android {
     }
     buildTypes {
         debug { applicationIdSuffix = ".qa"; manifestPlaceholders["label"] = "mySIM QA" }
-        release { isMinifyEnabled = true; isShrinkResources = true; manifestPlaceholders["label"] = "mySIM 2"
+        release { isMinifyEnabled = true; isShrinkResources = true; manifestPlaceholders["label"] = "mySIM"
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             // 没有签名密钥时打出未签名的包
             signingConfig = signingConfigs.getByName("release").takeIf { it.storeFile != null } }
