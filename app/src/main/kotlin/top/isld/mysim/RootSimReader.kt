@@ -6,7 +6,7 @@ import java.io.File
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
 
-/** Preview 专用。su 只负责读，副本由应用创建，SQLite 永远不打开系统原件。 */
+/** su 只负责读，副本由应用创建，SQLite 永远不打开系统原件。 */
 internal object RootSimReader {
     class Failure(val reason: String, val denied: Boolean = false) : Exception(reason)
 
@@ -34,7 +34,6 @@ internal object RootSimReader {
 
     @Synchronized
     fun read(context: Context): List<SimDetails> {
-        check(BuildConfig.BUILD_TYPE == "preview")
         clear(context)
         val dir = File(context.cacheDir, CACHE)
         if (!dir.mkdir()) throw Failure("无法创建私有缓存目录")

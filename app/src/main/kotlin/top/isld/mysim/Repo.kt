@@ -56,7 +56,7 @@ object Repo {
         file = AtomicFile(File(app.filesDir, "wallet.json"))
         scope.launch {
             val result = withContext(Dispatchers.IO) {
-                if (BuildConfig.BUILD_TYPE == "preview") runCatching { RootSimReader.clear(app) }
+                runCatching { RootSimReader.clear(app) }
                 runCatching { load() }
             }
             result.onSuccess { (good, bad) ->
@@ -159,7 +159,7 @@ object Settings {
         hour = prefs.getInt("hour", 9).coerceIn(0, 23)
         theme = ThemeOptions.read(prefs)
         showNumbers = prefs.getBoolean("numbers", false)
-        rootSim = BuildConfig.BUILD_TYPE == "preview" && prefs.getBoolean("rootSimDb", false)
+        rootSim = prefs.getBoolean("rootSimDb", false)
         secure = prefs.getBoolean("secure", false)
     }
     fun theme(value: ThemeOptions) {

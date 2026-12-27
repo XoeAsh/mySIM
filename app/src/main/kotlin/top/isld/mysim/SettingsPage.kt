@@ -79,7 +79,7 @@ fun SettingsPage(padding: PaddingValues) {
             }
             Hint("系统省电可能造成延迟，重要的卡请另外留一份提醒。")
             Group("隐私") {
-                if (BuildConfig.BUILD_TYPE == "preview") SwitchPreference(
+                SwitchPreference(
                     title = "使用 Root 模式读卡", checked = Settings.rootSim, enabled = !checkingRoot,
                     summary = if (checkingRoot) "正在检查 su 授权…" else "读取系统 SIM 卡时临时复制电话数据库，读取后删除副本",
                     onCheckedChange = { enable ->

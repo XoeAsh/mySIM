@@ -14,7 +14,7 @@ android {
         applicationId = "top.isld.mysim"
         minSdk = 26
         targetSdk = 36
-        versionCode = 20212
+        versionCode = 20213
         versionName = "2.2.5"
     }
     buildFeatures { compose = true; buildConfig = true }
