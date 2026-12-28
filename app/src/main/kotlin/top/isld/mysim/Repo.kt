@@ -64,7 +64,7 @@ object Repo {
                 if (move != null) Devices.finishMove(move)
                 Settings.migrateLead(good)
                 Devices.register(good)
-                cards = good
+                cards = good.map(Devices.book::resolve)
                 broken = bad
                 if (bad.isNotEmpty()) problem = tr("有 {0} 条记录无法读取，原始数据已保留", bad.size)
             }.onFailure {
@@ -130,6 +130,11 @@ object Repo {
     }
     fun removeDemo(done: (Boolean) -> Unit) = write(cards.filterNot { it.isDemo }, done)
 
+    internal fun syncDeviceLinks(previous: List<Card>) {
+        val resolved = previous.map(Devices.book::resolve)
+        if (resolved != cards && canSync && !writing) write(resolved, {})
+    }
+
     internal fun migrate(move: EidMove, done: (Boolean) -> Unit) {
         if (!canSync || runCatching { Devices.book.move(move.eid, move.imei) }.isFailure) {
             done(false)
@@ -138,8 +143,9 @@ object Repo {
         write(move.applyTo(cards), done, move)
     }
 
-    private fun write(next: List<Card>, done: (Boolean) -> Unit, move: EidMove? = null) {
+    private fun write(requested: List<Card>, done: (Boolean) -> Unit, move: EidMove? = null) {
         if (writing || readOnly || !ready) { done(false); return }
+        val next = if (move == null) requested.map(Devices.book::resolve) else requested
         writing = true
         scope.launch {
             val saved = withContext(Dispatchers.IO) {
@@ -163,7 +169,7 @@ object Repo {
             if (saved) {
                 if (move != null) Devices.finishMove(move)
                 Devices.register(next)
-                cards = next
+                cards = next.map(Devices.book::resolve)
                 Settings.changed()
                 refresh()
             }

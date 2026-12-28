@@ -26,9 +26,19 @@ import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 @Composable
 fun ScanPage() {
     val ui = LocalUi.current
+    ListPage(tr("扫描激活码"), ui::back) {
+        item { CameraCode(false) { text ->
+            runCatching { Activation.parse(text) }.onSuccess { ui.scanned = it; ui.back() }.isSuccess
+        } }
+    }
+}
+
+@Composable
+internal fun CameraCode(imei: Boolean, onRead: (String) -> Boolean) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
-    var hint by remember { mutableStateOf(tr("将 eSIM 激活二维码置于画面中央")) }
+    var hint by remember { mutableStateOf(if (imei) tr("将 IMEI 条形码置于画面中央") else tr("将 eSIM 激活二维码置于画面中央")) }
+    val receive by androidx.compose.runtime.rememberUpdatedState(onRead)
     var finished by remember { mutableStateOf(false) }
     val view = remember { PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE } }
     Secure(true)
@@ -39,30 +49,26 @@ fun ScanPage() {
         controller.setEnabledUseCases(LifecycleCameraController.IMAGE_ANALYSIS)
         controller.imageAnalysisBackpressureStrategy = ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
         controller.setImageAnalysisAnalyzer(worker) { frame ->
-            val text = frame.use { runCatching { it.qr() }.getOrNull() }
+            val text = frame.use { runCatching { it.code(imei) }.getOrNull() }
             if (text != null) view.post {
                 if (finished) return@post
-                runCatching { Activation.parse(text) }
-                    .onSuccess { finished = true; ui.scanned = it; ui.back() }
-                    .onFailure { hint = tr("这不是支持的 eSIM 激活码，请换一个二维码") }
+                if (receive(text)) finished = true
+                else hint = tr("这不是支持的 eSIM 激活码，请换一个二维码")
             }
         }
         controller.initializationFuture.addListener({
             if (!runCatching { controller.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) }.getOrDefault(false)) hint = tr("相机不可用，请返回后从图片识别")
         }, androidx.core.content.ContextCompat.getMainExecutor(context))
         runCatching { controller.bindToLifecycle(owner); view.controller = controller }.onFailure { hint = tr("相机不可用，请返回后从图片识别") }
-        onDispose { view.controller = null; controller.unbind(); worker.shutdown() }
+        onDispose { finished = true; view.controller = null; controller.unbind(); worker.shutdown() }
     }
-    ListPage(tr("扫描激活码"), ui::back) {
-        item {
-            MiuixCard(Modifier.fillMaxWidth().padding(12.dp)) { AndroidView({ view }, Modifier.fillMaxWidth().height(420.dp)) }
-            Hint(hint)
-        }
-    }
+    MiuixCard(Modifier.fillMaxWidth().padding(12.dp)) { AndroidView({ view }, Modifier.fillMaxWidth().height(360.dp)) }
+    Hint(hint)
 }
 
-private fun ImageProxy.qr(): String? {
+private fun ImageProxy.code(imei: Boolean): String? {
     val plane = planes[0]
     val data = ByteArray(plane.buffer.remaining()).also { plane.buffer.get(it) }
-    return Images.scan(PlanarYUVLuminanceSource(data, plane.rowStride, height, 0, 0, width, height, false))
+    val source = PlanarYUVLuminanceSource(data, plane.rowStride, height, 0, 0, width, height, false)
+    return if (imei) Images.imei(source) else Images.scan(source)
 }

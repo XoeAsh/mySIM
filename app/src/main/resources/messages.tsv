@@ -496,3 +496,10 @@ IMEI 可稍后补充。绑定 EID 后，可在卡片中选择对应的设备。	
 无法打开工具或 GitHub 页面，请检查浏览器设置	無法開啟工具或 GitHub 頁面，請檢查瀏覽器設定	Could not open the app or GitHub page. Check your browser settings.
 在兼容的可插拔 eSIM 卡上下载和切换配置。	在相容的可插拔 eSIM 卡上下載及切換設定檔。	Download and switch profiles on compatible removable eSIM cards.
 按卡槽查看、修改或还原 SIM 国家码和运营商名称。	依卡槽查看、修改或還原 SIM 國家碼和電信業者名稱。	View, change or restore the SIM country code and carrier name for each slot.
+扫描 IMEI 条形码	掃描 IMEI 條碼	Scan IMEI barcode
+从图片识别 IMEI	從圖片辨識 IMEI	Read IMEI from image
+未识别到有效 IMEI	未辨識到有效 IMEI	No valid IMEI found
+将 IMEI 条形码置于画面中央	將 IMEI 條碼置於畫面中央	Center the IMEI barcode in the frame
+此 EID 已绑定设备，换设备请使用迁移 EID。	此 EID 已綁定裝置，換裝置請使用遷移 EID。	This EID is linked to a device. Use Move EID to change devices.
+读到的 IMEI 与 EID 绑定不一致，请先迁移 EID	讀到的 IMEI 與 EID 綁定不一致，請先遷移 EID	Read IMEI conflicts with the EID binding. Move the EID first.
+{0}\n此 EID 已绑定设备，将使用设备库中的 IMEI。	{0}\n此 EID 已綁定裝置，將使用裝置庫中的 IMEI。	{0}\nThis EID is linked to a device. Its saved IMEI will be used.

@@ -26,11 +26,11 @@ internal data class Device(
     override fun toString() = "Device(redacted)"
 
     // 原有记录只存 EID 和名称。第三行只用于补填了 IMEI 的本机设备。
-    fun encode() = eid + "\n" + name + if (key != imei && imei.isNotEmpty()) "\n" + imei else ""
+    fun encode() = eid + "\n" + name + if (key != imei && (imei.isNotEmpty() || validImei(key))) "\n" + imei else ""
     companion object {
         fun decode(key: String, value: String): Device {
             val fields = value.split('\n', limit = 3)
-            val imei = key.takeIf(::validImei) ?: fields.getOrNull(2).orEmpty()
+            val imei = fields.getOrNull(2) ?: key.takeIf(::validImei).orEmpty()
             return Device(imei, fields.getOrElse(1) { "" }, fields.first(), key)
         }
     }
@@ -41,24 +41,28 @@ internal class DeviceBook(val entries: Map<String, Device> = emptyMap()) {
     private val byEid = entries.values.filter { it.eid.isNotBlank() }.associateBy { it.eid }
     init {
         require(entries.all { (key, d) ->
-            val identified = validImei(d.imei) && (key == d.imei || key.startsWith("local:"))
-            val local = d.imei.isEmpty() && key.startsWith("local:") && d.name.isNotBlank()
+            val identified = validImei(d.imei) && (validImei(key) || key.startsWith("local:"))
+            val local = d.imei.isEmpty() && (key.startsWith("local:") || validImei(key)) && d.name.isNotBlank()
             key == d.key && (identified || local) && d.name.length <= 64 && (d.eid.isEmpty() || validEid(d.eid))
         })
         require(byImei.size == entries.values.count { it.imei.isNotEmpty() })
         require(byEid.size == entries.values.count { it.eid.isNotEmpty() }) { tr("该 EID 已绑定其他 IMEI") }
     }
-    fun bound(card: Card) = if (card.type == ESIM) byEid[card.eid.trim()]?.takeIf { it.imei.isNotEmpty() } else null
+    fun bound(card: Card) = if (card.type == ESIM) byEid[card.eid.trim()] else null
 
-    fun device(card: Card) = entries[card.deviceKey] ?: byImei[card.imei]
+    fun device(card: Card) = bound(card) ?: entries[card.deviceKey] ?: byImei[card.imei]
     fun resolve(card: Card): Card {
-        val device = entries[card.deviceKey] ?: return card
-        return if (card.imei == device.imei) card else card.copy(imei = device.imei)
+        val device = device(card) ?: return card
+        return card.selectDevice(device)
     }
     fun name(card: Card) = device(card)?.label ?: if (validImei(card.imei)) tr("未命名设备") else ""
+    fun keyFor(imei: String): String = byImei[imei]?.key
+        ?: imei.takeIf { it.isNotEmpty() && it !in entries }
+        ?: ("local:" + UUID.randomUUID())
+
     fun register(cards: List<Card>): DeviceBook {
         val missing = cards.asSequence().map { resolve(it).imei }.filter { validImei(it) && it !in byImei }
-            .distinct().map { Device(it, "") }.toList()
+            .distinct().map { Device(it, "", key = keyFor(it)) }.toList()
         return if (missing.isEmpty()) this else merge(missing)
     }
     fun merge(add: List<Device>, remove: String? = null): DeviceBook {
@@ -91,15 +95,16 @@ internal class DeviceBook(val entries: Map<String, Device> = emptyMap()) {
         val active = rows.filter { it.enabled && it.slot >= 0 && validImei(it.imei) }
         val system = active.map { it.imei to it.eid }
         val saved = cards.map { resolve(it).imei to if (it.type == ESIM) it.eid else "" }
-        return (system + saved).filter { validImei(it.first) }.groupBy({ it.first }, { it.second }).map { (id, ids) ->
+        return (system + saved).filter { validImei(it.first) }.groupBy({ it.first }, { it.second }).map { (id, _) ->
             val known = byImei[id]
             val slot = active.filter { it.imei == id }.map { it.slot }.distinct().singleOrNull()
-            val eid = known?.eid?.takeIf { it.isNotEmpty() } ?: ids.filter(::validEid).distinct().singleOrNull()
-                ?.takeIf { it !in byEid }.orEmpty()
+            val eid = known?.eid?.takeIf { it.isNotEmpty() }
+                ?: active.filter { it.imei == id }.map { it.eid }.filter(::validEid).distinct().singleOrNull()
+                    ?.takeIf { it !in byEid }.orEmpty()
             val name = known?.name.orEmpty().ifBlank { legacy[eid].orEmpty() }.ifBlank {
                 if (slot == null) "" else tr("{0}（卡槽{1}）", model.take(48), slot + 1)
             }
-            Device(id, name, eid, known?.key ?: id)
+            Device(id, name, eid, keyFor(id))
         }
     }
 }
@@ -139,17 +144,21 @@ internal object Devices {
 
     fun register(cards: List<Card>) {
         val next = book.register(cards)
-        if (next !== book) save(next)
+        if (next !== book) persist(next, null)
     }
 
-    fun save(next: DeviceBook) = persist(next, null)
+    fun save(next: DeviceBook) {
+        val current = Repo.cards.map(book::resolve)
+        persist(next, null)
+        Repo.syncDeviceLinks(current)
+    }
 
     // 卡包原子写入后再提交绑定。若进程在两次写入之间退出，下次启动重放一次。
     fun finishMove(move: EidMove) {
         if (prefs.getString("last_move", null) == move.token) return
         val dest = book.byImei[move.imei]
         if (dest != null && dest.eid.isNotEmpty() && dest.eid != move.eid) return
-        val ready = if (dest == null) book.merge(listOf(Device(move.imei, ""))) else book
+        val ready = if (dest == null) book.merge(listOf(Device(move.imei, "", key = book.keyFor(move.imei)))) else book
         persist(ready.move(move.eid, move.imei), move.token)
     }
 
@@ -179,7 +188,7 @@ internal object Devices {
             val id = cells[0]
             require(validImei(id) && cells[1].isNotBlank())
             val eid = cells.getOrNull(2).orEmpty().ifBlank { existing.byImei[id]?.eid.orEmpty() }
-            rows.add(Device(id, cells[1], eid, existing.byImei[id]?.key ?: id))
+            rows.add(Device(id, cells[1], eid, existing.keyFor(id)))
         }
         require(rows.isNotEmpty())
         existing.merge(rows)
@@ -196,15 +205,17 @@ private fun DeviceEditor(seed: Device?, existing: Boolean, close: () -> Unit, sa
     val ui = LocalUi.current
     Sheet(seed != null, tr("设备资料"), close) {
         Field(tr("IMEI · 可空"), id, 24, type = KeyboardType.Number) { id = it.filterNot(Char::isWhitespace) }
+        ImeiImport { id = it }
         Field(tr("设备名"), name, 64) { name = it }
         Field(tr("绑定 EID · 可空"), eid, 40, type = KeyboardType.Number) { eid = it.filterNot(Char::isWhitespace) }
         Hint(tr("IMEI 可稍后补充。绑定 EID 后，可在卡片中选择对应的设备。"))
         if (existing) TextButton(tr("删除设备"), { remove = seed; close() }, Modifier.fillMaxWidth())
         Buttons(tr("取消"), tr("保存"), close) {
+            if (Repo.writing) return@Buttons
             val book = Devices.book
             val old = seed?.key?.takeIf { existing }
-            val row = if (old?.startsWith("local:") == true) Device(id, name.trim(), eid, old)
-                else Device(id, name.trim(), eid)
+            val row = if (old != null) Device(id, name.trim(), eid, old)
+                else Device(id, name.trim(), eid, book.keyFor(id))
             when {
                 id.isNotEmpty() && !validImei(id) -> ui.toast(tr("IMEI 需为 15 位数字"))
                 id.isEmpty() && name.isBlank() -> ui.toast(tr("请填写设备名"))
@@ -218,7 +229,7 @@ private fun DeviceEditor(seed: Device?, existing: Boolean, close: () -> Unit, sa
     }
     val deleting = remove
     Confirm(deleting != null, tr("删除设备？"), tr("仅移除设备名和绑定，卡片资料保持不变。"), tr("删除"), { remove = null }) {
-        deleting?.let { Devices.save(Devices.book.merge(emptyList(), it.key)) }
+        deleting?.takeUnless { Repo.writing }?.let { Devices.save(Devices.book.merge(emptyList(), it.key)) }
     }
 }
 
@@ -232,7 +243,7 @@ internal fun DevicePicker(card: Card, select: (Device?) -> Unit) {
     val eid = if (card.type == ESIM) card.eid else ""
     val name = book.name(card)
     Group {
-        if (bound != null || card.deviceKey.isNotBlank()) ImeiLink(card)
+        if (book.device(card) != null) ImeiLink(card)
         ArrowPreference(title = tr("从设备库选择"), summary = name.ifBlank { null }, onClick = { show = true })
     }
     if (validImei(card.imei) && card.imei !in book.byImei) Hint(tr("保存卡片时将添加「未命名设备」，可在设备管理中改名。"))
@@ -246,10 +257,10 @@ internal fun DevicePicker(card: Card, select: (Device?) -> Unit) {
         if (bound == null && book.device(card) != null) {
             ArrowPreference(title = tr("取消设备关联"), onClick = { select(null); show = false })
         }
-        if (bound != null) Hint(tr("已按 EID 绑定 · 管理设备"))
+        if (bound != null) Hint(tr("此 EID 已绑定设备，换设备请使用迁移 EID。"))
         if (bound == null && card.imei !in book.byImei) ArrowPreference(title = tr("添加设备"), onClick = {
             show = false
-            editing = Device(card.imei, Devices.pending[eid].orEmpty(), eid.takeIf(::validEid).orEmpty())
+            editing = Device(card.imei, Devices.pending[eid].orEmpty())
         })
         TextButton(tr("管理设备"), { show = false; ui.open(Route.Devices) }, Modifier.fillMaxWidth())
     }
@@ -307,6 +318,10 @@ fun DevicesPage(focusKey: String = "") {
         item {
             Group {
                 ArrowPreference(title = tr("添加设备"), onClick = { edit(Device("", "")) })
+                ImeiImport { imei ->
+                    val known = Devices.book.byImei[imei]
+                    edit(known ?: Device(imei, ""), known != null)
+                }
                 MigrateEid()
                 ArrowPreference(title = tr("从卡片导入设备"), enabled = !loading, onClick = {
                     loading = true
@@ -354,6 +369,7 @@ fun DevicesPage(focusKey: String = "") {
     val updated = importing.count { it.imei in book.byImei }
     Confirm(importing.isNotEmpty(), tr("导入设备？"), tr("共 {0} 台，其中 {1} 台已有记录。", importing.size, updated), tr("导入"),
         { pending = emptyList() }) {
+        if (Repo.writing) return@Confirm
         runCatching { Devices.book.merge(importing) }.onSuccess(Devices::save)
             .onFailure { ui.toast(tr("该 EID 已绑定其他 IMEI")) }
     }

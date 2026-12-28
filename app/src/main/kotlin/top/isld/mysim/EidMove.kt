@@ -4,10 +4,10 @@ import androidx.compose.runtime.*
 import java.util.UUID
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 
-/** 选择设备不会反填 EID。仅本机创建的无号设备需要额外的关联键。 */
+/** 设备关联使用稳定的记录键，选择设备不会反填 EID。 */
 internal fun Card.selectDevice(device: Device?) = copy(
     imei = device?.imei.orEmpty(),
-    deviceKey = device?.key?.takeIf { it.startsWith("local:") }.orEmpty(),
+    deviceKey = device?.key.orEmpty(),
 )
 
 internal class EidMove(val eid: String, val imei: String, val token: String = UUID.randomUUID().toString()) {

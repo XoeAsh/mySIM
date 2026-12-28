@@ -49,6 +49,27 @@ class CardToolsTest {
     private val imei = "123456789012345"
     private val other = "123456789012346"
 
+    @Test fun imeiBarcodeParsing() {
+        assertEquals(imei, parseImei(imei))
+        assertEquals(imei, parseImei("IMEI 1: " + imei))
+        assertNull(parseImei("000000000000000"))
+        assertNull(parseImei(imei + other))
+    }
+
+    @Test fun scanCode128AndKeepStableDeviceIdentity() {
+        val bits = com.google.zxing.oned.Code128Writer().encode(imei, com.google.zxing.BarcodeFormat.CODE_128, 800, 160)
+        val pixels = IntArray(bits.width * bits.height) { if (bits.get(it % bits.width, it / bits.width)) -16777216 else -1 }
+        assertEquals(imei, Images.imei(com.google.zxing.RGBLuminanceSource(bits.width, bits.height, pixels)))
+        val device = Device(imei, "Phone")
+        val book = DeviceBook().merge(listOf(device))
+        val card = original.selectDevice(device)
+        val corrected = device.copy(imei = other)
+        val next = book.merge(listOf(corrected), device.key)
+        assertEquals(other, next.resolve(card).imei)
+        assertEquals(corrected, Device.decode(corrected.key, corrected.encode()))
+        assertNotEquals(device.key, next.keyFor(imei))
+    }
+
     @Test fun deviceImportChecksTheWholeFile() {
         val eid = original.eid
         assertEquals(listOf(Device(imei, "Phone", eid), Device(other, "Watch")),
@@ -59,12 +80,13 @@ class CardToolsTest {
         assertFailsWith<IllegalArgumentException> { Devices.parse("$imei,A,$eid\n$other,B,$eid") }
     }
 
-    @Test fun cardUsesOnlyItsActualImei() {
+    @Test fun boundEidTakesPriorityForEsim() {
         val device = Device(imei, "Phone", original.eid)
         val book = DeviceBook().merge(listOf(device))
         val mismatched = original.copy(imei = other)
-        assertEquals("", book.name(original))
-        assertEquals("未命名设备", book.name(mismatched))
+        assertEquals("Phone", book.name(original))
+        assertEquals("Phone", book.name(mismatched))
+        assertEquals(imei, book.resolve(mismatched).imei)
         assertEquals("Phone", book.name(original.copy(imei = imei)))
         assertEquals("Phone", book.name(original.copy(imei = imei, type = PHYSICAL)))
         assertEquals(device, book.bound(original))
@@ -90,8 +112,8 @@ class CardToolsTest {
         val second = Device("", "Tablet", original.eid)
         val book = DeviceBook().merge(listOf(first,second))
         assertEquals(2, book.entries.size)
-        assertEquals("", book.name(original))
-        assertNull(book.bound(original))
+        assertEquals("Tablet", book.name(original))
+        assertEquals(second, book.bound(original))
         val edited = book.merge(listOf(Device(imei, "Tablet", original.eid)), second.key)
         assertEquals(imei, edited.bound(original)?.imei)
         assertEquals(2, edited.entries.size)
@@ -165,7 +187,7 @@ class CardToolsTest {
         val blank = original.copy(eid = "")
         assertEquals("", blank.selectDevice(linked).eid)
         val physical = blank.copy(type = PHYSICAL)
-        assertEquals(physical.copy(imei = imei), physical.selectDevice(linked))
+        assertEquals(physical.copy(imei = imei, deviceKey = imei), physical.selectDevice(linked))
         assertNull(DeviceBook().merge(listOf(linked)).bound(physical.copy(eid = original.eid)))
     }
 

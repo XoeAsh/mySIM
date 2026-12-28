@@ -255,14 +255,19 @@ fun EditPage(id: String) {
                 Field("EID", c.eid, 40, type = KeyboardType.Number) { value ->
                     edit {
                         val changed = copy(eid = value.filterNot(Char::isWhitespace))
-                        Devices.book.bound(changed)?.let(changed::selectDevice) ?: changed
+                        if (changed.eid != eid && Devices.book.bound(this) != null) {
+                            Devices.book.resolve(changed.copy(imei = "", deviceKey = ""))
+                        } else Devices.book.resolve(changed)
                     }
                 }
             }
-            if (Devices.book.bound(c) == null && Devices.book.entries[c.deviceKey] == null) {
+            if (Devices.book.bound(c) == null && Devices.book.device(c) == null) {
                 Field("IMEI", c.imei, 24, type = KeyboardType.Number) { value ->
                     edit { copy(imei = value.filterNot(Char::isWhitespace), deviceKey = "") }
                 }
+            }
+            if (Devices.book.bound(c) == null) Group {
+                ImeiImport { value -> edit { copy(imei = value, deviceKey = "") } }
             }
             DevicePicker(c) { device ->
                 edit { selectDevice(device) }
@@ -339,7 +344,9 @@ fun EditPage(id: String) {
             Column {
                 Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
                     if (warning.isNotEmpty()) Text(warning, style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.error)
-                    val summary = if (c.imei.isNotEmpty() && next.imei.isEmpty())
+                    val summary = if (Devices.book.bound(next) != null)
+                        tr("{0}\n此 EID 已绑定设备，将使用设备库中的 IMEI。", updates)
+                    else if (c.imei.isNotEmpty() && next.imei.isEmpty())
                         tr("{0}\n未读到 IMEI，填入后将清空此卡的 IMEI。其他未读到的字段保留原值。", updates)
                     else tr("{0}\n未读到的字段保留原值，请核对是否为同一张卡。", updates)
                     Text(summary,
@@ -367,7 +374,11 @@ fun EditPage(id: String) {
                         val row = slot.details ?: runCatching { SimReader.read(context, slot, draft.card) }.getOrNull()
                         if (row == null) ui.toast(tr("卡槽有变化或系统不允许读取，请重试"))
                         else {
-                            val next = row.applyTo(c).first
+                            val read = row.applyTo(c).first
+                            val next = Devices.book.resolve(read)
+                            if (row.imei.isNotEmpty() && row.imei != next.imei) {
+                                ui.toast(tr("读到的 IMEI 与 EID 绑定不一致，请先迁移 EID"))
+                            }
                             val matches = row.matches(Repo.cards, draft.card)
                             if (next == c && matches.isEmpty()) ui.toast(tr("没有可更新的资料"))
                             else { duplicates = matches; simUpdate = next }

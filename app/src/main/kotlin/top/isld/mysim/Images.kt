@@ -12,6 +12,8 @@ import android.icu.lang.UProperty
 import android.icu.text.BreakIterator
 import android.net.Uri
 import android.util.Base64
+import com.google.zxing.DecodeHintType
+import com.google.zxing.MultiFormatReader
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.LuminanceSource
@@ -64,6 +66,22 @@ object Images {
     }
 
     fun scan(source: LuminanceSource): String? = runCatching { QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source))).text }.getOrNull()
+
+    fun imei(source: LuminanceSource): String? {
+        val hints = mapOf(DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.CODE_128,
+            BarcodeFormat.CODE_39, BarcodeFormat.ITF, BarcodeFormat.QR_CODE, BarcodeFormat.DATA_MATRIX),
+            DecodeHintType.TRY_HARDER to true)
+        val text = runCatching { MultiFormatReader().decode(BinaryBitmap(HybridBinarizer(source)), hints).text }.getOrNull()
+        return text?.let(::parseImei)
+    }
+
+    fun imei(bytes: ByteArray): String {
+        val img = decode(bytes, 3072)
+        try {
+            val px = IntArray(img.width * img.height).also { img.getPixels(it, 0, img.width, 0, 0, img.width, img.height) }
+            return requireNotNull(imei(RGBLuminanceSource(img.width, img.height, px))) { tr("未识别到有效 IMEI") }
+        } finally { img.recycle() }
+    }
 
     fun activation(bytes: ByteArray): Activation {
         val img = decode(bytes, 2048)
