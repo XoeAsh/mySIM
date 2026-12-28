@@ -1,23 +1,6 @@
 package top.isld.mysim
 
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
-
-data class Event(val card: Card, val due: Due)
-
-fun agenda(cards: List<Card>, today: LocalDate): List<Event> {
-    val end = today.plusDays(30)
-    return cards.mapNotNull { card ->
-        card.due?.takeIf { it.date <= end }?.let { Event(card, it) }
-    }.sortedWith(compareBy<Event> { it.due.date }.thenBy { it.card.title })
-}
-
-fun Event.section(today: LocalDate) = when (ChronoUnit.DAYS.between(today, due.date)) {
-    in Long.MIN_VALUE..-1L -> tr("已逾期")
-    0L -> tr("今天")
-    in 1L..7L -> tr("未来 7 天")
-    else -> tr("第 8 至 30 天")
-}
 
 private const val DEMO_PREFIX = "d3e00000-0000-4000-8000-00000000000"
 val Card.isDemo get() = BuildConfig.BUILD_TYPE == "preview" && id.startsWith(DEMO_PREFIX)

@@ -42,7 +42,7 @@ internal data class SimDetails(
         val card = into.copy(
             type = type, carrier = carrier.take(80).ifEmpty { into.carrier },
             carrierId = carrierId.ifEmpty { into.carrierId }, mcc = mcc.ifEmpty { into.mcc }, mnc = mnc.ifEmpty { into.mnc },
-            imei = imei,
+            imei = imei, deviceKey = "",
             iccid = iccid.ifEmpty { into.iccid }, eid = eid.ifEmpty { into.eid }, number = number.ifEmpty { into.number },
             dial = if (keepPhone) into.dial else split?.first ?: regionDial ?: into.dial,
             iso = if (keepPhone) into.iso else if (split == null) region.takeIf { regionDial != null } ?: into.iso

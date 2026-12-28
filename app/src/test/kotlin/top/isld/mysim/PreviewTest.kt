@@ -59,14 +59,12 @@ class PreviewTest {
         assertFailsWith<IllegalArgumentException> { funded.withEditedBalance("-5", feb) }
     }
 
-    @Test fun overdueSchedule() {
-        val card = c
-        val rows = agenda(listOf(card), start)
-        assertEquals(setOf("到期"), rows.map { it.due.label }.toSet())
-        assertEquals(feb, card.due?.date)
-        assertEquals(7, card.lead)
-        assertEquals("到期", agenda(listOf(card), mar).single().due.label)
-        assertTrue(agenda(listOf(card.copy(archived = feb)), start).isEmpty())
+    @Test fun expiredCardsRetainDueDatesUntilArchived() {
+        assertEquals(feb, c.due?.date)
+        assertEquals(7, c.lead)
+        assertTrue(c.expired(mar))
+        assertEquals("到期", c.due?.label)
+        assertNull(c.copy(archived = feb).due)
     }
 
     @Test fun demoRoundTrip() {

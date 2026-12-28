@@ -4,13 +4,16 @@ import androidx.compose.runtime.*
 import java.util.UUID
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 
-/** 选择设备只提供 IMEI，不改变卡片的类型或 EID。 */
-internal fun Card.selectDevice(device: Device) = copy(imei = device.imei)
+/** 选择设备不会反填 EID。仅本机创建的无号设备需要额外的关联键。 */
+internal fun Card.selectDevice(device: Device?) = copy(
+    imei = device?.imei.orEmpty(),
+    deviceKey = device?.key?.takeIf { it.startsWith("local:") }.orEmpty(),
+)
 
 internal class EidMove(val eid: String, val imei: String, val token: String = UUID.randomUUID().toString()) {
     init { require(validEid(eid) && validImei(imei)) }
     fun applies(card: Card) = card.type == ESIM && card.eid.trim() == eid
-    fun applyTo(cards: List<Card>) = cards.map { if (applies(it)) it.copy(imei = imei) else it }
+    fun applyTo(cards: List<Card>) = cards.map { if (applies(it)) it.copy(imei = imei, deviceKey = "") else it }
 }
 
 @Composable
@@ -60,7 +63,7 @@ internal fun MigrateEid(initial: String? = null) {
         val source = book.source(move.eid)
         val from = source?.let { it.label + if (it.imei.isEmpty()) "" else " ····${it.imei.takeLast(4)}" }
             ?: tr("未绑定设备")
-        val target = book.entries[move.imei]
+        val target = book.byImei[move.imei]
         val to = target?.let { "${it.label} ····${it.imei.takeLast(4)}" }.orEmpty()
         val affected = cards.filter(move::applies)
         val summary = "EID ····${move.eid.takeLast(8)}\n$from → $to\n\n" +

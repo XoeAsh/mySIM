@@ -99,6 +99,47 @@ class CardToolsTest {
         assertFalse(second.key in edited.entries)
     }
 
+    @Test fun selectedDeviceWithoutImeiRemainsLinkedAcrossRenameAndCompletion() {
+        val first = Device("", "Travel")
+        val second = Device("", "Travel")
+        val selected = original.selectDevice(first)
+        val card = Backup.parse(Backup.export(listOf(selected), null)).single()
+        val book = DeviceBook().merge(listOf(first,second))
+        assertEquals("Travel", book.name(card))
+        assertEquals("", book.resolve(card).imei)
+        assertEquals(first.key, card.deviceKey)
+        assertEquals(first, Device.decode(first.key, first.encode()))
+        val completed = first.copy(imei = imei, name = "Renamed")
+        val saved = Device.decode(first.key, completed.encode())
+        assertEquals(completed, saved)
+        val updated = book.merge(listOf(saved), first.key)
+        assertEquals("Renamed", updated.name(card))
+        assertEquals("Travel", updated.name(card.selectDevice(second)))
+        assertEquals(imei, updated.resolve(card).imei)
+        assertEquals("Renamed", updated.name(original.copy(imei = imei)))
+        assertEquals("", updated.name(card.selectDevice(null)))
+        assertEquals("", updated.name(original))
+        assertSame(updated, updated.register(listOf(card, original.copy(imei = imei))))
+        assertEquals("Renamed", updated.move(original.eid, imei).bound(original)?.name)
+        assertEquals(first.key, Devices.parse("$imei,Updated", updated).single().key)
+        assertEquals(imei, Backup.parse(Backup.export(listOf(updated.resolve(card)), null)).single().imei)
+        assertEquals("", EidMove(original.eid, other).applyTo(listOf(card)).single().deviceKey)
+        assertEquals("", SimInfoRows.parse(emptyMap()).applyTo(card).first.deviceKey)
+    }
+
+    @Test fun externalToolsLaunchFirstAndUseTheMatchingGithubPageAsFallback() {
+        assertEquals(listOf("im.angry.easyeuicc", "com.simair.app"), externalTools.map { it.packageName })
+        for (tool in externalTools) {
+            assertTrue(tool.open({ it == tool.packageName }, { error("Should not open a browser") }))
+            val calls = mutableListOf<String>()
+            assertTrue(tool.open({ calls.add(it); false }, { calls.add(it) }))
+            assertEquals(listOf(tool.packageName, tool.github), calls)
+            assertTrue(tool.github.startsWith("https://github.com/"))
+            assertTrue(tool.description in Language.messages)
+            assertFalse(tool.open({ false }, { false }))
+        }
+    }
+
     @Test fun deviceImportUsesTheActiveSlotAndPreservesUserNames() {
         val slot = SimInfoRows.parse(mapOf("sim_id" to "0", "eid" to original.eid)).copy(imei = imei)
         val rows = listOf(slot, slot.copy(slot = 1, imei = other, eid = ""))

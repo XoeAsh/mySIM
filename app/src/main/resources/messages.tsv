@@ -1,10 +1,6 @@
 请检查 SM-DP+ 地址、激活码或 OID	請檢查 SM-DP+ 地址、啟用碼或 OID	Check the SM-DP+ address, activation code or OID
 SM-DP+ 请填域名，不含 https://	SM-DP+ 請填域名，不含 https://	Enter the SM-DP+ domain without https://
 不是支持的 eSIM 激活码	不是支援的 eSIM 啟用碼	Unsupported eSIM activation code
-已逾期	已逾期	Overdue
-今天	今天	Today
-未来 7 天	未來 7 天	Next 7 days
-第 8 至 30 天	第 8 至 30 天	Days 8–30
 此备份已加密，请输入密码	此備份已加密，請輸入密碼	Enter your backup password
 备份超过 16 MiB	備份超過 16 MiB	Backup exceeds 16 MiB
 导出状态已失效，请重新选择导出	匯出狀態已失效，請重新選擇匯出	Start the export again
@@ -220,7 +216,6 @@ ICCID 已存在	ICCID 已存在	Duplicate ICCID
 {0} · 数量	{0} · 數量	{0} · Length
 {0} · 单位	{0} · 單位	{0} · Unit
 主页	主頁	Home
-日程	日程	Schedule
 设置	設定	Settings
 全部	全部	All
 待办	待辦	Due
@@ -338,8 +333,6 @@ Root 授权或读取超时，请重试	Root 授權或讀取超時，請重試	Ro
 这不是支持的 eSIM 激活码，请换一个二维码	這不是支援的 eSIM 啟用碼，請換一個QR 碼	Unsupported eSIM activation code. Try another QR code
 相机不可用，请返回后从图片识别	相機不可用，請返回後從圖片識別	Camera unavailable. Go back and choose an image
 扫描激活码	掃描啟用碼	Scan activation code
-没有逾期或未来 30 天到期的卡片	沒有逾期或未來 30 天到期的卡片	No overdue cards or cards expiring within 30 days
-{0} 月 {1} 日 · {2}	{0} 月 {1} 日 · {2}	{0}/{1} · {2}
 暂无归档卡片。在详情页可将不再使用的卡归档。	暫無歸檔卡片。在詳情頁可將不再使用的卡歸檔。	No archived cards. Archive a card from its details.
 {0} 归档	{0} 歸檔	Archived {0}
 移除预览示例？	移除預覽示例？	Remove demo cards?
@@ -497,3 +490,9 @@ IMEI 可稍后补充。绑定 EID 后，可在卡片中选择对应的设备。	
 迁移失败，请检查设备绑定和存储空间	遷移失敗，請檢查裝置綁定和儲存空間	Move failed. Check device links and storage.
 选择目标设备	選擇目標裝置	Choose destination
 选择要迁移的 EID	選擇要遷移的 EID	Choose an EID to move
+取消设备关联	取消裝置關聯	Unlink device
+工具	工具	Tools
+打开	開啟	Open
+无法打开工具或 GitHub 页面，请检查浏览器设置	無法開啟工具或 GitHub 頁面，請檢查瀏覽器設定	Could not open the app or GitHub page. Check your browser settings.
+在兼容的可插拔 eSIM 卡上下载和切换配置。	在相容的可插拔 eSIM 卡上下載及切換設定檔。	Download and switch profiles on compatible removable eSIM cards.
+按卡槽查看、修改或还原 SIM 国家码和运营商名称。	依卡槽查看、修改或還原 SIM 國家碼和電信業者名稱。	View, change or restore the SIM country code and carrier name for each slot.

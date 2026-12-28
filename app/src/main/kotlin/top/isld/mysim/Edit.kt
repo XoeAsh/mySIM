@@ -89,7 +89,7 @@ private fun Draft.checked(): Card {
     require(c.records.none { it.date < c.start }) { tr("持有日期不能晚于已有流水") }
     if (c.host.isNotEmpty()) c.activation().code()
     require(c.imei.isEmpty() || validImei(c.imei)) { tr("IMEI 需为 15 位数字") }
-    return c.withEditedBalance(balance, Repo.today)
+    return Devices.book.resolve(c).withEditedBalance(balance, Repo.today)
 }
 
 @Composable
@@ -102,14 +102,15 @@ fun EditPage(id: String) {
     val newId = rememberSaveable { java.util.UUID.randomUUID().toString() }
     val initial = remember { draftOf(original ?: Card(id = newId, type = PHYSICAL, start = Repo.today)) }
     var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf(initial) }
-    val c = draft.card
+    val c = Devices.book.resolve(draft.card)
     fun edit(change: Card.() -> Card) { draft = draft.copy(card = draft.card.change()) }
     // 从设备管理返回时，避免旧草稿把刚刚迁移的 IMEI 写回去。
     val stored = Repo.find(id)
-    LaunchedEffect(stored?.imei) {
+    LaunchedEffect(stored?.imei, stored?.deviceKey) {
         if (stored != null && stored.type == ESIM && c.type == ESIM && stored.eid == c.eid &&
-            original?.imei != stored.imei && draft.card.imei == original?.imei) {
-            edit { copy(imei = stored.imei) }
+            (original?.imei != stored.imei || original?.deviceKey != stored.deviceKey) &&
+            draft.card.imei == original?.imei && draft.card.deviceKey == original?.deviceKey) {
+            edit { copy(imei = stored.imei, deviceKey = stored.deviceKey) }
         }
     }
     var autoLogo by rememberSaveable { mutableStateOf(false) }
@@ -154,7 +155,7 @@ fun EditPage(id: String) {
     // ---- 保存：查重 → 写入 ----
     fun commit(card: Card) {
         if (Repo.writing) return
-        val newDevice = validImei(card.imei) && card.imei !in Devices.book.entries
+        val newDevice = validImei(card.imei) && card.imei !in Devices.book.byImei
         Repo.save(card) { ok ->
             if (ok) {
                 ui.back()
@@ -258,9 +259,9 @@ fun EditPage(id: String) {
                     }
                 }
             }
-            if (Devices.book.bound(c) == null) {
+            if (Devices.book.bound(c) == null && Devices.book.entries[c.deviceKey] == null) {
                 Field("IMEI", c.imei, 24, type = KeyboardType.Number) { value ->
-                    edit { copy(imei = value.filterNot(Char::isWhitespace)) }
+                    edit { copy(imei = value.filterNot(Char::isWhitespace), deviceKey = "") }
                 }
             }
             DevicePicker(c) { device ->
@@ -366,9 +367,9 @@ fun EditPage(id: String) {
                         val row = slot.details ?: runCatching { SimReader.read(context, slot, draft.card) }.getOrNull()
                         if (row == null) ui.toast(tr("卡槽有变化或系统不允许读取，请重试"))
                         else {
-                            val next = row.applyTo(draft.card).first
+                            val next = row.applyTo(c).first
                             val matches = row.matches(Repo.cards, draft.card)
-                            if (next == draft.card && matches.isEmpty()) ui.toast(tr("没有可更新的资料"))
+                            if (next == c && matches.isEmpty()) ui.toast(tr("没有可更新的资料"))
                             else { duplicates = matches; simUpdate = next }
                         }
                     })

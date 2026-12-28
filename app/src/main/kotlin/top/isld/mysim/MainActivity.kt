@@ -49,6 +49,7 @@ sealed interface Route : NavKey {
     @Serializable data object Archive : Route
     @Serializable data object Backup : Route
     @Serializable data object Devices : Route
+    @Serializable data class DeviceSettings(val key: String) : Route
     @Serializable data class Batch(val first: String) : Route
 }
 
@@ -120,6 +121,7 @@ class MainActivity : ComponentActivity() {
                         entry<Route.Archive> { ArchivePage() }
                         entry<Route.Backup> { BackupPage() }
                         entry<Route.Devices> { DevicesPage() }
+                        entry<Route.DeviceSettings> { DevicesPage(it.key) }
                         entry<Route.Batch> { BatchPage(it.first) }
                     }
                 }

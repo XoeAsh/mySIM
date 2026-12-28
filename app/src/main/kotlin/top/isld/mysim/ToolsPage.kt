@@ -1,0 +1,85 @@
+package top.isld.mysim
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+internal data class ExternalTool(
+    val name: String, val packageName: String, val github: String, val description: String,
+) {
+    // 每次点击重新查询。用户从后台卸载或禁用工具时仍能访问对应的项目页。
+    fun open(launch: (String) -> Boolean, browse: (String) -> Boolean): Boolean =
+        launch(packageName) || browse(github)
+}
+
+internal val externalTools = listOf(
+    ExternalTool("EasyEUICC", "im.angry.easyeuicc", "https://github.com/moon-cacke/OpenEUICC#readme",
+        "在兼容的可插拔 eSIM 卡上下载和切换配置。"),
+    ExternalTool("SIM Air", "com.simair.app", "https://github.com/ken-0819/SIM-Air",
+        "按卡槽查看、修改或还原 SIM 国家码和运营商名称。"),
+)
+
+private fun Context.tryOpen(intent: Intent?): Boolean {
+    if (intent == null) return false
+    return runCatching { startActivity(intent) }.isSuccess
+}
+
+@Composable
+fun ToolsPage(padding: PaddingValues) {
+    var refresh by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh++ }
+    ListPage(tr("工具"), outer = padding) {
+        items(externalTools, key = { it.packageName }) { tool -> ToolEntry(tool, refresh) }
+    }
+}
+
+@Composable
+private fun ToolEntry(tool: ExternalTool, refresh: Int) {
+    val ui = LocalUi.current
+    val context = LocalContext.current
+    val pm = context.packageManager
+    fun launchIntent() = runCatching { pm.getLaunchIntentForPackage(tool.packageName) }.getOrNull()
+    val installed = remember(tool, refresh) { launchIntent() != null }
+    val icon by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, tool, installed, refresh) {
+        value = if (!installed) null else withContext(Dispatchers.IO) {
+            runCatching { pm.getApplicationIcon(tool.packageName).toBitmap(144, 144).asImageBitmap() }.getOrNull()
+        }
+    }
+    fun open() {
+        val ok = tool.open({ context.tryOpen(launchIntent()) },
+            { url -> context.tryOpen(Intent(Intent.ACTION_VIEW, Uri.parse(url))) })
+        if (!ok) ui.toast(tr("无法打开工具或 GitHub 页面，请检查浏览器设置"))
+    }
+    Group {
+        BasicComponent(title = tool.name, summary = tr(tool.description), onClick = ::open,
+            startAction = {
+                icon?.let { Image(it, null, Modifier.padding(end = 12.dp).size(42.dp)) }
+            },
+            endActions = {
+                TextButton(if (installed) tr("打开") else "GitHub", ::open,
+                    modifier = Modifier.padding(start = 8.dp), minWidth = 68.dp, minHeight = 36.dp,
+                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    textStyle = MiuixTheme.textStyles.body2,
+                    colors = ButtonDefaults.textButtonColorsPrimary())
+            })
+    }
+}

@@ -109,13 +109,13 @@ fun DetailPage(id: String) {
                 Info(tr("持有日期"), tr("{0} · 已持有 {1} 天", c.start, c.held(today)))
                 Info(tr("国家或地区"), Dial.country(c.iso))
                 Info("ICCID", c.iccid)
-                if (validImei(c.imei)) {
-                    val device = Devices.book.entries[c.imei]
+                val device = Devices.book.device(c)
+                if (device != null || validImei(c.imei)) {
                     if (device?.name.isNullOrBlank()) {
                         ArrowPreference(title = tr("未命名设备"), summary = tr("在设备管理中改名"),
-                            onClick = { ui.open(Route.Devices) })
+                            onClick = { ui.open(if (device == null) Route.Devices else Route.DeviceSettings(device.key)) })
                     } else Info(tr("设备"), device.name)
-                    Info("IMEI", c.imei)
+                    ImeiLink(c)
                 }
                 if (c.type == ESIM) {
                     Info("EID", c.eid)

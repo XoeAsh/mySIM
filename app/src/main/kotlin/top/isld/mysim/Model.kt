@@ -104,6 +104,7 @@ data class Card(
     val iccid: String = "",
     val eid: String = "",
     val imei: String = "",
+    val deviceKey: String = "", // 为尚无 IMEI 的设备保留稳定的本机关联
     val carrierId: String = "",
     val mcc: String = "",
     val mnc: String = "",
@@ -152,7 +153,7 @@ data class Card(
     fun left(day: LocalDate): Long? = expiry?.let { ChronoUnit.DAYS.between(day, it) }
     fun expired(day: LocalDate) = (left(day) ?: 0) < 0
 
-    // 首页、日程和通知共用唯一的到期日。
+    // 首页和通知共用唯一的到期日。
     val due: Due? get() = if (archived == null) expiry?.let { Due("到期", it) } else null
 
     fun dueWithin(day: LocalDate, days: Long) = archived == null && left(day)?.let { it in 0L..days } == true

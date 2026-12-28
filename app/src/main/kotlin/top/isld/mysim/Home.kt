@@ -64,7 +64,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.Hide
-import top.yukonga.miuix.kmp.icon.symbol.Schedule
+import top.yukonga.miuix.kmp.icon.symbol.GridView
 import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
 import top.yukonga.miuix.kmp.icon.symbol.AppSettings
 import top.yukonga.miuix.kmp.icon.symbol.Show
@@ -107,11 +107,11 @@ fun MainPage() {
             pager, Modifier.pagerGestureOverride(pager, fling).then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
             beyondViewportPageCount = if (ready) tabs.lastIndex else 0, userScrollEnabled = false, overscrollEffect = null,
             pageNestedScrollConnection = PagerGestureNestedScrollConnection, flingBehavior = fling,
-        ) { when (it) { 0 -> HomePage(padding) { ui.open(Route.Costs) }; 1 -> SchedulePage(padding); else -> SettingsPage(padding) } }
+        ) { when (it) { 0 -> HomePage(padding) { ui.open(Route.Costs) }; 1 -> ToolsPage(padding); else -> SettingsPage(padding) } }
     }
 }
 
-private val tabs get() = listOf(GlassNavigationItem(MiuixIcons.Symbol.HomeScreen.toImageVector(), tr("主页")), GlassNavigationItem(MiuixIcons.Symbol.Schedule.toImageVector(), tr("日程")), GlassNavigationItem(MiuixIcons.Symbol.AppSettings.toImageVector(), tr("设置")))
+private val tabs get() = listOf(GlassNavigationItem(MiuixIcons.Symbol.HomeScreen.toImageVector(), tr("主页")), GlassNavigationItem(MiuixIcons.Symbol.GridView.toImageVector(), tr("工具")), GlassNavigationItem(MiuixIcons.Symbol.AppSettings.toImageVector(), tr("设置")))
 
 /** 底栏与分页同步；用 miuix 的弹簧动画切换，做法同官方示例的 MainPagerState。 */
 private class Tabs(private val pager: PagerState, private val scope: CoroutineScope) {
@@ -141,7 +141,7 @@ private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
     var filter by rememberSaveable { mutableIntStateOf(0) }
     val cards = remember(Repo.cards) { Repo.cards.filter { it.archived == null } }; val today = Repo.today; val show = Settings.showNumbers
     val shown = remember(cards, today, query, filter, Language.option, Devices.book) { cards.filter {
-        (it.matches(query) || Devices.book.name(it).contains(query.trim(), true)) && when (filter) { 1 -> it.dueWithin(today, 30); 2 -> it.expired(today); 3 -> it.type == ESIM; 4 -> it.type == PHYSICAL; else -> true }
+        (Devices.book.resolve(it).matches(query) || Devices.book.name(it).contains(query.trim(), true)) && when (filter) { 1 -> it.dueWithin(today, 30); 2 -> it.expired(today); 3 -> it.type == ESIM; 4 -> it.type == PHYSICAL; else -> true }
     }.sortedBy { it.expiryOrder } }
 
     val target = menu
