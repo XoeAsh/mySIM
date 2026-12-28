@@ -33,6 +33,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
@@ -148,12 +150,20 @@ fun Logo(data: String) {
 @Composable
 fun Field(
     label: String, value: String, limit: Int, modifier: Modifier = block,
-    type: KeyboardType = KeyboardType.Text, hidden: Boolean = false, multiline: Boolean = false, onChange: (String) -> Unit,
+    type: KeyboardType = KeyboardType.Text, hidden: Boolean = false, multiline: Boolean = false,
+    horizontalInset: Dp = 16.dp, onChange: (String) -> Unit,
 ) = TextField(
     value = value, onValueChange = { if (it.length <= limit) onChange(it) }, label = label, modifier = modifier,
-    singleLine = !multiline, keyboardOptions = KeyboardOptions(keyboardType = type),
+    insideMargin = DpSize(horizontalInset, 16.dp), singleLine = !multiline, keyboardOptions = KeyboardOptions(keyboardType = type),
     visualTransformation = if (hidden) PasswordVisualTransformation() else VisualTransformation.None,
 )
+
+@Composable
+internal fun ValuePreference(title: String, value: String, onClick: () -> Unit) =
+    ArrowPreference(title = title, onClick = onClick, endActions = {
+        Text(value, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantActions)
+    })
 
 @Composable
 fun Choice(title: String, items: List<String>, index: Int, enabled: Boolean = true, summary: String? = null, onSelect: (Int) -> Unit) =

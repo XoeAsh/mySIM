@@ -106,7 +106,9 @@ fun SettingsPage(padding: PaddingValues) {
                 ArrowPreference(title = tr("已归档"), summary = tr("{0} 张卡", Repo.cards.count { it.archived != null }), onClick = { ui.open(Route.Archive) })
                 if (Repo.cards.any { it.isDemo }) ArrowPreference(title = tr("移除预览示例"), onClick = { clearDemo = true })
             }
-            Hint(tr("mySIM {0} · 离线使用，不联网\n界面组件来自 miuix（Apache-2.0）", BuildConfig.VERSION_NAME))
+            Group {
+                ValuePreference(tr("关于"), "mySIM " + BuildConfig.VERSION_NAME) { ui.open(Route.About) }
+            }
         }
     }
 }

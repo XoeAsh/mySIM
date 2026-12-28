@@ -111,10 +111,10 @@ fun DetailPage(id: String) {
                 val slot = Devices.book.device(c)
                 if (c.type == ESIM) {
                     val carrier = Devices.book.carrier(c)
-                    ArrowPreference(title = tr("eSIM 载体"), summary = carrier?.label ?: tr("未选择"),
+                    ValuePreference(tr("eSIM 载体"), carrier?.label ?: tr("未选择"),
                         onClick = { ui.open(carrier?.let { Route.DeviceSettings(it.key) } ?: Route.Devices) })
                 }
-                ArrowPreference(title = tr("设备卡槽"), summary = slot?.label ?: tr("未绑定"),
+                ValuePreference(tr("设备卡槽"), slot?.label ?: tr("未绑定"),
                     onClick = { ui.open(slot?.let { Route.DeviceSettings(it.key) } ?: Route.Devices) })
                 Info(tr("详细说明"), c.note)
             }

@@ -2,14 +2,14 @@
 
 **把实体卡和 eSIM 放进同一个 Android 卡包。** 打开首页就能看到每张卡装在哪台设备上、还有几天到期，以及已经持有多久。需要保号时，查看之前记下的操作方式，办完后再记一笔续期。
 
-**[下载 mySIM 2.3.2 正式版 APK](https://github.com/XoeAsh/mySIM/releases/download/v2.3.2/mySIM-2.3.2.apk)** · [更新说明](https://github.com/XoeAsh/mySIM/releases/tag/v2.3.2) · [全部版本](https://github.com/XoeAsh/mySIM/releases) · [使用指南](docs/guide.md)
+**[下载已发布的正式版 APK](https://github.com/XoeAsh/mySIM/releases/latest)** · [全部版本](https://github.com/XoeAsh/mySIM/releases) · [使用指南](docs/guide.md)
 
 Android 8.0 及以上 · 无需注册 · 离线使用 · Root 可选
 
 ## 从第一张卡开始
 
 1. **添加卡片**　点首页的「＋」，手动填写，或点「读取系统 SIM 卡」。核对运营商、区号和号码，再保存。
-2. **标记设备**　在「从设备库选择」里选一台设备。只记得设备名也可以先保存，之后点「IMEI · 未填写」就能直接编辑这台设备。
+2. **标记设备**　实体卡直接选设备卡槽，eSIM 选择载体后自动显示绑定的卡槽。可在「设置 → 设备管理」里先取名，稍后补充编号。
 3. **设置到期提醒**　打开「有到期日」，填写日期、续期周期和费用。在「设置 → 提醒」统一选择提前天数和通知时间。长期有效的卡可以跳过这一步。
 
 ## 日常使用
@@ -19,7 +19,8 @@ Android 8.0 及以上 · 无需注册 · 离线使用 · Root 可选
 | 找到快到期的卡 | 首页按到期日排序，点「30 天内待办」筛选。也可以搜索运营商、手机号、设备名或备注。 |
 | 记录保号或续费 | 卡片详情里点「记录续期」。正数扣余额，负数记充值，填 0 只更新有效期。 |
 | 看每月养卡花费 | 点「持有成本」，按币种查看月合计，以及每张卡的每期费用和日均、月均、年均成本。 |
-| 给可插拔 eSIM 换设备 | 在「设备管理 → 迁移 EID」中选择目标设备，同一 EID 的 eSIM 资料一起更新，实体卡不受影响。 |
+| 给可插拔 eSIM 换设备 | 在「设备管理 → eSIM 载体」中选中载体，更改绑定卡槽。关联的 eSIM 资料一起更新，实体卡不受影响。 |
+| 复制卡片编号 | 在详情页「高级信息」里点按 ICCID、EID、IMEI、Carrier ID 或 MCC / MNC。 |
 | 保存激活信息 | 扫码、从图片识别或手动输入激活码，需要时在详情页重新生成二维码。 |
 | 整理不用的卡 | 长按首页卡片进入批量管理。归档后保留流水并暂停提醒，可从设置恢复。 |
 
@@ -31,7 +32,7 @@ mySIM 记录你已经完成的操作。续期不会向运营商付款，迁移 E
 
 - **本机保存**　mySIM 不申请联网权限。号码默认隐藏中间几位，可在设置中开启「始终禁止截屏」。
 - **日历同步**　默认关闭。开启后，卡片标题和到期日会写入选定的系统日历。该日历的账户可能把事件同步到云端。
-- **换机或升级**　在「设置 → 备份与恢复」导出卡片，可选择密码加密及是否包含 eSIM 激活信息。请妥善保存密码。设备名和 EID 绑定关系仅保存在本机，备份包含卡片已填写的 IMEI。
+- **换机或升级**　在「设置 → 备份与恢复」导出卡片，可选择密码加密及是否包含 eSIM 激活信息。请妥善保存密码。设备库仅保存在本机。卡片备份包含已填写的 IMEI 和 EID，换机后请核对设备名称和绑定。
 
 正式版包名为 `top.isld.mysim`，可覆盖安装同签名的旧正式版。Preview 使用独立包名 `top.isld.mysim.preview`，两者的资料和授权相互独立。
 
@@ -49,6 +50,8 @@ gradle testDebugUnitTest lintDebug assembleRelease
 
 ## 许可与致谢
 
-Copyright © 2026 XoeAsh · [GNU AGPL-3.0](LICENSE)
+Copyright © 2026 XoeAsh · [GNU GPL-3.0](LICENSE)
+
+在「设置 → 关于」可查看当前版本、项目源码和许可全文。
 
 界面使用 [miuix](https://github.com/compose-miuix-ui/miuix)（[许可全文](app/src/main/assets/LICENSE-miuix.txt)）。项目还使用 AndroidX、[ZXing](https://github.com/zxing/zxing)、[kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization) 和 [libphonenumber](https://github.com/google/libphonenumber) 的区号数据。上述组件采用 Apache-2.0 许可。主题设置页的布局参考了 [KernelSU](https://github.com/tiann/KernelSU/blob/v3.3.2/manager/app/src/main/java/me/weishu/kernelsu/ui/screen/colorpalette/ColorPaletteScreenMiuix.kt)。运营商图标和商标归各自权利人所有。

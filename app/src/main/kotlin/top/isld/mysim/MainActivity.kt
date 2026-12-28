@@ -45,6 +45,8 @@ sealed interface Route : NavKey {
     @Serializable data object Scan : Route
     @Serializable data class Logos(val iso: String, val carrier: String) : Route
     @Serializable data object Theme : Route
+    @Serializable data object About : Route
+    @Serializable data class License(val thirdParty: Boolean) : Route
     @Serializable data object Costs : Route
     @Serializable data object Archive : Route
     @Serializable data object Backup : Route
@@ -117,6 +119,8 @@ class MainActivity : ComponentActivity() {
                         entry<Route.Scan> { ScanPage() }
                         entry<Route.Logos> { LogoPage(it.iso, it.carrier) }
                         entry<Route.Theme> { ThemePage() }
+                        entry<Route.About> { AboutPage() }
+                        entry<Route.License> { LicensePage(it.thirdParty) }
                         entry<Route.Costs> { CostPage() }
                         entry<Route.Archive> { ArchivePage() }
                         entry<Route.Backup> { BackupPage() }

@@ -8,6 +8,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -106,7 +108,7 @@ private fun SlotEditor(seed: Slot, close: () -> Unit) {
         Field(tr("IMEI · 可空"), id, 24, type = KeyboardType.Number) { id = it.filterNot(Char::isWhitespace) }
         ImeiImport { id = it }
         book.bySlot[seed.key]?.let { Hint(tr("eSIM 载体") + " · " + it.short) }
-        if (seed.key in book.slots) TextButton(tr("删除卡槽"), { deleting = true }, Modifier.fillMaxWidth())
+        if (seed.key in book.slots) TextButton(tr("删除卡槽"), { deleting = true }, Modifier.fillMaxWidth().padding(bottom = 12.dp))
         Buttons(tr("取消"), tr("保存"), close, !Repo.writing) {
             when {
                 id.isNotEmpty() && !validImei(id) -> ui.toast(tr("IMEI 需为 15 位数字"))
@@ -138,7 +140,7 @@ private fun CarrierEditor(seed: EsimCarrier, close: () -> Unit) {
         }
         if (displaced != null) Hint(tr("解除「{0}」与卡槽「{1}」的绑定", displaced.short, book.slots.getValue(target).short))
         Hint(tr("更改绑定后，所有关联此载体的 eSIM 资料将同步更新，包括已归档的资料。"))
-        if (seed.key in book.carriers) TextButton(tr("删除载体"), { deleting = true }, Modifier.fillMaxWidth())
+        if (seed.key in book.carriers) TextButton(tr("删除载体"), { deleting = true }, Modifier.fillMaxWidth().padding(bottom = 12.dp))
         Buttons(tr("取消"), tr("保存"), close, !Repo.writing) {
             when {
                 eid.isNotEmpty() && !validEid(eid) -> ui.toast(tr("EID 需为 32 位数字"))
@@ -161,11 +163,11 @@ internal fun DevicePicker(card: Card, book: DeviceBook, select: (Card) -> Unit) 
     val slot = book.device(card)
     Group {
         if (esim) {
-            ArrowPreference(title = tr("eSIM 载体"), summary = carrier?.label ?: tr("未选择"), onClick = { show = true })
-            ArrowPreference(title = tr("设备卡槽"), summary = slot?.label ?: tr("未绑定"), onClick = {
+            ValuePreference(tr("eSIM 载体"), carrier?.label ?: tr("未选择"), onClick = { show = true })
+            ValuePreference(tr("设备卡槽"), slot?.label ?: tr("未绑定"), onClick = {
                 ui.open(carrier?.key?.takeIf { it in Devices.book.carriers }?.let { Route.DeviceSettings(it) } ?: Route.Devices)
             })
-        } else ArrowPreference(title = tr("设备卡槽"), summary = slot?.label ?: tr("未选择"), onClick = { show = true })
+        } else ValuePreference(tr("设备卡槽"), slot?.label ?: tr("未选择"), onClick = { show = true })
     }
     Sheet(show, if (esim) tr("eSIM 载体") else tr("设备卡槽"), { show = false }) {
         val saved = Devices.book

@@ -542,3 +542,11 @@ EID · 可空	EID · 可空	EID · Optional
 绑定「{0}」到卡槽「{1}」	綁定「{0}」到卡槽「{1}」	Link “{0}” to slot “{1}”
 未同时读到 EID 和 IMEI，保留已有绑定，不自动换绑。	未同時讀到 EID 和 IMEI，保留現有綁定，不自動換綁。	One or both identifiers are missing. Existing links will be kept.
 未读到 IMEI，此卡将不关联卡槽。	未讀到 IMEI，此卡將不關聯卡槽。	No IMEI was read. This card will have no slot link.
+手机号	手機號碼	Phone number
+关于	關於	About
+查看源代码	檢視原始碼	View source
+使用指南	使用指南	User guide
+反馈问题	回報問題	Report an issue
+项目许可	專案授權	License
+第三方许可	第三方授權	Third-party licenses
+无法打开链接，请检查浏览器设置	無法開啟連結，請檢查瀏覽器設定	Could not open the link. Check your browser settings.

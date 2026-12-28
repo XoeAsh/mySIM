@@ -14,7 +14,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.Alignment
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -263,8 +264,7 @@ fun EditPage(id: String) {
         }
         item("advanced") {
             Group {
-                ArrowPreference(title = tr("高级信息"), summary = if (advanced) tr("收起") else tr("展开"),
-                    onClick = { advanced = !advanced })
+                ValuePreference(tr("高级信息"), if (advanced) tr("收起") else tr("展开")) { advanced = !advanced }
                 if (advanced) {
                     if (c.type == ESIM) Info("EID", c.eid.ifBlank { tr("未填写") })
                     Info("IMEI", c.imei.ifBlank { if (c.type == ESIM && book.device(c) == null) tr("未绑定") else tr("未填写") })
@@ -406,40 +406,20 @@ private fun FieldRow(content: @Composable RowScope.() -> Unit) =
 
 @Composable
 private fun PhoneFields(card: Card, change: (String, String, String) -> Unit) {
-    val codes = remember { listOf("") + Dial.zones.keys }
-    val code = Dial.normalize(card.dial)
-    val zones = Dial.countries(code)
-    val countries = remember(zones, Language.option) {
-        listOf("") + zones.ifEmpty { Dial.zones.values.flatten().distinct().sortedBy(Dial::country) }
-    }
-    val codeLabels = remember(codes) { codes.map { it.ifBlank { "—" } } }
-    val countryLabels = remember(countries, Language.option) {
-        countries.map { if (it.isEmpty()) tr("未指定") else "${Dial.flag(it)}  ${Dial.country(it)}" }
-    }
-    fun dial(value: String) {
-        val choices = Dial.countries(value)
-        change(value, card.iso.takeIf { it in choices } ?: choices.singleOrNull().orEmpty(), card.number)
-    }
+    val zones = Dial.countries(card.dial)
+    val height = with(LocalDensity.current) { 32.dp + 24.sp.toDp() }
     FieldRow {
-        MiuixCard(Modifier.weight(1f)) {
-            OverlayDropdownPreference(title = tr("区号"), items = codeLabels,
-                selectedIndex = codes.indexOf(code).coerceAtLeast(0), maxHeight = 320.dp,
-                onSelectedIndexChange = { dial(codes[it]) })
+        Field(tr("区号"), card.dial, 6, Modifier.weight(1.15f).height(height), KeyboardType.Phone, horizontalInset = 10.dp) { value ->
+            val choices = Dial.countries(value)
+            change(value, card.iso.takeIf { it in choices } ?: choices.singleOrNull().orEmpty(), card.number)
         }
-        MiuixCard(Modifier.weight(1f)) {
-            OverlayDropdownPreference(title = tr("国家或地区"), summary = Dial.country(card.iso).ifBlank { tr("未指定") },
-                items = countryLabels,
-                selectedIndex = countries.indexOf(card.iso).coerceAtLeast(0), showValue = false, maxHeight = 320.dp,
-                enabled = zones.size != 1, onSelectedIndexChange = {
-                    val iso = countries[it]
-                    change(Dial.codeForCountry(iso) ?: card.dial, iso, card.number)
-                })
-        }
-    }
-    FieldRow {
-        Field("+", card.dial, 6, Modifier.weight(1.15f), KeyboardType.Phone, onChange = ::dial)
-        Field(tr("手机号，不含区号"), card.number, 32, Modifier.weight(4f), KeyboardType.Phone) {
+        Field(tr("手机号"), card.number, 32, Modifier.weight(4f).height(height), KeyboardType.Phone) {
             change(card.dial, card.iso, it)
         }
     }
+    if (zones.size > 1) Group {
+        val options = listOf("") + zones
+        Choice(tr("国家或地区"), options.map { if (it.isEmpty()) tr("未指定") else "${Dial.flag(it)}  ${Dial.country(it)}" },
+            options.indexOf(card.iso)) { change(card.dial, options[it], card.number) }
+    } else if (zones.size == 1) Hint("${Dial.flag(zones[0])} ${Dial.country(zones[0])}")
 }

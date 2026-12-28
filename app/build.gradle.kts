@@ -6,6 +6,22 @@ plugins {
 
 val keys = File(System.getenv("MYSIM_KEYS") ?: "/root/android-dev/keys")
 
+abstract class PrepareLicenseAssets : DefaultTask() {
+    @get:InputFile abstract val license: RegularFileProperty
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    @TaskAction fun prepare() {
+        license.get().asFile.copyTo(output.file("LICENSE").get().asFile, overwrite = true)
+    }
+}
+
+androidComponents.onVariants { variant ->
+    val prepare = tasks.register<PrepareLicenseAssets>("prepare${variant.name.replaceFirstChar { it.uppercase() }}LicenseAssets") {
+        license.set(rootProject.layout.projectDirectory.file("LICENSE"))
+    }
+    variant.sources.assets?.addGeneratedSourceDirectory(prepare, PrepareLicenseAssets::output)
+}
+
 android {
     namespace = "top.isld.mysim"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
