@@ -88,9 +88,8 @@ private fun Draft.checked(): Card {
     require(c.expiry == null || c.expiry >= c.start) { tr("到期日不能早于持有日期") }
     require(c.records.none { it.date < c.start }) { tr("持有日期不能晚于已有流水") }
     if (c.host.isNotEmpty()) c.activation().code()
-    val resolved = Devices.book.resolve(c)
-    require(resolved.imei.isEmpty() || validImei(resolved.imei)) { tr("IMEI 需为 15 位数字") }
-    return resolved.withEditedBalance(balance, Repo.today)
+    require(c.imei.isEmpty() || validImei(c.imei)) { tr("IMEI 需为 15 位数字") }
+    return c.withEditedBalance(balance, Repo.today)
 }
 
 @Composable
@@ -105,6 +104,14 @@ fun EditPage(id: String) {
     var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf(initial) }
     val c = draft.card
     fun edit(change: Card.() -> Card) { draft = draft.copy(card = draft.card.change()) }
+    // 从设备管理返回时，避免旧草稿把刚刚迁移的 IMEI 写回去。
+    val stored = Repo.find(id)
+    LaunchedEffect(stored?.imei) {
+        if (stored != null && stored.type == ESIM && c.type == ESIM && stored.eid == c.eid &&
+            original?.imei != stored.imei && draft.card.imei == original?.imei) {
+            edit { copy(imei = stored.imei) }
+        }
+    }
     var autoLogo by rememberSaveable { mutableStateOf(false) }
     val logoIndex by rememberLogoIndex(assets)
     LaunchedEffect(c.carrier, c.iso, logoIndex) {
@@ -147,11 +154,12 @@ fun EditPage(id: String) {
     // ---- 保存：查重 → 写入 ----
     fun commit(card: Card) {
         if (Repo.writing) return
+        val newDevice = validImei(card.imei) && card.imei !in Devices.book.entries
         Repo.save(card) { ok ->
             if (ok) {
                 ui.back()
                 if (original == null) ui.open(Route.Detail(card.id))
-                ui.toast(tr("已保存"))
+                ui.toast(if (newDevice) tr("已添加未命名设备，可在设备管理中改名") else tr("已保存"))
             } else ui.toast(tr("保存失败，请检查资料与存储空间"))
         }
     }
@@ -243,7 +251,12 @@ fun EditPage(id: String) {
             Field(tr("自定义 emoji，留空使用国旗"), c.emoji, 64) { edit { copy(emoji = it) } }
             Field("ICCID", c.iccid, 32) { edit { copy(iccid = it) } }
             if (c.type == ESIM) {
-                Field("EID", c.eid, 40, type = KeyboardType.Number) { edit { copy(eid = it) } }
+                Field("EID", c.eid, 40, type = KeyboardType.Number) { value ->
+                    edit {
+                        val changed = copy(eid = value.filterNot(Char::isWhitespace))
+                        Devices.book.bound(changed)?.let(changed::selectDevice) ?: changed
+                    }
+                }
             }
             if (Devices.book.bound(c) == null) {
                 Field("IMEI", c.imei, 24, type = KeyboardType.Number) { value ->
@@ -251,7 +264,7 @@ fun EditPage(id: String) {
                 }
             }
             DevicePicker(c) { device ->
-                edit { copy(imei = device.imei, eid = if (type == ESIM && eid.isBlank()) device.eid else eid) }
+                edit { selectDevice(device) }
             }
             Field("Carrier ID", c.carrierId, 10, type = KeyboardType.Number) { edit { copy(carrierId = it) } }
             Field("MCC", c.mcc, 3, type = KeyboardType.Number) { edit { copy(mcc = it) } }
@@ -306,7 +319,7 @@ fun EditPage(id: String) {
             Triple(tr("类型"), typeName(c.type), typeName(next.type)), Triple(tr("运营商"), c.carrier, next.carrier),
             Triple(tr("号码"), c.dial + c.number, next.dial + next.number),
             Triple("ICCID", c.iccid, next.iccid), Triple("EID", c.eid, next.eid),
-            Triple("IMEI", Devices.book.effective(c), next.imei),
+            Triple("IMEI", c.imei, next.imei),
             Triple("Carrier ID", c.carrierId, next.carrierId), Triple("MCC", c.mcc, next.mcc), Triple("MNC", c.mnc, next.mnc),
             Triple(tr("地区"), c.iso, next.iso)
         ).filter { it.second != it.third }.joinToString("\n") { (label, from, to) ->
@@ -325,7 +338,10 @@ fun EditPage(id: String) {
             Column {
                 Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
                     if (warning.isNotEmpty()) Text(warning, style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.error)
-                    Text(tr("{0}\n未读到的字段保留原值，请核对是否为同一张卡。", updates),
+                    val summary = if (c.imei.isNotEmpty() && next.imei.isEmpty())
+                        tr("{0}\n未读到 IMEI，填入后将清空此卡的 IMEI。其他未读到的字段保留原值。", updates)
+                    else tr("{0}\n未读到的字段保留原值，请核对是否为同一张卡。", updates)
+                    Text(summary,
                         style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurface)
                 }
                 Buttons(tr("取消"), if (repeated.isEmpty()) tr("填入") else tr("继续填入"), ::dismissRead) {
@@ -350,7 +366,7 @@ fun EditPage(id: String) {
                         val row = slot.details ?: runCatching { SimReader.read(context, slot, draft.card) }.getOrNull()
                         if (row == null) ui.toast(tr("卡槽有变化或系统不允许读取，请重试"))
                         else {
-                            val next = Devices.book.resolve(row.applyTo(draft.card).first)
+                            val next = row.applyTo(draft.card).first
                             val matches = row.matches(Repo.cards, draft.card)
                             if (next == draft.card && matches.isEmpty()) ui.toast(tr("没有可更新的资料"))
                             else { duplicates = matches; simUpdate = next }

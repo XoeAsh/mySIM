@@ -42,7 +42,7 @@ internal data class SimDetails(
         val card = into.copy(
             type = type, carrier = carrier.take(80).ifEmpty { into.carrier },
             carrierId = carrierId.ifEmpty { into.carrierId }, mcc = mcc.ifEmpty { into.mcc }, mnc = mnc.ifEmpty { into.mnc },
-            imei = imei.ifEmpty { into.imei },
+            imei = imei,
             iccid = iccid.ifEmpty { into.iccid }, eid = eid.ifEmpty { into.eid }, number = number.ifEmpty { into.number },
             dial = if (keepPhone) into.dial else split?.first ?: regionDial ?: into.dial,
             iso = if (keepPhone) into.iso else if (split == null) region.takeIf { regionDial != null } ?: into.iso
@@ -99,16 +99,10 @@ internal object SimInfoRows {
 internal fun validImei(value: String) = value.length == 15 && value.all { it in '0'..'9' } && value.any { it != '0' }
 internal fun validEid(value: String) = value.length == 32 && value.all { it in '0'..'9' }
 
-/** 停用的配置不占用卡槽。同一个 EID 有多个在用 IMEI 时不猜。 */
-internal fun matchSlots(rows: List<SimDetails>, imeis: Map<Int, String>): List<SimDetails> {
-    val active = rows.map {
-        if (it.enabled && it.imei.isEmpty()) it.copy(imei = imeis[it.slot].orEmpty()) else it
-    }
-    val byEid = active.filter { it.enabled && it.type == ESIM && validEid(it.eid) }
-        .groupBy { it.eid }.mapValues { (_, items) -> items.map { it.imei }.distinct().singleOrNull().orEmpty() }
-    return active.map {
-        if (it.enabled || it.type != ESIM) it else it.copy(imei = byEid[it.eid].orEmpty())
-    }
+/** 只使用这次在对应卡槽实际读到的 IMEI。 */
+internal fun matchSlots(rows: List<SimDetails>, imeis: Map<Int, String>) = rows.map { row ->
+    val id = if (row.enabled && row.slot >= 0) row.imei.ifEmpty { imeis[row.slot].orEmpty() } else ""
+    row.copy(imei = id.takeIf(::validImei).orEmpty())
 }
 
 internal data class ProfileMatch(val card: Card, val samePhone: Boolean, val sameIccid: Boolean)

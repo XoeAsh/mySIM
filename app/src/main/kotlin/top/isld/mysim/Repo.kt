@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -59,8 +60,10 @@ object Repo {
                 runCatching { RootSimReader.clear(app) }
                 runCatching { load() }
             }
-            result.onSuccess { (good, bad) ->
+            result.onSuccess { (good, bad, move) ->
+                if (move != null) Devices.finishMove(move)
                 Settings.migrateLead(good)
+                Devices.register(good)
                 cards = good
                 broken = bad
                 if (bad.isNotEmpty()) problem = tr("有 {0} 条记录无法读取，原始数据已保留", bad.size)
@@ -74,7 +77,7 @@ object Repo {
         }
     }
 
-    private fun load(): Pair<List<Card>, List<JsonElement>> {
+    private fun load(): Triple<List<Card>, List<JsonElement>, EidMove?> {
         if (!file.baseFile.exists() && !File(file.baseFile.path + ".bak").exists()) {
             val demo = if (BuildConfig.BUILD_TYPE == "preview") {
                 val prefs = app.getSharedPreferences("demo", 0)
@@ -82,7 +85,7 @@ object Repo {
                 prefs.edit().putLong("day", date).apply()
                 demoCards(LocalDate.ofEpochDay(date))
             } else emptyList()
-            return demo to emptyList()
+            return Triple(demo, emptyList(), null)
         }
         val good = mutableListOf<Card>()
         val bad = mutableListOf<JsonElement>()
@@ -98,7 +101,11 @@ object Repo {
                 card
             }.onSuccess(good::add).onFailure { bad += item }
         }
-        return good to bad
+        val move = root["eidMove"]?.jsonObject?.let {
+            EidMove(it.getValue("eid").jsonPrimitive.content, it.getValue("imei").jsonPrimitive.content,
+                it.getValue("token").jsonPrimitive.content)
+        }
+        return Triple(good, bad, move)
     }
 
     fun refresh() {
@@ -123,7 +130,15 @@ object Repo {
     }
     fun removeDemo(done: (Boolean) -> Unit) = write(cards.filterNot { it.isDemo }, done)
 
-    private fun write(next: List<Card>, done: (Boolean) -> Unit) {
+    internal fun migrate(move: EidMove, done: (Boolean) -> Unit) {
+        if (!canSync || runCatching { Devices.book.move(move.eid, move.imei) }.isFailure) {
+            done(false)
+            return
+        }
+        write(move.applyTo(cards), done, move)
+    }
+
+    private fun write(next: List<Card>, done: (Boolean) -> Unit, move: EidMove? = null) {
         if (writing || readOnly || !ready) { done(false); return }
         writing = true
         scope.launch {
@@ -131,11 +146,14 @@ object Repo {
                 runCatching {
                     next.forEach(Backup::check)
                     require(next.distinctBy { it.id }.size == next.size)
-                    val root = JsonObject(mapOf(
+                    val root = mutableMapOf<String, JsonElement>(
                         "format" to JsonPrimitive("mySIM"), "version" to JsonPrimitive(Backup.versionFor(next)),
                         "cards" to JsonArray(next.map { JSON.encodeToJsonElement(Card.serializer(), it) } + broken),
+                    )
+                    if (move != null) root["eidMove"] = JsonObject(mapOf(
+                        "eid" to JsonPrimitive(move.eid), "imei" to JsonPrimitive(move.imei), "token" to JsonPrimitive(move.token)
                     ))
-                    val bytes = root.toString().toByteArray()
+                    val bytes = JsonObject(root).toString().toByteArray()
                     val out = file.startWrite()
                     try { out.write(bytes); file.finishWrite(out) }
                     catch (e: Exception) { file.failWrite(out); throw e }
@@ -143,6 +161,8 @@ object Repo {
             }
             writing = false
             if (saved) {
+                if (move != null) Devices.finishMove(move)
+                Devices.register(next)
                 cards = next
                 Settings.changed()
                 refresh()

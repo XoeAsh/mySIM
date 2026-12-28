@@ -109,9 +109,18 @@ fun DetailPage(id: String) {
                 Info(tr("持有日期"), tr("{0} · 已持有 {1} 天", c.start, c.held(today)))
                 Info(tr("国家或地区"), Dial.country(c.iso))
                 Info("ICCID", c.iccid)
-                Info(tr("设备"), Devices.book.name(c))
-                Info("IMEI", Devices.book.effective(c))
-                if (c.type == ESIM) Info("EID", c.eid)
+                if (validImei(c.imei)) {
+                    val device = Devices.book.entries[c.imei]
+                    if (device?.name.isNullOrBlank()) {
+                        ArrowPreference(title = tr("未命名设备"), summary = tr("在设备管理中改名"),
+                            onClick = { ui.open(Route.Devices) })
+                    } else Info(tr("设备"), device.name)
+                    Info("IMEI", c.imei)
+                }
+                if (c.type == ESIM) {
+                    Info("EID", c.eid)
+                    if (validEid(c.eid)) MigrateEid(c.eid)
+                }
                 Info("Carrier ID", c.carrierId)
                 Info("MCC / MNC", c.networkCode)
                 Info(tr("详细说明"), c.note)

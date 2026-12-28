@@ -2,6 +2,7 @@ package top.isld.mysim
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -140,7 +141,7 @@ private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
     var filter by rememberSaveable { mutableIntStateOf(0) }
     val cards = remember(Repo.cards) { Repo.cards.filter { it.archived == null } }; val today = Repo.today; val show = Settings.showNumbers
     val shown = remember(cards, today, query, filter, Language.option, Devices.book) { cards.filter {
-        (it.matches(query) || Devices.book.name(it).contains(query.trim(), true) || Devices.book.effective(it).contains(query.trim())) && when (filter) { 1 -> it.dueWithin(today, 30); 2 -> it.expired(today); 3 -> it.type == ESIM; 4 -> it.type == PHYSICAL; else -> true }
+        (it.matches(query) || Devices.book.name(it).contains(query.trim(), true)) && when (filter) { 1 -> it.dueWithin(today, 30); 2 -> it.expired(today); 3 -> it.type == ESIM; 4 -> it.type == PHYSICAL; else -> true }
     }.sortedBy { it.expiryOrder } }
 
     val target = menu
@@ -191,14 +192,25 @@ private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
                             color = if (c.expired(today)) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary)
                     },
                 )
-                c.phone(show).ifEmpty { null }?.let {
-                    Text(it, Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp), style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurface)
+                val number = c.phone(show)
+                val device = Devices.book.name(c)
+                if (number.isNotEmpty() || device.isNotEmpty()) {
+                    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp)) {
+                        val deviceWidth = if (number.isEmpty()) maxWidth else maxWidth * 0.48f
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically) {
+                            if (number.isNotEmpty()) Text(number, Modifier.weight(1f),
+                                style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurface)
+                            if (device.isNotEmpty()) Text(device,
+                                Modifier.widthIn(max = deviceWidth).padding(start = if (number.isEmpty()) 0.dp else 8.dp),
+                                style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End)
+                        }
+                    }
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp), Arrangement.SpaceBetween) {
                     val style = MiuixTheme.textStyles.footnote1; val color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     Text(c.homeExpiry, Modifier.alignByBaseline(), style = style, color = color)
-                    Text(Devices.book.name(c), Modifier.weight(1f).padding(horizontal = 6.dp).alignByBaseline(),
-                        style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                     Text(tr("持有 {0} 天", c.held(today)), Modifier.alignByBaseline(), style = style, color = color)
                 }
             }
