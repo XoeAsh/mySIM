@@ -23,7 +23,7 @@ import kotlinx.serialization.json.jsonPrimitive
 
 val JSON = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-class PasswordRequired : Exception("此备份已加密，请输入密码")
+class PasswordRequired : Exception(tr("此备份已加密，请输入密码"))
 
 @Serializable
 private data class Plain(val format: String, val version: Int, val cards: List<Card>)
@@ -50,13 +50,13 @@ object Backup {
         val list = if (secrets) cards else cards.map { it.copy(host = "", token = "", oid = "", required = false, confirmation = "") }
         val plain = JSON.encodeToString(Plain.serializer(), Plain(FORMAT, versionFor(list), list))
         val text = if (password == null) plain else seal(plain, password)
-        require(text.toByteArray().size <= MAX) { "备份超过 16 MiB" }
+        require(text.toByteArray().size <= MAX) { tr("备份超过 16 MiB") }
         return text
     }
 
     /** 加密意图独立于密码，在文件选择期间丢失密码必须中止。 */
     fun exportChecked(cards: List<Card>, encrypt: Boolean, password: String?, secrets: Boolean): String {
-        require(if (encrypt) !password.isNullOrEmpty() else password == null) { "导出状态已失效，请重新选择导出" }
+        require(if (encrypt) !password.isNullOrEmpty() else password == null) { tr("导出状态已失效，请重新选择导出") }
         return export(cards, password, secrets)
     }
 
@@ -113,7 +113,7 @@ object Backup {
 
     fun iccidKey(raw: String) = raw.filterNot { it.isWhitespace() }.uppercase()
 
-    class BadBackup : IllegalArgumentException("不是有效的 mySIM 备份，或文件已损坏")
+    class BadBackup : IllegalArgumentException(tr("不是有效的 mySIM 备份，或文件已损坏"))
     private fun bad(): Nothing = throw BadBackup()
 
     /** 存储与导入共用的完整性检查。 */
@@ -121,6 +121,7 @@ object Backup {
         fun ok(b: Boolean) { if (!b) bad() }
         ok(runCatching { UUID.fromString(c.id).toString() == c.id }.getOrDefault(false))
         ok(c.type == ESIM || c.type == PHYSICAL)
+        ok(c.validNetworkIds())
         ok(Regex("[A-Z]{3}").matches(c.currency) && c.lead in Milestone.leads)
         val years = 1..9999
         ok(c.start.year in years && (c.expiry == null || (c.expiry >= c.start && c.expiry.year in years)))
@@ -192,7 +193,7 @@ object Backup {
             cipher.init(Cipher.DECRYPT_MODE, key(password, b64.decode(box.salt), box.iterations), GCMParameterSpec(128, b64.decode(box.iv)))
             return String(cipher.doFinal(b64.decode(box.data)))
         } catch (_: GeneralSecurityException) {
-            throw IllegalArgumentException("密码不正确，或文件已损坏")
+            throw IllegalArgumentException(tr("密码不正确，或文件已损坏"))
         }
     }
 }

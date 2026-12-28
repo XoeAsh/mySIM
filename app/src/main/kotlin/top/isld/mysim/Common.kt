@@ -61,7 +61,7 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.core.graphics.drawable.toBitmap
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -85,15 +85,16 @@ fun ListPage(
     onBack: (() -> Unit)? = null,
     outer: PaddingValues = PaddingValues(),
     gap: Dp = 12.dp,
+    bottom: @Composable () -> Unit = {},
     actions: @Composable RowScope.(ScrollBehavior) -> Unit = {},
     content: LazyListScope.() -> Unit,
 ) {
     val behavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
-    Scaffold(topBar = {
+    Scaffold(bottomBar = bottom, topBar = {
         GlassTopAppBar(
             title = title, scrollBehavior = behavior, backdrop = backdrop, progressiveBlur = true, actions = { actions(behavior) },
-            navigationIcon = { if (onBack != null) BarButton(MiuixIcons.Symbol.ChevronBackward, "返回", onClick = onBack) },
+            navigationIcon = { if (onBack != null) BarButton(MiuixIcons.Symbol.ChevronBackward, tr("返回"), onClick = onBack) },
         )
     }) { inner -> Box(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier) {
         LazyColumn(
@@ -136,12 +137,12 @@ internal fun Card.listTitle(): String {
 
 @Composable
 fun Logo(data: String) {
-    val context = LocalContext.current
-    val image = remember(data, context) {
-        (Images.logo(data) ?: requireNotNull(context.getDrawable(R.mipmap.logo)).toBitmap(144, 144)).asImageBitmap()
+    val resources = LocalResources.current
+    val image = remember(data, resources) {
+        (Images.logo(data) ?: resources.getDrawable(R.mipmap.logo, null).toBitmap(144, 144)).asImageBitmap()
     }
     val icon = Modifier.padding(end = 4.dp).size(36.dp)
-    Image(image, "运营商 Logo", if (data.isEmpty()) icon else icon.squircleClip(8.dp))
+    Image(image, tr("运营商 Logo"), if (data.isEmpty()) icon else icon.squircleClip(8.dp))
 }
 
 @Composable
@@ -176,7 +177,7 @@ val sheetField = Modifier.fillMaxWidth().padding(bottom = 12.dp)
 @Composable
 fun Confirm(show: Boolean, title: String, message: String, yes: String, onDismiss: () -> Unit, onYes: () -> Unit) =
     OverlayDialog(show = show, title = title, summary = message, onDismissRequest = onDismiss) {
-        Buttons("取消", yes, onDismiss) { onDismiss(); onYes() }
+        Buttons(tr("取消"), yes, onDismiss) { onDismiss(); onYes() }
     }
 
 /** 用 miuix NumberPicker 组成的日期选择。 */
@@ -190,11 +191,11 @@ fun DateDialog(show: Boolean, title: String, initial: LocalDate, onDismiss: () -
         val day = minOf(d, end)
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(Modifier.fillMaxWidth()) {
-                NumberPicker(y, { y = it }, Modifier.weight(1.4f), range = minOf(2000, initial.year)..maxOf(2099, initial.year), label = { "${it}年" })
-                NumberPicker(m, { m = it }, Modifier.weight(1f), range = 1..12, label = { "${it}月" }, wrapAround = true)
-                NumberPicker(day, { d = it }, Modifier.weight(1f), range = 1..end, label = { "${it}日" }, wrapAround = true)
+                NumberPicker(y, { y = it }, Modifier.weight(1.4f), range = minOf(2000, initial.year)..maxOf(2099, initial.year), label = { tr("{0}年", it) })
+                NumberPicker(m, { m = it }, Modifier.weight(1f), range = 1..12, label = { tr("{0}月", it) }, wrapAround = true)
+                NumberPicker(day, { d = it }, Modifier.weight(1f), range = 1..end, label = { tr("{0}日", it) }, wrapAround = true)
             }
-            Buttons("取消", "确定", onDismiss) { onDismiss(); onPick(LocalDate.of(y, m, day)) }
+            Buttons(tr("取消"), tr("确定"), onDismiss) { onDismiss(); onPick(LocalDate.of(y, m, day)) }
         }
     }
 

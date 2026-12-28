@@ -7,9 +7,9 @@ data class LogoPreset(
     val file: String, val name: String, val regions: List<String>, val brands: Set<String>, val keywords: Set<String>,
 ) {
     val regionLabel: String get() = when {
-        regions.size > 1 -> "多个地区"
+        regions.size > 1 -> tr("多个地区")
         regions.size == 1 -> Dial.country(regions.single())
-        else -> "通用"
+        else -> tr("通用")
     }
 }
 

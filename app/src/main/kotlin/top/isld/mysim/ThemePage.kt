@@ -47,13 +47,13 @@ import top.yukonga.miuix.kmp.theme.ThemeColorSpec
 import top.yukonga.miuix.kmp.theme.ThemeController
 import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 
-private val accents = linkedMapOf(
-    "默认" to 0, "红色" to 0xffe53935.toInt(), "粉色" to 0xffec407a.toInt(),
-    "紫色" to 0xff9c27b0.toInt(), "深紫" to 0xff673ab7.toInt(), "靛蓝" to 0xff3f51b5.toInt(),
-    "蓝色" to 0xff3482ff.toInt(), "青色" to 0xff00bcd4.toInt(), "青绿" to 0xff009688.toInt(),
-    "绿色" to 0xff43a047.toInt(), "黄色" to 0xffffd600.toInt(), "琥珀" to 0xffffa000.toInt(),
-    "橙色" to 0xfff57c00.toInt(), "棕色" to 0xff795548.toInt(), "蓝灰" to 0xff607d8b.toInt(),
-    "樱花" to 0xffffa3bc.toInt(),
+private val accents get() = linkedMapOf(
+    tr("默认") to 0, tr("红色") to 0xffe53935.toInt(), tr("粉色") to 0xffec407a.toInt(),
+    tr("紫色") to 0xff9c27b0.toInt(), tr("深紫") to 0xff673ab7.toInt(), tr("靛蓝") to 0xff3f51b5.toInt(),
+    tr("蓝色") to 0xff3482ff.toInt(), tr("青色") to 0xff00bcd4.toInt(), tr("青绿") to 0xff009688.toInt(),
+    tr("绿色") to 0xff43a047.toInt(), tr("黄色") to 0xffffd600.toInt(), tr("琥珀") to 0xffffa000.toInt(),
+    tr("橙色") to 0xfff57c00.toInt(), tr("棕色") to 0xff795548.toInt(), tr("蓝灰") to 0xff607d8b.toInt(),
+    tr("樱花") to 0xffffa3bc.toInt(),
 )
 
 data class ThemeOptions(
@@ -67,7 +67,7 @@ data class ThemeOptions(
     val scale: Int = 100,
     val floating: Boolean = true,
 ) {
-    val summary get() = listOf("跟随系统", "浅色", "深色")[mode] + if (monet) " · Monet" else ""
+    val summary get() = listOf(tr("跟随系统"), tr("浅色"), tr("深色"))[mode] + if (monet) " · Monet" else ""
 
     @Composable
     fun isDark() = if (mode == 0) isSystemInDarkTheme() else mode == 2
@@ -125,7 +125,7 @@ fun ThemePage() {
     val theme = Settings.theme
     val dark = theme.isDark()
     val wide = LocalConfiguration.current.screenWidthDp >= 600
-    ListPage("主题设置", ui::back, gap = 8.dp) {
+    ListPage(tr("主题设置"), ui::back, gap = 8.dp) {
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp).selectableGroup(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -138,39 +138,39 @@ fun ThemePage() {
         }
         item {
             Group {
-                SwitchPreference(title = "跟随系统", checked = theme.mode == 0, onCheckedChange = { follow ->
+                SwitchPreference(title = tr("跟随系统"), checked = theme.mode == 0, onCheckedChange = { follow ->
                     Settings.theme(theme.copy(mode = if (follow) 0 else if (dark) 2 else 1))
                 })
-                SwitchPreference(title = "启用 Monet 颜色", checked = theme.monet,
+                SwitchPreference(title = tr("启用 Monet 颜色"), checked = theme.monet,
                     onCheckedChange = { Settings.theme(theme.copy(monet = it)) })
                 AnimatedVisibility(visible = theme.monet) {
                     Column {
                         val seeds = accents.values.toList()
-                        Choice("强调色", accents.keys.toList(), seeds.indexOf(theme.accent)) {
+                        Choice(tr("强调色"), accents.keys.toList(), seeds.indexOf(theme.accent)) {
                             Settings.theme(theme.copy(accent = seeds[it]))
                         }
                         val palettes = ThemePaletteStyle.entries
-                        Choice("色彩风格", palettes.map { it.name }, theme.palette.ordinal) {
+                        Choice(tr("色彩风格"), palettes.map { it.name }, theme.palette.ordinal) {
                             Settings.theme(theme.copy(palette = palettes[it]))
                         }
                         val specs = ThemeColorSpec.entries
-                        Choice("色彩标准", specs.map { it.name.removePrefix("Spec") }, theme.spec.ordinal) {
+                        Choice(tr("色彩标准"), specs.map { it.name.removePrefix("Spec") }, theme.spec.ordinal) {
                             Settings.theme(theme.copy(spec = specs[it]))
                         }
-                        SwitchPreference(title = "纯黑背景", summary = "深色模式下使用纯黑背景",
+                        SwitchPreference(title = tr("纯黑背景"), summary = tr("深色模式下使用纯黑背景"),
                             checked = theme.pureBlack, onCheckedChange = { Settings.theme(theme.copy(pureBlack = it)) })
                     }
                 }
             }
         }
         item {
-            Group("界面") {
-                if (Build.VERSION.SDK_INT >= 33) SwitchPreference(title = "模糊", summary = "启用顶栏和底栏的模糊效果",
+            Group(tr("界面")) {
+                if (Build.VERSION.SDK_INT >= 33) SwitchPreference(title = tr("模糊"), summary = tr("启用顶栏和底栏的模糊效果"),
                     checked = theme.blur, onCheckedChange = { Settings.theme(theme.copy(blur = it)) })
                 ScalePreference(theme.scale) { Settings.theme(theme.copy(scale = it)) }
             }
-            Group("导航") {
-                Choice("底栏样式", listOf("标准", "悬浮"), if (theme.floating) 1 else 0) {
+            Group(tr("导航")) {
+                Choice(tr("底栏样式"), listOf(tr("标准"), tr("悬浮")), if (theme.floating) 1 else 0) {
                     Settings.theme(theme.copy(floating = it == 1))
                 }
             }
@@ -182,7 +182,7 @@ fun ThemePage() {
 private fun ScalePreference(percent: Int, setScale: (Int) -> Unit) {
     var value by remember(percent) { mutableFloatStateOf(percent / 100f) }
     var dialog by remember { mutableStateOf(false) }
-    ArrowPreference(title = "界面缩放", summary = "调整全局显示比例",
+    ArrowPreference(title = tr("界面缩放"), summary = tr("调整全局显示比例"),
         endActions = {
             Text("${(value * 100).roundToInt()}%", color = MiuixTheme.colorScheme.onSurfaceVariantActions,
                 style = MiuixTheme.textStyles.body2)
@@ -193,11 +193,11 @@ private fun ScalePreference(percent: Int, setScale: (Int) -> Unit) {
                 onValueChangeFinished = { setScale((value * 100).roundToInt()) },
                 showKeyPoints = true, keyPoints = listOf(0.8f, 0.9f, 1f, 1.1f), magnetThreshold = 0.01f)
         })
-    OverlayDialog(show = dialog, title = "界面缩放", onDismissRequest = { dialog = false }) {
+    OverlayDialog(show = dialog, title = tr("界面缩放"), onDismissRequest = { dialog = false }) {
         var picked by remember(percent) { mutableStateOf(percent) }
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             NumberPicker(picked, { picked = it }, Modifier.fillMaxWidth(), range = 80..110, label = { "$it%" })
-            Buttons("取消", "确定", { dialog = false }) { dialog = false; setScale(picked) }
+            Buttons(tr("取消"), tr("确定"), { dialog = false }) { dialog = false; setScale(picked) }
         }
     }
 }
@@ -234,7 +234,7 @@ private fun ModePreview(dark: Boolean, selected: Boolean, wide: Boolean, modifie
                 }
             }
         }
-        Text(if (dark) "深色" else "浅色", Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp),
+        Text(if (dark) tr("深色") else tr("浅色"), Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp),
             style = MiuixTheme.textStyles.body2, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
             color = if (selected) accent else MiuixTheme.colorScheme.onSurfaceSecondary)
     }

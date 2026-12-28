@@ -29,14 +29,14 @@ internal object RootSimReader {
     @Synchronized
     fun clear(context: Context) {
         val dir = File(context.cacheDir, CACHE)
-        if (dir.exists() && !dir.deleteRecursively()) throw Failure("临时副本清理失败，请清除应用缓存")
+        if (dir.exists() && !dir.deleteRecursively()) throw Failure(tr("临时副本清理失败，请清除应用缓存"))
     }
 
     @Synchronized
     fun read(context: Context): List<SimDetails> {
         clear(context)
         val dir = File(context.cacheDir, CACHE)
-        if (!dir.mkdir()) throw Failure("无法创建私有缓存目录")
+        if (!dir.mkdir()) throw Failure(tr("无法创建私有缓存目录"))
         try {
             val script = context.assets.open("read-telephony.sh").bufferedReader().use { it.readText() }
             val transfer = File(dir, "transfer")
@@ -46,10 +46,10 @@ internal object RootSimReader {
             val result = if (code == 41) copyDatabase(listOf("su", "-M", "-c", script), transfer) else code
             when (result) {
                 0 -> Unit
-                42 -> throw Failure("数据库过大或复制失败，请检查 Root 权限")
-                43 -> throw Failure("读卡时系统正在更新数据库，请稍后重试")
-                else -> if (code == 41) throw Failure("没有找到可读取的系统电话数据库")
-                    else throw Failure("未取得 Root 权限，已切回普通读卡", denied = true)
+                42 -> throw Failure(tr("数据库过大或复制失败，请检查 Root 权限"))
+                43 -> throw Failure(tr("读卡时系统正在更新数据库，请稍后重试"))
+                else -> if (code == 41) throw Failure(tr("没有找到可读取的系统电话数据库"))
+                    else throw Failure(tr("未取得 Root 权限，已切回普通读卡"), denied = true)
             }
             transfer.inputStream().buffered().use { unpack(it, dir) }
             transfer.delete()
@@ -63,11 +63,11 @@ internal object RootSimReader {
         val process = try {
             ProcessBuilder(command).redirectOutput(transfer).redirectError(File("/dev/null")).start()
         } catch (_: java.io.IOException) {
-            throw Failure("无法启动 su，已切回普通读卡", denied = true)
+            throw Failure(tr("无法启动 su，已切回普通读卡"), denied = true)
         }
         try {
             process.outputStream.close()
-            if (!process.waitFor(45, TimeUnit.SECONDS)) throw Failure("Root 授权或读取超时，请重试")
+            if (!process.waitFor(45, TimeUnit.SECONDS)) throw Failure(tr("Root 授权或读取超时，请重试"))
             return process.exitValue()
         } finally {
             if (process.isAlive) process.destroyForcibly()
@@ -106,7 +106,7 @@ internal object RootSimReader {
                 buildSet { while (cursor.moveToNext()) add(cursor.getString(1).lowercase()) }
             }
             val fields = SimInfoRows.columns.filter { it in columns }
-            if (fields.isEmpty()) throw Failure("未找到支持的 SIM 资料字段")
+            if (fields.isEmpty()) throw Failure(tr("未找到支持的 SIM 资料字段"))
             val rows = mutableListOf<SimDetails>()
             db.query("siminfo", fields.toTypedArray(), null, null, null, null, null).use { cursor ->
                 while (cursor.moveToNext()) {

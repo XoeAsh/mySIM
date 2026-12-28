@@ -1,0 +1,471 @@
+请检查 SM-DP+ 地址、激活码或 OID	請檢查 SM-DP+ 地址、啟用碼或 OID	Check the SM-DP+ address, activation code or OID
+SM-DP+ 请填域名，不含 https://	SM-DP+ 請填域名，不含 https://	Enter the SM-DP+ domain without https://
+不是支持的 eSIM 激活码	不是支援的 eSIM 啟用碼	Unsupported eSIM activation code
+已逾期	已逾期	Overdue
+今天	今天	Today
+未来 7 天	未來 7 天	Next 7 days
+第 8 至 30 天	第 8 至 30 天	Days 8–30
+此备份已加密，请输入密码	此備份已加密，請輸入密碼	Enter your backup password
+备份超过 16 MiB	備份超過 16 MiB	Backup exceeds 16 MiB
+导出状态已失效，请重新选择导出	匯出狀態已失效，請重新選擇匯出	Start the export again
+不是有效的 mySIM 备份，或文件已损坏	不是有效的 mySIM 備份，或檔案已損壞	Invalid or damaged mySIM backup
+密码不正确，或文件已损坏	密碼不正確，或檔案已損壞	Incorrect password or damaged file
+已选 {0} 张	已選 {0} 張	{0} selected
+取消全选	取消全選	Clear
+全选	全選	Select all
+归档	歸檔	Archive
+删除	刪除	Delete
+归档 {0} 张卡？	歸檔 {0} 張卡？	Archive {0} cards?
+删除 {0} 张卡？	刪除 {0} 張卡？	Delete {0} cards?
+将暂停到期提醒，可在设置中恢复。	將暫停到期提醒，可在設定中還原。	Reminders will pause. Restore these cards in Settings.
+卡片和全部流水将被永久删除，无法撤销。	卡片和全部流水將被永久刪除，無法撤銷。	The cards and their entire history will be deleted permanently.
+永久删除	永久刪除	Delete permanently
+未能完成批量操作，请重试	未能完成批量操作，請重試	Could not update the selected cards. Try again
+{0} · 到期	{0} · 到期	{0} · Expires
+日历	行事曆	Calendar
+请先检查卡片数据再同步	請先檢查卡片資料再同步	Check your card data before syncing
+未获得日历权限	未獲得行事曆權限	Calendar access denied
+到期同步到系统日历	到期同步到系統行事曆	Sync expiry dates to calendar
+同步中…	同步中…	Syncing…
+同步失败，请检查日历权限或重新选择	同步失敗，請檢查行事曆權限或重新選擇	Check access or choose a calendar again
+关闭	關閉	Off
+选择系统日历	選擇系統行事曆	Choose calendar
+选定后将卡片标题和到期日写为全天事件。所选日历可能同步到云端。可在编辑页排除单张卡片，预览示例不参与同步。	選定後將卡片標題和到期日寫為全天事件。所選行事曆可能同步到雲端。可在編輯頁排除單張卡片，預覽示例不參與同步。	Card titles and expiry dates are added as all-day events. Your calendar may sync to the cloud. Exclude individual cards in Edit. Demo cards are skipped.
+没有可写入的日历	沒有可寫入的行事曆	No writable calendars
+已选择，点按重新同步	已選擇，點按重新同步	Selected · Tap to sync again
+关闭并清理本应用写入的事件	關閉並清理本應用程式寫入的事件	Turn off and remove mySIM events
+返回	返回	Back
+运营商 Logo	電信業者 Logo	Carrier logo
+取消	取消	Cancel
+{0}年	{0}年	{0} yr
+{0}月	{0}月	{0} mo
+{0}日	{0}日	{0} d
+确定	確定	OK
+保存失败，请检查日期与存储空间	保存失敗，請檢查日期與儲存空間	Could not save. Check dates and storage
+编辑	編輯	Edit
+快捷操作	快捷操作	Quick actions
+已续期至 {0}	已續期至 {0}	Renewed until {0}
+记录续期	記錄續期	Record renewal
+到期日 {0}	到期日 {0}	Expires {0}
+更新余额	更新餘額	Update balance
+卡片资料	卡片資料	Card details
+当前余额	當前餘額	Current balance
+套餐信息	套餐資訊	Plan
+持有日期	持有日期	Acquired
+{0} · 已持有 {1} 天	{0} · 已持有 {1} 天	{0} · Held for {1} days
+国家或地区	國家或地區	Country or region
+设备	裝置	Device
+详细说明	詳細說明	Details
+到期日期	到期日期	Expiry date
+长期有效	長期有效	No expiry
+续期逻辑	續期邏輯	Renewal basis
+续期方式	續期方式	Renewal method
+每期费用	每期費用	Cost per cycle
+归档日期	歸檔日期	Archived on
+流水记录	流水記錄	History
+共 {0} 条	共 {0} 條	{0} entries
+eSIM 激活信息	eSIM 啟用資訊	eSIM activation
+SM-DP+ 地址	SM-DP+ 地址	SM-DP+ address
+激活码	啟用碼	Activation code
+确认码	確認碼	Confirmation code
+显示激活码和确认码	顯示啟用碼和確認碼	Show activation and confirmation codes
+查看激活二维码	查看啟用QR 碼	View activation QR code
+归档卡片	歸檔卡片	Archive card
+恢复卡片	還原卡片	Restore card
+删除卡片	刪除卡片	Delete card
+恢复卡片？	還原卡片？	Restore card?
+归档卡片？	歸檔卡片？	Archive card?
+恢复后将按全局设置提醒到期，有效卡片将纳入持有成本统计。	還原後將按全局設定提醒到期，有效卡片將納入持有成本統計。	Restoring applies your reminder settings and includes valid cards in holding costs.
+保留卡片资料和记录，暂停提醒并从统计中移除。可在设置中恢复。	保留卡片資料和記錄，暫停提醒並從統計中移除。可在設定中還原。	This keeps your card and history, pauses reminders and excludes it from costs. You can restore it in Settings.
+恢复	還原	Restore
+已恢复	已還原	Restored
+已归档	已歸檔	Archived
+已更新	已更新	Updated
+删除卡片？	刪除卡片？	Delete card?
+本机记录、流水和对应提醒都会被移除，无法恢复。	本機記錄、流水和對應提醒都會被移除，無法還原。	This permanently removes the card, history and reminders.
+已删除	已刪除	Deleted
+删除失败	刪除失敗	Could not delete
+eSIM 激活二维码	eSIM 啟用QR 碼	eSIM activation QR code
+已开启「始终禁止截屏」，可在设置中关闭。	已開啟「始終禁止截圖」，可在設定中關閉。	Screenshots are blocked. You can change this in Settings.
+可截图用于激活，请勿分享。二维码不含确认码。	可截圖用於啟用，請勿分享。QR 碼不含確認碼。	Keep screenshots private. The QR code excludes the confirmation code.
+激活信息不完整，请编辑后重试	啟用資訊不完整，請編輯後重試	Complete the activation details and try again
+激活二维码	啟用QR 碼	Activation QR code
+号码	號碼	Number
+号码已复制	號碼已複製	Number copied
+已复制	已複製	Copied
+复制号码	複製號碼	Copy number
+快速续期	快速續期	Quick renewal
+确认缩短有效期至 {0}	確認縮短有效期至 {0}	Shorten validity to {0}?
+确认续期至 {0}	確認續期至 {0}	Renew until {0}?
+无法续期	無法續期	Cannot renew
+本次免费	本次免費	Free this cycle
+未填写余额，本次不扣款	未填寫餘額，本次不扣款	No balance entered. Nothing will be deducted
+扣除 {0} {1}，剩余 {2} {3}	扣除 {0} {1}，剩餘 {2} {3}	Deduct {0} {1} · {2} {3} left
+续期后仍已过期 · {0}	續期後仍已過期 · {0}	Still expired after renewal · {0}
+原到期日	原到期日	Previous expiry
+操作日期	操作日期	Action date
+新到期日	新到期日	New expiry
+{0}（仍已过期）	{0}（仍已過期）	{0} (still expired)
+操作日期应在 {0} 至今天之间。	操作日期應在 {0} 至今天之間。	Choose a date between {0} and today.
+按 {0} 起算会缩短有效期，原到期日为 {1}。	按 {0} 起算會縮短有效期，原到期日為 {1}。	Starting on {0} shortens validity. Current expiry is {1}.
+新旧到期日相同，本次余额不变。	新舊到期日相同，本次餘額不變。	Expiry unchanged. Your balance stays the same.
+续期金额 · {0}	續期金額 · {0}	Renewal amount · {0}
+切换正负号	切換正負號	Switch sign
+正数扣款，负数充值保号，留空或填 0 不改变余额。	正數扣款，負數充值保號，留空或填 0 不改變餘額。	Positive amounts deduct funds, negative amounts add funds. Leave blank or enter 0 to keep the balance.
+原余额按 0 计算。	原餘額按 0 計算。	Starting balance is zero.
+充值保号 {0} {1}，充值后余额 {2} {3}。	充值保號 {0} {1}，充值後餘額 {2} {3}。	Top up {0} {1}. New balance is {2} {3}.
+扣款后余额 {0} {1}。	扣款後餘額 {0} {1}。	Remaining balance is {0} {1}.
+请检查金额	請檢查金額	Check the amount
+备注 · 可空	備注 · 可空	Note (optional)
+确认缩短有效期	確認縮短有效期	Shorten validity
+确认续期	確認續期	Confirm renewal
+请检查日期和金额	請檢查日期和金額	Check the date and amount
+余额 · {0}	餘額 · {0}	Balance · {0}
+快速续期自动扣除每期费用，普通续期可填写正数扣款或负数充值保号。	快速續期自動扣除每期費用，普通續期可填寫正數扣款或負數充值保號。	Quick renewal deducts the cycle cost. For a manual renewal, enter a positive amount to pay or a negative amount to top up.
+保存后以此余额为准，删除之前的流水将不再改变余额。	保存後以此餘額為準，刪除之前的流水將不再改變餘額。	Saving sets the current balance. Removing older entries will no longer change it.
+保存	保存	Save
+请检查输入	請檢查輸入	Check your input
+从设备库选择	從裝置庫選擇	Choose from devices
+选择已保存的 EID	選擇已保存的 EID	Select a saved EID
+EID 设备库	EID 裝置庫	EID devices
+管理设备	管理裝置	Manage devices
+请检查文件，每行填写 32 位 EID 和设备名，用逗号分隔，EID 不能重复	請檢查檔案，每行填寫 32 位 EID 和裝置名，用逗號分隔，EID 不能重復	Use a 32-digit EID and device name per line, separated by a comma. Each EID must be unique
+添加设备	添加裝置	Add device
+从卡片导入 EID	從卡片匯入 EID	Import EIDs from cards
+读取失败	讀取失敗	Could not read data
+没有可新增的 EID	沒有可新增的 EID	No new EIDs found
+从卡包和系统 SIM 卡读取并去重	從卡包和系統 SIM 卡讀取並去重	Find unique EIDs on saved and system SIMs
+从已保存的卡片提取并去重	從已保存的卡片提取並去重	Find unique EIDs on saved cards
+导入设备列表	匯入裝置列表	Import device list
+CSV 或 TXT，每行填写 EID,设备名	CSV 或 TXT，每行填寫 EID,裝置名	CSV or TXT, one EID and device name per line, separated by a comma
+设备名保存在本机。修改名称会同时更新关联卡片的显示，删除设备不会清除卡片中的 EID。	裝置名保存在本機。修改名稱會同時更新關聯卡片的顯示，刪除裝置不會清除卡片中的 EID。	Device names are local. Renaming updates linked cards. Removing a device keeps the EID on each card.
+选择 EID	選擇 EID	Choose EID
+设备资料	裝置資料	Device details
+设备名	裝置名	Device name
+删除设备	刪除裝置	Remove device
+EID 需为 32 位数字	EID 需為 32 位數字	An EID must contain 32 digits
+请填写设备名	請填寫裝置名	Enter a device name
+此 EID 已保存，请编辑已有设备	此 EID 已保存，請編輯已有裝置	EID already saved. Edit the existing device
+删除设备？	刪除裝置？	Remove device?
+仅删除设备名，关联卡片保持不变。	僅刪除裝置名，關聯卡片保持不變。	Only the device name will be removed. Linked cards stay unchanged.
+导入设备？	匯入裝置？	Import devices?
+共 {0} 台，其中 {1} 台的名称将被更新。	共 {0} 台，其中 {1} 台的名稱將被更新。	{0} devices. This will update {1} existing names.
+导入	匯入	Import
+天	天	Days
+个月	個月	Months
+年	年	Years
+{0}请填正整数	{0}請填正整數	Enter a positive integer for {0}
+运营商、备注、号码、ICCID、SM-DP+ 地址至少填一项	電信業者、備注、號碼、ICCID、SM-DP+ 地址至少填一項	Enter a carrier, note, number, ICCID or SM-DP+ address
+请检查号码及国际区号	請檢查號碼及國際區號	Check the phone number and country code
+自定义图标只能填写一个 emoji	自定義圖標只能填寫一個 emoji	Use a single emoji
+币种请填写三位字母，如 CNY	幣種請填寫三位字母，如 CNY	Use a three-letter currency code such as CNY
+Carrier ID 请填非负整数，MCC 为 3 位，MNC 为 2 或 3 位数字	Carrier ID 請填非負整數，MCC 為 3 位，MNC 為 2 或 3 位數字	Use a non-negative Carrier ID, 3 digits for MCC and 2 or 3 for MNC
+持有日期不能晚于今天	持有日期不能晚於今天	Acquisition date cannot be in the future
+到期日不能早于持有日期	到期日不能早於持有日期	Expiry cannot precede acquisition
+持有日期不能晚于已有流水	持有日期不能晚於已有流水	Acquisition cannot be later than an existing entry
+已填入激活信息，请核对后保存	已填入啟用資訊，請核對後保存	Activation details filled in. Review before saving
+已保存	已保存	Saved
+保存失败，请检查资料与存储空间	保存失敗，請檢查資料與儲存空間	Check card details and free storage
+请检查卡片信息	請檢查卡片資訊	Check the card details
+已有余额或余额变动记录，不能直接更换币种	已有餘額或餘額變動記錄，不能直接更換幣種	Cannot change currency while the card has a balance or transactions
+电话数据库中没有 SIM 记录	電話資料庫中沒有 SIM 記錄	No SIM records found
+没有读到启用中的 SIM 卡，请手动填写	沒有讀到啟用中的 SIM 卡，請手動填寫	No active SIMs found. Enter details manually
+无法读取电话数据库副本，请检查系统兼容性	無法讀取電話資料庫副本，請檢查系統兼容性	Cannot read the phone database copy on this system
+系统不允许读取，请检查电话权限	系統不允許讀取，請檢查電話權限	Check phone permissions and try again
+未授权电话权限，可手动填写	未授權電話權限，可手動填寫	Phone access denied. You can enter details manually
+未授权相机，可从图片识别	未授權相機，可從圖片識別	Camera access denied. Choose an image instead
+读取失败，请换一张图片	讀取失敗，請換一張圖片	Cannot read this image. Try another one
+添加卡片	添加卡片	Add card
+编辑卡片	編輯卡片	Edit card
+读取系统 SIM 卡	讀取系統 SIM 卡	Read system SIM
+正在读取…	正在讀取…	Reading…
+Root 模式 · 读取 ICCID、EID 和手机号	Root 模式 · 讀取 ICCID、EID 和手機號	Root mode · Read ICCID, EID and number
+读取系统允许访问的字段，未读到的可手动填写	讀取系統允許訪問的字段，未讀到的可手動填寫	Fill in available fields and enter the rest manually
+自动匹配；未匹配时显示应用图标	自動匹配；未匹配時顯示應用程式圖標	Match automatically or use the app icon
+从预设库更换	從預設庫更換	Choose another preset
+从相册选择 Logo	從相冊選擇 Logo	Choose logo from gallery
+移除 Logo	移除 Logo	Remove logo
+卡片类型	卡片類型	Card type
+运营商	電信業者	Carrier
+国际区号，如 +86	國際區號，如 +86	Country code, e.g. +44
+未指定	未指定	Unspecified
+手机号，不含区号	手機號，不含區號	Phone number without country code
+自定义 emoji，留空使用国旗	自定義 emoji，留空使用國旗	Emoji (leave blank for flag)
+套餐信息 · 可空	套餐資訊 · 可空	Plan (optional)
+详细说明 · 可空	詳細說明 · 可空	Details (optional)
+续期周期	續期週期	Renewal cycle
+有到期日	有到期日	Has expiry date
+关闭表示长期有效	關閉表示長期有效	Turn off for no expiry
+同步此卡到系统日历	同步此卡到系統行事曆	Sync this card to calendar
+续期方式，如发短信、充值	續期方式，如發簡訊、充值	Renewal method, e.g. text or top up
+币种代码，如 CNY	幣種代碼，如 CNY	Currency code, e.g. GBP
+当前余额 · 可空	當前餘額 · 可空	Balance (optional)
+更改余额后，删除之前的流水将不再回退余额。	更改餘額後，刪除之前的流水將不再回退餘額。	After this adjustment, deleting past entries will no longer undo balance changes.
+eSIM 激活信息 · 选填	eSIM 啟用資訊 · 選填	eSIM activation (optional)
+扫描二维码	掃描QR 碼	Scan QR code
+从图片识别	從圖片識別	Read from image
+激活需要确认码	啟用需要確認碼	Confirmation code required
+激活码 · Matching ID	啟用碼 · Matching ID	Activation code · Matching ID
+SM-DP+ OID · 可空	SM-DP+ OID · 可空	SM-DP+ OID (optional)
+确认码，不写入二维码	確認碼，不寫入QR 碼	Confirmation code (excluded from QR)
+只管理资料，不会安装或激活 eSIM。	只管理資料，不會安裝或啟用 eSIM。	Stores details only. This does not install or activate the eSIM.
+已填写的 EID 和激活信息会保留，改回 eSIM 后仍能查看。	已填寫的 EID 和啟用資訊會保留，改回 eSIM 後仍能查看。	Saved EID and activation details will reappear if you switch back to eSIM.
+类型	類型	Type
+地区	地區	Region
+确认更新 SIM 资料？	確認更新 SIM 資料？	Update SIM details?
+{0}\n未读到的字段保留原值，请核对是否为同一张卡。	{0}\n未讀到的字段保留原值，請核對是否為同一張卡。	{0}\nMissing fields stay unchanged. Check that this is the same card.
+填入	填入	Fill in
+放弃编辑？	放棄編輯？	Discard changes?
+本次修改不会保存。	本次修改不會保存。	Your changes will not be saved.
+放弃	放棄	Discard
+ICCID 已存在	ICCID 已存在	Duplicate ICCID
+“{0}”使用了相同的 ICCID，可能是同一张卡。	“{0}”使用了相同的 ICCID，可能是同一張卡。	“{0}” has the same ICCID. This may be the same card.
+仍然保存	仍然保存	Save anyway
+替换激活信息？	替換啟用資訊？	Replace activation details?
+原来的激活信息和确认码会被替换。	原來的啟用資訊和確認碼會被替換。	Existing activation details and confirmation code will be replaced.
+替换	替換	Replace
+选择要读取的卡	選擇要讀取的卡	Select a SIM
+未启用项可能包含历史记录，请核对 ICCID 后再填入。	未啟用項可能包含歷史記錄，請核對 ICCID 後再填入。	Inactive items may include old records. Verify the ICCID first.
+会更新能读到的资料，不会自动保存。	會更新能讀到的資料，不會自動保存。	Only available fields will be filled in. Nothing is saved automatically.
+卡槽有变化或系统不允许读取，请重试	卡槽有變化或系統不允許讀取，請重試	SIM slot changed or access denied. Try again
+没有可更新的资料	沒有可更新的資料	Nothing to update
+{0} · 数量	{0} · 數量	{0} · Length
+{0} · 单位	{0} · 單位	{0} · Unit
+主页	主頁	Home
+日程	日程	Schedule
+设置	設定	Settings
+全部	全部	All
+待办	待辦	Due
+已过期	已過期	Expired
+批量管理	批量管理	Manage cards
+我的卡包	我的卡包	My cards
+隐藏号码	隱藏號碼	Hide numbers
+显示号码	顯示號碼	Show numbers
+搜索运营商、号码、套餐或备注	搜索電信業者、號碼、套餐或備注	Search carrier, number, plan or note
+持有	持有	Total
+30 天内待办	30 天內待辦	Due in 30 days
+持有成本	持有成本	Holding costs
+含预览示例，可在设置中移除	含預覽示例，可在設定中移除	Includes demo cards. Remove them in Settings
+添加第一张卡	添加第一張卡	Add your first card
+也可以在 设置 → 备份与恢复 导入旧版备份	也可以在 設定 → 備份與還原 匯入舊版備份	You can also import a backup under Settings → Backup & restore
+没有符合条件的卡片	沒有符合條件的卡片	No matching cards
+持有 {0} 天	持有 {0} 天	Held {0} days
+文件超过 16 MiB	檔案超過 16 MiB	File exceeds 16 MiB
+无法读取这张图片	無法讀取這張圖片	Could not read image
+没有识别到二维码，请换一张清晰的图片	沒有識別到QR 碼，請換一張清晰的圖片	No QR code detected. Try a clearer image
+多个地区	多個地區	Multiple regions
+通用	通用	Universal
+图标读取失败	圖標讀取失敗	Could not load logo
+搜索运营商、国家或地区	搜索電信業者、國家或地區	Search carrier, country or region
+正在加载预设…	正在加載預設…	Loading logos…
+未找到图标，试试其他名称或从相册选择	未找到圖標，試試其他名稱或從相冊選擇	No matches. Try another name or choose an image
+{0} 个图标 · 选择后仅替换 Logo	{0} 個圖標 · 選擇後僅替換 Logo	{0} logos · Changes the logo only
+请先保存或放弃当前编辑	請先保存或放棄當前編輯	Save or discard your edits first
+实体卡	實體卡	SIM
+{0}天	{0}天	{0} d
+未设置	未設定	Not set
+{0}个月	{0}個月	{0} mo
+每天	每天	Daily
+每 {0} 天	每 {0} 天	Every {0} days
+每月	每月	Monthly
+每年	每年	Yearly
+每 {0} 年	每 {0} 年	Every {0} years
+每 {0} 个月	每 {0} 個月	Every {0} months
+从原到期日顺延	從原到期日順延	From previous expiry
+从操作当天起算	從操作當天起算	From action date
+日均	日均	Day
+月均	月均	Month
+年均	年均	Year
+续期	續期	Renewal
+保号（历史）	保號（歷史）	Keep-alive (legacy)
+续期（历史）	續期（歷史）	Renewal (legacy)
+充值	充值	Top-up
+其他支出	其他支出	Other expense
+充值保号	充值保號	Keep-alive top-up
+未知运营商	未知電信業者	Unknown carrier
+未填写	未填寫	Not entered
+费用周期	費用週期	Billing cycle
+有效期与费用	有效期與費用	Validity & fees
+有效期与续期	有效期與續期	Validity & renewal
+{0} 到期	{0} 到期	Expires {0}
+未设定	未設定	Not set
+请先设置到期日	請先設定到期日	Set an expiry date first
+请先填写余额再扣款	請先填寫餘額再扣款	Enter the balance before deducting funds
+余额不足，请更新余额或调整扣款金额	餘額不足，請更新餘額或調整扣款金額	Insufficient balance. Update it or reduce the amount
+充值后余额超出上限	充值後餘額超出上限	Top-up exceeds the balance limit
+新到期日超出范围	新到期日超出範圍	Expiry date out of range
+到期日未变，本次余额不变	到期日未變，本次餘額不變	Expiry unchanged. Balance stays the same
+续期日期不能早于持有日期	續期日期不能早於持有日期	Renewal cannot precede acquisition
+余额不足以撤销这笔充值，请先撤销相关扣款或校准余额。	餘額不足以撤銷這筆充值，請先撤銷相關扣款或校准餘額。	Insufficient funds to undo this top-up. Undo related payments or adjust the balance first.
+撤销扣款后余额超出上限，请先校准余额。	撤銷扣款後餘額超出上限，請先校准餘額。	Undoing this payment would exceed the limit. Adjust the balance first.
+已过期 {0} 天	已過期 {0} 天	Expired {0}d ago
+今天到期	今天到期	Due today
+剩 {0} 天	剩 {0} 天	{0}d left
+金额请填非负数，最多 10 位整数、2 位小数	金額請填非負數，最多 10 位整數、2 位小數	Enter a non-negative amount with up to 10 whole digits and 2 decimals
+请填写金额，最多 10 位整数、2 位小数	請填寫金額，最多 10 位整數、2 位小數	Use up to 10 whole digits and 2 decimals
+仅当天	僅當天	On expiry
+提前 {0} 天	提前 {0} 天	{0} days before
+{0} · {1} 条	{0} · {1} 條	{0} · {1} entries
+这张卡还没有流水记录	這張卡還沒有流水記錄	No history for this card
+已归档，恢复卡片后可编辑流水。	已歸檔，還原卡片後可編輯流水。	Restore the archived card to edit its history.
+ · 存入余额	 · 存入餘額	 · Added to balance
+续至 {0}	續至 {0}	Renewed to {0}
+保存失败，请检查存储空间	保存失敗，請檢查儲存空間	Could not save. Check available storage
+无法删除流水	無法刪除流水	Cannot delete this entry
+知道了	知道了	Got it
+到期日将恢复为 {0}。	到期日將還原為 {0}。	Expiry will revert to {0}.
+当前到期日不变。	當前到期日不變。	Expiry will stay the same.
+余额将恢复为未填写。	餘額將還原為未填寫。	The balance will be cleared.
+余额将变为 {0} {1}。	餘額將變為 {0} {1}。	The balance will change to {0} {1}.
+余额已校准，删除记录不会改变余额。	餘額已校准，刪除記錄不會改變餘額。	The balance was adjusted and will stay the same.
+删除后无法恢复这条记录。	刪除後無法還原這條記錄。	This entry cannot be recovered.
+删除这条流水？	刪除這條流水？	Delete entry?
+编辑{0}流水	編輯{0}流水	Edit entry · {0}
+日期	日期	Date
+历史金额	歷史金額	Original amount
+续期后到期日	續期後到期日	Expiry after renewal
+余额变动	餘額變動	Balance change
+备注	備注	Note
+流水日期应在 {0} 至今天之间。	流水日期應在 {0} 至今天之間。	Use a date between {0} and today.
+修改记录日期不会改变到期日或余额。	修改記錄日期不會改變到期日或餘額。	Changing the entry date does not affect expiry or balance.
+删除这条流水	刪除這條流水	Delete entry
+流水已更新	流水已更新	Entry updated
+到期提醒	到期提醒	Expiry reminders
+mySIM · 测试提醒	mySIM · 測試提醒	mySIM · Test reminder
+这是一条测试通知	這是一條測試通知	This is a test notification
+有卡片需要处理	有卡片需要處理	A card needs attention
+{0} · 点按查看	{0} · 點按查看	{0} · Tap for details
+有 {0} 条记录无法读取，原始数据已保留	有 {0} 條記錄無法讀取，原始資料已保留	Could not read {0} records. Original data retained
+无法读取数据文件，已停止写入以保护原件。请保留应用数据。	無法讀取資料檔案，已停止寫入以保護原件。請保留應用程式資料。	Cannot read file. Saving disabled to protect your data. Keep the app data.
+临时副本清理失败，请清除应用缓存	臨時副本清理失敗，請清除應用程式快取	Could not remove the temporary copy. Clear the app cache
+无法创建私有缓存目录	無法創建私有快取目錄	Cannot create a private cache directory
+数据库过大或复制失败，请检查 Root 权限	資料庫過大或複製失敗，請檢查 Root 權限	Database too large or copy failed. Check root access
+读卡时系统正在更新数据库，请稍后重试	讀卡時系統正在更新資料庫，請稍後重試	The database is being updated. Try again later
+没有找到可读取的系统电话数据库	沒有找到可讀取的系統電話資料庫	No readable phone database found
+未取得 Root 权限，已切回普通读卡	未取得 Root 權限，已切回普通讀卡	Root access denied. Switched to standard mode
+无法启动 su，已切回普通读卡	無法啟動 su，已切回普通讀卡	Cannot start su. Switched to standard mode
+Root 授权或读取超时，请重试	Root 授權或讀取超時，請重試	Root request or read timed out. Try again
+未找到支持的 SIM 资料字段	未找到支援的 SIM 資料字段	No supported SIM fields found
+将 eSIM 激活二维码置于画面中央	將 eSIM 啟用QR 碼置於畫面中央	Center the eSIM QR code in the frame
+这不是支持的 eSIM 激活码，请换一个二维码	這不是支援的 eSIM 啟用碼，請換一個QR 碼	Unsupported eSIM activation code. Try another QR code
+相机不可用，请返回后从图片识别	相機不可用，請返回後從圖片識別	Camera unavailable. Go back and choose an image
+扫描激活码	掃描啟用碼	Scan activation code
+没有逾期或未来 30 天到期的卡片	沒有逾期或未來 30 天到期的卡片	No overdue cards or cards expiring within 30 days
+{0} 月 {1} 日 · {2}	{0} 月 {1} 日 · {2}	{0}/{1} · {2}
+暂无归档卡片。在详情页可将不再使用的卡归档。	暫無歸檔卡片。在詳情頁可將不再使用的卡歸檔。	No archived cards. Archive a card from its details.
+{0} 归档	{0} 歸檔	Archived {0}
+移除预览示例？	移除預覽示例？	Remove demo cards?
+仅删除内置示例及其修改，手动添加和外部导入的其他卡片不受影响。	僅刪除內置示例及其修改，手動添加和外部匯入的其他卡片不受影響。	Removes only the built-in examples and their edits. Other cards are unaffected.
+移除	移除	Remove
+示例已移除	示例已移除	Demo cards removed
+移除失败	移除失敗	Could not remove
+外观	外觀	Appearance
+语言	語言	Language
+跟随系统	跟隨系統	System
+主题设置	主題設定	Theme
+提醒	提醒	Reminders
+通知权限	通知權限	Notifications
+已开启	已開啟	Enabled
+未开启，点按授权	未開啟，點按授權	Off · Tap to allow
+所有卡片在到期前 1 天和当天也会提醒	所有卡片在到期前 1 天和當天也會提醒	Also reminds you the day before and on expiry
+所有卡片在到期当天也会提醒	所有卡片在到期當天也會提醒	Also reminds you on the expiry date
+适用于所有设有到期日的卡片	適用於所有設有到期日的卡片	Applies to all cards with expiry dates
+提醒时间	提醒時間	Reminder time
+发送测试通知	發送測試通知	Send test notification
+系统省电可能造成延迟，重要的卡请另外留一份提醒。	系統省電可能造成延遲，重要的卡請另外留一份提醒。	Battery settings may delay reminders. Set a backup reminder for important cards.
+隐私	隱私	Privacy
+使用 Root 模式读卡	使用 Root 模式讀卡	Read SIMs with root
+正在检查 su 授权…	正在檢查 su 授權…	Checking root access…
+读取系统 SIM 卡时临时复制电话数据库，读取后删除副本	讀取系統 SIM 卡時臨時複製電話資料庫，讀取後刪除副本	Temporarily copies the phone database when reading SIMs and deletes the copy afterwards
+未取得 Root 权限，读卡模式保持关闭	未取得 Root 權限，讀卡模式保持關閉	Root access denied. Root mode stays off
+始终禁止截屏	始終禁止截圖	Block screenshots
+开启后所有页面禁止截屏。扫码页面始终禁止截屏	開啟後所有頁面禁止截圖。掃碼頁面始終禁止截圖	Applies to all pages. The scanner always blocks screenshots
+数据	資料	Data
+已保存 {0} 台设备	已保存 {0} 台裝置	{0} devices saved
+备份与恢复	備份與還原	Backup & restore
+尚未备份	尚未備份	No backups yet
+上次备份后有更改	上次備份後有更改	Changes since last backup
+移除预览示例	移除預覽示例	Remove demo cards
+mySIM {0} · 离线使用，不联网\n界面组件来自 miuix（Apache-2.0）	mySIM {0} · 離線使用，不聯網\n界面組件來自 miuix（Apache-2.0）	mySIM {0} · Offline, no internet access\nUI components by miuix (Apache-2.0)
+操作失败，请检查文件和存储空间	操作失敗，請檢查檔案和儲存空間	Check the file and free storage
+页面已重建，未写入数据，请重新导出	頁面已重建，未寫入資料，請重新匯出	Page reloaded. Nothing was written. Export again
+加密	加密	Encrypted
+明文	明文	Plain text
+含激活信息	含啟用資訊	With activation data
+不含激活信息	不含啟用資訊	Without activation data
+已校验 {0} 张卡片	已校驗 {0} 張卡片	Verified {0} cards
+，另有 {0} 条无法导出	，另有 {0} 條無法匯出	, {0} could not be exported
+mySIM-{0}{1}.json	mySIM-{0}{1}.json	mySIM-{0}{1}.json
+上次校验  {0}	上次校驗  {0}	Last verified  {0}
+\n此后数据有变动或备份不完整	\n此後資料有變動或備份不完整	\nChanges since backup or incomplete backup
+有 {0} 条记录无法读取，本次仅导出可读卡片。	有 {0} 條記錄無法讀取，本次僅匯出可讀卡片。	Could not read {0} records. Only readable cards will be exported.
+导出	匯出	Export
+用密码加密	用密碼加密	Encrypt with password
+忘记密码将无法恢复	忘記密碼將無法還原	Cannot restore without the password
+包含 eSIM 激活信息	包含 eSIM 啟用資訊	Include eSIM activation details
+激活码、确认码等	啟用碼、確認碼等	Activation and confirmation codes
+导出全部卡片	匯出全部卡片	Export all cards
+处理中…	處理中…	Working…
+{0} 张	{0} 張	{0} cards
+本次备份使用第 {0} 版格式。含充值保号流水的备份需要 mySIM 2.2.1 或更高版本。	本次備份使用第 {0} 版格式。含充值保號流水的備份需要 mySIM 2.2.1 或更高版本。	Uses backup format v{0}. Top-ups recorded on renewal require mySIM 2.2.1 or newer.
+导出包含预览示例。	匯出包含預覽示例。	 Includes demo cards.
+导入备份	匯入備份	Import backup
+支持旧版备份。只新增，跳过重复 ID 和 ICCID	支援舊版備份。只新增，跳過重復 ID 和 ICCID	Supports older backups. Skips duplicate IDs and ICCIDs
+设置备份密码	設定備份密碼	Set backup password
+输入备份密码	輸入備份密碼	Enter backup password
+导出明文备份？	匯出明文備份？	Export without encryption?
+任何拿到文件的人都能看到号码、卡片标识	任何拿到檔案的人都能看到號碼、卡片標識	Anyone with the file can read phone numbers and card IDs
+和激活信息。	和啟用資訊。	 as well as activation details.
+继续	繼續	Continue
+导入 {0} 张新卡片？	匯入 {0} 張新卡片？	Import {0} new cards?
+跳过 ID 相同的 {0} 张、ICCID 相同的 {1} 张。\n	跳過 ID 相同的 {0} 張、ICCID 相同的 {1} 張。\n	Skipped {0} duplicate IDs and {1} duplicate ICCIDs.\n
+没有需要导入的卡片	沒有需要匯入的卡片	No new cards to import
+已导入 {0} 张卡片	已匯入 {0} 張卡片	Imported {0} cards
+写入失败，请检查存储空间	寫入失敗，請檢查儲存空間	Could not write. Check storage
+至少 8 位。密码不会保存，忘记后无法找回。	至少 8 位。密碼不會保存，忘記後無法找回。	Use at least 8 characters. Passwords are not saved and cannot be recovered.
+密码	密碼	Password
+再输入一次	再輸入一次	Confirm password
+合计	合計	Total
+暂无有效卡片	暫無有效卡片	No active cards
+{0} / 月	{0} / 月	{0} / mo
+卡 {0}	卡 {0}	SIM {0}
+未启用	未啟用	Inactive
+未读到卡号和手机号	未讀到卡號和手機號	No ICCID or phone number
+默认	預設	Default
+红色	紅色	Red
+粉色	粉色	Pink
+紫色	紫色	Purple
+深紫	深紫	Deep purple
+靛蓝	靛藍	Indigo
+蓝色	藍色	Blue
+青色	青色	Cyan
+青绿	青綠	Teal
+绿色	綠色	Green
+黄色	黃色	Yellow
+琥珀	琥珀	Amber
+橙色	橙色	Orange
+棕色	棕色	Brown
+蓝灰	藍灰	Blue-gray
+樱花	櫻花	Cherry blossom
+浅色	淺色	Light
+深色	深色	Dark
+启用 Monet 颜色	啟用 Monet 顏色	Use Monet colors
+强调色	強調色	Accent color
+色彩风格	色彩風格	Palette
+色彩标准	色彩標準	Color spec
+纯黑背景	純黑背景	Pure black
+深色模式下使用纯黑背景	深色模式下使用純黑背景	Use a black background in dark mode
+界面	界面	Interface
+模糊	模糊	Blur
+启用顶栏和底栏的模糊效果	啟用頂欄和底欄的模糊效果	Blur the top and bottom bars
+导航	導航	Navigation
+底栏样式	底欄樣式	Bottom bar
+标准	標準	Standard
+悬浮	懸浮	Floating
+界面缩放	界面縮放	Display size
+调整全局显示比例	調整全局顯示比例	Scale the entire interface
+已启用的卡	已啟用的卡	Active SIM
+{0} 张卡	{0} 張卡	Cards ({0})
+关闭窗口	關閉	Close
+空	空	Empty
+-加密	-加密	-encrypted

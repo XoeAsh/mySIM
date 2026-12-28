@@ -23,7 +23,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
 class App : Application() {
-    override fun onCreate() { super.onCreate(); Settings.init(this); Repo.init(this) }
+    override fun onCreate() { super.onCreate(); Settings.init(this); Devices.init(this); CalendarSync.init(this); Repo.init(this) }
 }
 
 /** 全部卡片保存在应用私有目录的一个 JSON 文件里，整体原子写入。主线程提交快照，后台按顺序写入。 */
@@ -63,10 +63,10 @@ object Repo {
                 Settings.migrateLead(good)
                 cards = good
                 broken = bad
-                if (bad.isNotEmpty()) problem = "有 ${bad.size} 条记录无法读取，原始数据已保留"
+                if (bad.isNotEmpty()) problem = tr("有 {0} 条记录无法读取，原始数据已保留", bad.size)
             }.onFailure {
                 readOnly = true
-                problem = "无法读取数据文件，已停止写入以保护原件。请保留应用数据。"
+                problem = tr("无法读取数据文件，已停止写入以保护原件。请保留应用数据。")
             }
             ready = true
             loaded.complete(Unit)
@@ -101,7 +101,14 @@ object Repo {
         return good to bad
     }
 
-    fun refresh() { today = LocalDate.now(); if (ready && !readOnly) Reminder.refresh(app) }
+    fun refresh() {
+        today = LocalDate.now()
+        if (ready && !readOnly) {
+            Reminder.refresh(app)
+            if (broken.isEmpty()) CalendarSync.refresh(cards)
+        }
+    }
+    val canSync get() = ready && !readOnly && broken.isEmpty()
     fun find(id: String) = cards.firstOrNull { it.id == id }
 
     fun save(card: Card, done: (Boolean) -> Unit) {
@@ -110,6 +117,10 @@ object Repo {
     }
     fun remove(id: String, done: (Boolean) -> Unit) = write(cards.filter { it.id != id }, done)
     fun add(list: List<Card>, done: (Boolean) -> Unit) = write(cards + list, done)
+    fun batch(ids: Set<String>, archive: Boolean, done: (Boolean) -> Unit) {
+        if (ids.isEmpty() || cards.count { it.id in ids && it.archived == null } != ids.size) { done(false); return }
+        write(batchChanges(cards, ids, archive, today), done)
+    }
     fun removeDemo(done: (Boolean) -> Unit) = write(cards.filterNot { it.isDemo }, done)
 
     private fun write(next: List<Card>, done: (Boolean) -> Unit) {
@@ -154,6 +165,7 @@ object Settings {
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences("settings", 0)
+        Language.option = prefs.getInt("language", 0).coerceIn(0, 3)
         backup = prefs.getString("lastBackup", "").orEmpty()
         dirty = prefs.getBoolean("changed", false)
         hour = prefs.getInt("hour", 9).coerceIn(0, 23)
@@ -161,6 +173,11 @@ object Settings {
         showNumbers = prefs.getBoolean("numbers", false)
         rootSim = prefs.getBoolean("rootSimDb", false)
         secure = prefs.getBoolean("secure", false)
+    }
+    fun language(value: Int) {
+        Language.option = value
+        prefs.edit().putInt("language", value).apply()
+        Repo.refresh()
     }
     fun theme(value: ThemeOptions) {
         if (theme == value) return

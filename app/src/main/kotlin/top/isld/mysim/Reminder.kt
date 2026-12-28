@@ -32,15 +32,15 @@ class Reminder : BroadcastReceiver() {
 
         fun enabled(c: Context): Boolean {
             val m = manager(c)
-            if (m.getNotificationChannel(CHANNEL)?.name?.toString() != "到期提醒") {
-                m.createNotificationChannel(NotificationChannel(CHANNEL, "到期提醒", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            if (m.getNotificationChannel(CHANNEL)?.name?.toString() != tr("到期提醒")) {
+                m.createNotificationChannel(NotificationChannel(CHANNEL, tr("到期提醒"), NotificationManager.IMPORTANCE_DEFAULT).apply {
                     lockscreenVisibility = Notification.VISIBILITY_SECRET
                 })
             }
             return m.areNotificationsEnabled() && m.getNotificationChannel(CHANNEL).importance != NotificationManager.IMPORTANCE_NONE
         }
 
-        fun test(c: Context) = post(c, "test", null, "mySIM · 测试提醒", "这是一条测试通知")
+        fun test(c: Context) = post(c, "test", null, tr("mySIM · 测试提醒"), tr("这是一条测试通知"))
 
         private fun post(c: Context, tag: String, card: String?, title: String, text: String) {
             val open = Intent(c, MainActivity::class.java).setData(Uri.parse("mysim:card/$tag")).putExtra(EXTRA_CARD, card)
@@ -71,7 +71,7 @@ class Reminder : BroadcastReceiver() {
                 if (at >= 0 && mark?.startsWith("${due.date}:") == true) stale.remove(tag)
                 if (at >= 0 && mark != "${due.date}:$at") {
                     if (before) schedule(today) else {
-                        post(c, tag, card.id, "有卡片需要处理", "${Card.describe(due, today)} · 点按查看")
+                        post(c, tag, card.id, tr("有卡片需要处理"), tr("{0} · 点按查看", Card.describe(due, today)))
                         prefs.edit().putString(tag, "${due.date}:$at").apply()
                         stale.remove(tag)
                     }

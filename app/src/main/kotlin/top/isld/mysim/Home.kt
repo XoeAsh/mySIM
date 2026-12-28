@@ -92,7 +92,7 @@ fun MainPage() {
         },
         floatingActionButton = {
             if (main.selected == 0) GlassFloatingActionButton(onClick = { ui.open(Route.Edit("")) }, backdrop = backdrop) {
-                Icon(rememberSymbolPainter(MiuixIcons.Symbol.Add), "添加卡片", tint = MiuixTheme.colorScheme.onPrimary)
+                Icon(rememberSymbolPainter(MiuixIcons.Symbol.Add), tr("添加卡片"), tint = MiuixTheme.colorScheme.onPrimary)
             }
         },
     ) { padding ->
@@ -108,7 +108,7 @@ fun MainPage() {
     }
 }
 
-private val tabs = listOf(GlassNavigationItem(MiuixIcons.Symbol.HomeScreen.toImageVector(), "主页"), GlassNavigationItem(MiuixIcons.Symbol.Schedule.toImageVector(), "日程"), GlassNavigationItem(MiuixIcons.Symbol.AppSettings.toImageVector(), "设置"))
+private val tabs get() = listOf(GlassNavigationItem(MiuixIcons.Symbol.HomeScreen.toImageVector(), tr("主页")), GlassNavigationItem(MiuixIcons.Symbol.Schedule.toImageVector(), tr("日程")), GlassNavigationItem(MiuixIcons.Symbol.AppSettings.toImageVector(), tr("设置")))
 
 /** 底栏与分页同步；用 miuix 的弹簧动画切换，做法同官方示例的 MainPagerState。 */
 private class Tabs(private val pager: PagerState, private val scope: CoroutineScope) {
@@ -128,49 +128,58 @@ private class Tabs(private val pager: PagerState, private val scope: CoroutineSc
     fun sync() { if (job == null) selected = pager.currentPage }
 }
 
-private val filters = listOf("全部", "待办", "已过期", ESIM, PHYSICAL)
+private val filters get() = listOf(tr("全部"), tr("待办"), tr("已过期"), ESIM, typeName(PHYSICAL))
 
 @Composable
 private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
     val ui = LocalUi.current
+    var menu by remember { mutableStateOf<Card?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableIntStateOf(0) }
     val cards = remember(Repo.cards) { Repo.cards.filter { it.archived == null } }; val today = Repo.today; val show = Settings.showNumbers
-    val shown = remember(cards, today, query, filter) { cards.filter {
-        it.matches(query) && when (filter) { 1 -> it.dueWithin(today, 30); 2 -> it.expired(today); 3, 4 -> it.type == filters[filter]; else -> true }
+    val shown = remember(cards, today, query, filter, Language.option, Devices.names) { cards.filter {
+        (it.matches(query) || Devices.names[it.eid]?.contains(query.trim(), true) == true) && when (filter) { 1 -> it.dueWithin(today, 30); 2 -> it.expired(today); 3 -> it.type == ESIM; 4 -> it.type == PHYSICAL; else -> true }
     }.sortedBy { it.expiryOrder } }
 
-    ListPage("我的卡包", outer = padding, actions = { behavior ->
+    val target = menu
+    Sheet(target != null, target?.listTitle().orEmpty(), { menu = null }) {
+        if (target != null) {
+            ArrowPreference(title = tr("编辑"), onClick = { menu = null; ui.open(Route.Edit(target.id)) })
+            ArrowPreference(title = tr("批量管理"), onClick = { menu = null; ui.open(Route.Batch(target.id)) })
+        }
+    }
+
+    ListPage(tr("我的卡包"), outer = padding, actions = { behavior ->
         // 展开时与大标题齐平，折叠时随标题移到顶栏一行
         BarButton(
-            if (show) MiuixIcons.Symbol.Show else MiuixIcons.Symbol.Hide, if (show) "隐藏号码" else "显示号码",
+            if (show) MiuixIcons.Symbol.Show else MiuixIcons.Symbol.Hide, if (show) tr("隐藏号码") else tr("显示号码"),
             Modifier.offset { IntOffset(0, ((27.dp.toPx() + 24.sp.toPx()) * (1f - behavior.state.collapsedFraction)).roundToInt()) },
         ) { Settings.showNumbers(!show) }
     }) {
         item("search") {
             val focus = LocalFocusManager.current
-            InputField(query, { query = it }, { focus.clearFocus() }, false, {}, Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), label = "搜索运营商、号码、套餐或备注")
+            InputField(query, { query = it }, { focus.clearFocus() }, false, {}, Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), label = tr("搜索运营商、号码、套餐或备注"))
         }
         item("summary") {
             Group {
                 Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp)) {
-                    Metric("持有", cards.size) { query = ""; filter = 0 }
-                    Metric("30 天内待办", cards.count { it.dueWithin(today, 30) }) { query = ""; filter = 1 }
-                    Metric("已过期", cards.count { it.expired(today) }) { query = ""; filter = 2 }
+                    Metric(tr("持有"), cards.size) { query = ""; filter = 0 }
+                    Metric(tr("30 天内待办"), cards.count { it.dueWithin(today, 30) }) { query = ""; filter = 1 }
+                    Metric(tr("已过期"), cards.count { it.expired(today) }) { query = ""; filter = 2 }
                 }
-                ArrowPreference(title = "持有成本", onClick = onCost)
+                ArrowPreference(title = tr("持有成本"), onClick = onCost)
             }
-            if (cards.any { it.isDemo }) Hint("含预览示例，可在设置中移除")
+            if (cards.any { it.isDemo }) Hint(tr("含预览示例，可在设置中移除"))
             Repo.problem?.let { Hint(it) }
         }
         if (cards.isEmpty()) {
-            item("empty") { Group { ArrowPreference(title = "添加第一张卡", summary = "也可以在 设置 → 备份与恢复 导入旧版备份", onClick = { ui.open(Route.Edit("")) }) } }
+            item("empty") { Group { ArrowPreference(title = tr("添加第一张卡"), summary = tr("也可以在 设置 → 备份与恢复 导入旧版备份"), onClick = { ui.open(Route.Edit("")) }) } }
             return@ListPage
         }
         item("filter") { TabRow(filters, filter, { filter = it }, Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) }
-        if (shown.isEmpty()) item("none") { Hint("没有符合条件的卡片") }
+        if (shown.isEmpty()) item("none") { Hint(tr("没有符合条件的卡片")) }
         items(shown, key = { it.id }) { c ->
-            MiuixCard(Modifier.animateItem().fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), pressFeedbackType = PressFeedbackType.Sink, showIndication = true, onClick = { ui.open(Route.Detail(c.id)) }) {
+            MiuixCard(Modifier.animateItem().fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), pressFeedbackType = PressFeedbackType.Sink, showIndication = true, onClick = { ui.open(Route.Detail(c.id)) }, onLongPress = { menu = c }) {
                 BasicComponent(
                     title = remember(c.carrier, c.name) { c.listTitle() },
                     insideMargin = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 12.dp),
@@ -186,7 +195,7 @@ private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp), Arrangement.SpaceBetween) {
                     val style = MiuixTheme.textStyles.footnote1; val color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     Text(c.homeExpiry, Modifier.alignByBaseline(), style = style, color = color)
-                    Text("持有 ${c.held(today)} 天", Modifier.alignByBaseline(), style = style, color = color)
+                    Text(tr("持有 {0} 天", c.held(today)), Modifier.alignByBaseline(), style = style, color = color)
                 }
             }
         }

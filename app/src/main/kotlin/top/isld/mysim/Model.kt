@@ -28,34 +28,38 @@ object Cycle {
         if (cycle > 0) from.plusDays(cycle.toLong()) else from.plusMonths(-cycle.toLong())
 
     fun duration(cycle: Int): String = when {
-        cycle > 0 -> "${cycle}天"
-        cycle == 0 -> "未设置"
-        cycle % 12 == 0 -> "${-cycle / 12}年"
-        else -> "${-cycle}个月"
+        cycle > 0 -> tr("{0}天", cycle)
+        cycle == 0 -> tr("未设置")
+        cycle % 12 == 0 -> tr("{0}年", -cycle / 12)
+        else -> tr("{0}个月", -cycle)
     }
 
     fun label(cycle: Int): String = when {
-        cycle == 0 -> "未设置"
-        cycle > 0 -> if (cycle == 1) "每天" else "每 $cycle 天"
-        cycle == -1 -> "每月"
-        cycle == -12 -> "每年"
-        cycle % 12 == 0 -> "每 ${-cycle / 12} 年"
-        else -> "每 ${-cycle} 个月"
+        cycle == 0 -> tr("未设置")
+        cycle > 0 -> if (cycle == 1) tr("每天") else tr("每 {0} 天", cycle)
+        cycle == -1 -> tr("每月")
+        cycle == -12 -> tr("每年")
+        cycle % 12 == 0 -> tr("每 {0} 年", -cycle / 12)
+        else -> tr("每 {0} 个月", -cycle)
     }
 }
 
 @Serializable
-enum class RenewalMode(val label: String) {
-    EXPIRY("从原到期日顺延"), TODAY("从操作当天起算")
+enum class RenewalMode(private val key: String) {
+    EXPIRY("从原到期日顺延"), TODAY("从操作当天起算");
+    val label get() = tr(key)
 }
 
 /** 费率按 365 天、12 个月折合一年，展示时再舍入。 */
-enum class RateUnit(val label: String, val perYear: Long) {
-    DAY("日均", 365), MONTH("月均", 12), YEAR("年均", 1)
+enum class RateUnit(private val key: String, val perYear: Long) {
+    DAY("日均", 365), MONTH("月均", 12), YEAR("年均", 1);
+    val label get() = tr(key)
 }
 
 @Serializable
-enum class Kind(val label: String) { RENEW("续期"), KEEP("保号（历史）"), DELAY("续期（历史）"), TOPUP("充值"), OTHER("其他支出") }
+enum class Kind(private val key: String) { RENEW("续期"), KEEP("保号（历史）"), DELAY("续期（历史）"), TOPUP("充值"), OTHER("其他支出");
+    val label get() = tr(key)
+}
 
 @Serializable
 data class Record(
@@ -76,7 +80,7 @@ data class Record(
     val initializedBalance: Boolean = false,
 ) {
     val isRecharge get() = debit.startsWith('-')
-    val title get() = if (isRecharge) "充值保号" else kind.label
+    val title get() = if (isRecharge) tr("充值保号") else kind.label
     val balanceChange get() = when {
         isRecharge -> "+" + debit.drop(1)
         debit != "0" -> "−$debit"
@@ -99,6 +103,10 @@ data class Card(
     val emoji: String = "",
     val iccid: String = "",
     val eid: String = "",
+    val carrierId: String = "",
+    val mcc: String = "",
+    val mnc: String = "",
+    val calendarSync: Boolean = true,
     val note: String = "",
     val host: String = "",
     val token: String = "",
@@ -122,10 +130,17 @@ data class Card(
     val archived: Day? = null,
 ) {
     val title: String
-        get() = carrier.ifEmpty { "未知运营商" }.let { if (name.isEmpty()) it else "$it（$name）" }
-    val balanceLabel get() = if (balance.isBlank()) "未填写" else "$balance $currency"
-    val cycleTitle get() = if (expiry == null) "费用周期" else "续期周期"
-    val termTitle get() = if (expiry == null) "有效期与费用" else "有效期与续期"
+        get() = carrier.ifEmpty { tr("未知运营商") }.let { if (name.isEmpty()) it else "$it（$name）" }
+    val balanceLabel get() = if (balance.isBlank()) tr("未填写") else "$balance $currency"
+    val cycleTitle get() = if (expiry == null) tr("费用周期") else tr("续期周期")
+    val termTitle get() = if (expiry == null) tr("有效期与费用") else tr("有效期与续期")
+    val networkCode get() = when {
+        mcc.isBlank() && mnc.isBlank() -> ""
+        else -> "${mcc.ifBlank { "—" }} / ${mnc.ifBlank { "—" }}"
+    }
+    fun validNetworkIds() = (carrierId.isEmpty() || (carrierId.all { it in '0'..'9' } && carrierId.toIntOrNull() != null)) &&
+        (mcc.isEmpty() || mcc.matches(Regex("[0-9]{3}"))) &&
+        (mnc.isEmpty() || mnc.matches(Regex("[0-9]{2,3}")))
     val hasActivation get() = (host + token + oid + confirmation).isNotEmpty()
 
     fun phone(show: Boolean): String =
@@ -143,13 +158,16 @@ data class Card(
 
     val expiryOrder: LocalDate get() = expiry ?: LocalDate.MAX
 
-    val homeExpiry get() = expiry?.let { "$it 到期" } ?: "未设定"
+    val homeExpiry get() = expiry?.let { tr("{0} 到期", it) } ?: tr("未设定")
 
-    fun homeStatus(day: LocalDate) = "$type · ${status(day).replace(" ", "")}"
+    fun homeStatus(day: LocalDate): String {
+        val status = status(day)
+        return "${typeName(type)} · " + if (Language.english) status else status.replace(" ", "")
+    }
 
     fun status(day: LocalDate): String {
-        if (archived != null) return "已归档"
-        return due?.let { describe(it, day) } ?: "长期有效"
+        if (archived != null) return tr("已归档")
+        return due?.let { describe(it, day) } ?: tr("长期有效")
     }
 
     fun rate(unit: RateUnit): BigDecimal {
@@ -160,7 +178,7 @@ data class Card(
 
     fun renewalDate(date: LocalDate): LocalDate {
         val base = when (renewalMode) {
-            RenewalMode.EXPIRY -> requireNotNull(expiry) { "请先设置到期日" }
+            RenewalMode.EXPIRY -> requireNotNull(expiry) { tr("请先设置到期日") }
             RenewalMode.TODAY -> date
         }
         return Cycle.step(base, renew)
@@ -168,10 +186,10 @@ data class Card(
 
     fun balanceAfter(debit: String): String {
         if (debit == "0") return balance
-        require(balance.isNotEmpty() || debit.startsWith('-')) { "请先填写余额再扣款" }
+        require(balance.isNotEmpty() || debit.startsWith('-')) { tr("请先填写余额再扣款") }
         val remaining = BigDecimal(balance.ifEmpty { "0" }) - BigDecimal(debit)
-        require(remaining.signum() >= 0) { "余额不足，请更新余额或调整扣款金额" }
-        require(remaining < BigDecimal.TEN.pow(10)) { "充值后余额超出上限" }
+        require(remaining.signum() >= 0) { tr("余额不足，请更新余额或调整扣款金额") }
+        require(remaining < BigDecimal.TEN.pow(10)) { tr("充值后余额超出上限") }
         return amount(remaining.toPlainString())
     }
 
@@ -179,11 +197,11 @@ data class Card(
         renewed(today, if (balance.isEmpty()) "0" else fee)
 
     fun renewed(date: LocalDate, deduction: String, note: String = ""): Card {
-        val from = requireNotNull(expiry) { "请先设置到期日" }
+        val from = requireNotNull(expiry) { tr("请先设置到期日") }
         val to = renewalDate(date)
-        require(to.year <= 9999) { "新到期日超出范围" }
-        require(to != from) { "到期日未变，本次余额不变" }
-        require(date >= start) { "续期日期不能早于持有日期" }
+        require(to.year <= 9999) { tr("新到期日超出范围") }
+        require(to != from) { tr("到期日未变，本次余额不变") }
+        require(date >= start) { tr("续期日期不能早于持有日期") }
         val debit = renewalAmount(deduction)
         val record = Record(kind = Kind.RENEW, date = date, note = note.trim(), before = from, after = to,
             debit = debit, debitApplied = debit != "0", initializedBalance = balance.isEmpty() && debit.startsWith('-'))
@@ -213,8 +231,8 @@ data class Card(
         val remaining = records.filterNot { it.id == saved.id }
         val restored = if (saved.debitApplied) {
             val value = BigDecimal(balance) + BigDecimal(saved.debit)
-            require(value.signum() >= 0) { "余额不足以撤销这笔充值，请先撤销相关扣款或校准余额。" }
-            require(value < BigDecimal.TEN.pow(10)) { "撤销扣款后余额超出上限，请先校准余额。" }
+            require(value.signum() >= 0) { tr("余额不足以撤销这笔充值，请先撤销相关扣款或校准余额。") }
+            require(value < BigDecimal.TEN.pow(10)) { tr("撤销扣款后余额超出上限，请先校准余额。") }
             if (saved.initializedBalance && value.signum() == 0 && remaining.none { it.debitApplied }) ""
             else amount(value.toPlainString())
         } else balance
@@ -225,7 +243,7 @@ data class Card(
         val q = query.trim()
         if (q.isEmpty()) return true
         val digits = q.filter { it.isDigit() }
-        return listOf(name, carrier, note, keepMethod, "$dial$number", "$dial $number", Dial.country(iso), iccid, eid, plan)
+        return listOf(name, carrier, note, keepMethod, "$dial$number", "$dial $number", Dial.country(iso), iccid, eid, carrierId, mcc, mnc, mcc + mnc, plan)
             .plus(records.map { it.note }).any { it.contains(q, true) } ||
             (digits.length >= 3 && q.all { it.isDigit() || it in "+ -()" } && (dial + number).filter { it.isDigit() }.contains(digits))
     }
@@ -234,16 +252,16 @@ data class Card(
         fun describe(due: Due, day: LocalDate): String {
             val d = ChronoUnit.DAYS.between(day, due.date)
             return when {
-                d < 0 -> "已过期 ${-d} 天"
-                d == 0L -> "今天${due.label}"
-                else -> "剩 $d 天"
+                d < 0 -> tr("已过期 {0} 天", -d)
+                d == 0L -> tr("今天到期")
+                else -> tr("剩 {0} 天", d)
             }
         }
 
         fun amount(value: String): String {
             val s = value.trim()
             if (s.isEmpty()) return "0"
-            require(Regex("[0-9]{1,10}(\\.[0-9]{1,2})?").matches(s)) { "金额请填非负数，最多 10 位整数、2 位小数" }
+            require(Regex("[0-9]{1,10}(\\.[0-9]{1,2})?").matches(s)) { tr("金额请填非负数，最多 10 位整数、2 位小数") }
             return BigDecimal(s).let { if (it.signum() == 0) "0" else it.stripTrailingZeros().toPlainString() }
         }
 
@@ -251,7 +269,7 @@ data class Card(
             val s = value.trim().replace('−', '-').replace('－', '-')
             if (s.isEmpty()) return "0"
             require(Regex("[+-]?[0-9]{1,10}(\\.[0-9]{1,2})?").matches(s)) {
-                "请填写金额，最多 10 位整数、2 位小数"
+                tr("请填写金额，最多 10 位整数、2 位小数")
             }
             return BigDecimal(s).stripTrailingZeros().toPlainString()
         }
@@ -273,10 +291,10 @@ data class Card(
 object Milestone {
     const val DEFAULT_LEAD = 7
     val leads = listOf(-1, 0, 1, 3, 7, 14, 30, 60)
-    val labels = leads.map { when (it) {
-        -1 -> "关闭"
-        0 -> "仅当天"
-        else -> "提前 $it 天"
+    val labels get() = leads.map { when (it) {
+        -1 -> tr("关闭")
+        0 -> tr("仅当天")
+        else -> tr("提前 {0} 天", it)
     } }
 
     fun initialLead(cards: List<Card>): Int =

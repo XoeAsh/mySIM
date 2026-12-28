@@ -55,33 +55,35 @@ fun SettingsPage(padding: PaddingValues) {
             .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, "due"))
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notified = Reminder.enabled(context); if (it) Repo.refresh() else openSystem() }
-    Confirm(clearDemo, "移除预览示例？", "仅删除内置示例及其修改，手动添加和外部导入的其他卡片不受影响。", "移除", { clearDemo = false }) {
-        Repo.removeDemo { ui.toast(if (it) "示例已移除" else "移除失败") }
+    Confirm(clearDemo, tr("移除预览示例？"), tr("仅删除内置示例及其修改，手动添加和外部导入的其他卡片不受影响。"), tr("移除"), { clearDemo = false }) {
+        Repo.removeDemo { ui.toast(if (it) tr("示例已移除") else tr("移除失败")) }
     }
-    ListPage("设置", outer = padding, gap = 0.dp) {
+    ListPage(tr("设置"), outer = padding, gap = 0.dp) {
         item {
-            Group("外观") {
-                ArrowPreference(title = "主题设置", summary = Settings.theme.summary, onClick = { ui.open(Route.Theme) })
+            Group(tr("外观")) {
+                Choice(tr("语言"), listOf(tr("跟随系统"), "简体中文", "繁體中文", "English"), Language.option, onSelect = Settings::language)
+                ArrowPreference(title = tr("主题设置"), summary = Settings.theme.summary, onClick = { ui.open(Route.Theme) })
             }
-            Group("提醒") {
-                ArrowPreference(title = "通知权限", summary = if (notified) "已开启" else "未开启，点按授权", onClick = {
+            Group(tr("提醒")) {
+                ArrowPreference(title = tr("通知权限"), summary = if (notified) tr("已开启") else tr("未开启，点按授权"), onClick = {
                     if (!notified && Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else openSystem()
                 })
-                Choice("到期提醒", Milestone.labels, Milestone.leads.indexOf(Settings.lead),
+                Choice(tr("到期提醒"), Milestone.labels, Milestone.leads.indexOf(Settings.lead),
                     summary = when {
-                        Settings.lead > 1 -> "所有卡片在到期前 1 天和当天也会提醒"
-                        Settings.lead == 1 -> "所有卡片在到期当天也会提醒"
-                        else -> "适用于所有设有到期日的卡片"
+                        Settings.lead > 1 -> tr("所有卡片在到期前 1 天和当天也会提醒")
+                        Settings.lead == 1 -> tr("所有卡片在到期当天也会提醒")
+                        else -> tr("适用于所有设有到期日的卡片")
                     }) { Settings.lead(Milestone.leads[it]) }
-                Choice("提醒时间", (0..23).map { "%02d:00".format(it) }, Settings.hour,
+                Choice(tr("提醒时间"), (0..23).map { "%02d:00".format(it) }, Settings.hour,
                     enabled = Settings.lead >= 0) { Settings.hour(it) }
-                if (notified) ArrowPreference(title = "发送测试通知", onClick = { Reminder.test(context) })
+                CalendarSetting()
+                if (notified) ArrowPreference(title = tr("发送测试通知"), onClick = { Reminder.test(context) })
             }
-            Hint("系统省电可能造成延迟，重要的卡请另外留一份提醒。")
-            Group("隐私") {
+            Hint(tr("系统省电可能造成延迟，重要的卡请另外留一份提醒。"))
+            Group(tr("隐私")) {
                 SwitchPreference(
-                    title = "使用 Root 模式读卡", checked = Settings.rootSim, enabled = !checkingRoot,
-                    summary = if (checkingRoot) "正在检查 su 授权…" else "读取系统 SIM 卡时临时复制电话数据库，读取后删除副本",
+                    title = tr("使用 Root 模式读卡"), checked = Settings.rootSim, enabled = !checkingRoot,
+                    summary = if (checkingRoot) tr("正在检查 su 授权…") else tr("读取系统 SIM 卡时临时复制电话数据库，读取后删除副本"),
                     onCheckedChange = { enable ->
                         if (!enable) Settings.rootSim(false)
                         else if (!checkingRoot) {
@@ -90,20 +92,21 @@ fun SettingsPage(padding: PaddingValues) {
                                 val granted = withContext(Dispatchers.IO) { RootSimReader.hasRoot() }
                                 checkingRoot = false
                                 Settings.rootSim(granted)
-                                if (!granted) ui.toast("未取得 Root 权限，读卡模式保持关闭")
+                                if (!granted) ui.toast(tr("未取得 Root 权限，读卡模式保持关闭"))
                             }
                         }
                     },
                 )
-                SwitchPreference(checked = Settings.secure, onCheckedChange = { Settings.secure(it) }, title = "始终禁止截屏", summary = "开启后所有页面禁止截屏。扫码页面始终禁止截屏")
+                SwitchPreference(checked = Settings.secure, onCheckedChange = { Settings.secure(it) }, title = tr("始终禁止截屏"), summary = tr("开启后所有页面禁止截屏。扫码页面始终禁止截屏"))
             }
-            Group("数据") {
-                ArrowPreference(title = "备份与恢复", summary = if (Settings.backup.isEmpty()) "尚未备份" else if (Settings.dirty) "上次备份后有更改" else Settings.backup,
+            Group(tr("数据")) {
+                ArrowPreference(title = tr("EID 设备库"), summary = tr("已保存 {0} 台设备", Devices.names.size), onClick = { ui.open(Route.Devices) })
+                ArrowPreference(title = tr("备份与恢复"), summary = if (Settings.backup.isEmpty()) tr("尚未备份") else if (Settings.dirty) tr("上次备份后有更改") else Settings.backup,
                     onClick = { ui.open(Route.Backup) })
-                ArrowPreference(title = "已归档", summary = "${Repo.cards.count { it.archived != null }} 张卡", onClick = { ui.open(Route.Archive) })
-                if (Repo.cards.any { it.isDemo }) ArrowPreference(title = "移除预览示例", onClick = { clearDemo = true })
+                ArrowPreference(title = tr("已归档"), summary = tr("{0} 张卡", Repo.cards.count { it.archived != null }), onClick = { ui.open(Route.Archive) })
+                if (Repo.cards.any { it.isDemo }) ArrowPreference(title = tr("移除预览示例"), onClick = { clearDemo = true })
             }
-            Hint("mySIM ${BuildConfig.VERSION_NAME} · 离线使用，不联网\n界面组件来自 miuix（Apache-2.0）")
+            Hint(tr("mySIM {0} · 离线使用，不联网\n界面组件来自 miuix（Apache-2.0）", BuildConfig.VERSION_NAME))
         }
     }
 }
@@ -133,7 +136,7 @@ fun BackupPage() {
         scope.launch {
             val r = withContext(Dispatchers.IO) { runCatching(block) }
             busy = false
-            r.onSuccess(done).onFailure { ui.toast((it as? IllegalArgumentException)?.message ?: "操作失败，请检查文件和存储空间") }
+            r.onSuccess(done).onFailure { ui.toast((it as? IllegalArgumentException)?.message ?: tr("操作失败，请检查文件和存储空间")) }
         }
     }
     fun parse(text: String, pass: String?) = work({ try { Backup.parse(text, pass) } catch (_: PasswordRequired) { null } }) { cards ->
@@ -143,7 +146,7 @@ fun BackupPage() {
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
         val request = pending
         pending = null
-        if (uri != null && request == null) ui.toast("页面已重建，未写入数据，请重新导出")
+        if (uri != null && request == null) ui.toast(tr("页面已重建，未写入数据，请重新导出"))
         if (uri != null && request != null) work({
             val text = Backup.exportChecked(request.cards, request.encrypt, request.pass, request.secrets)
             context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) }
@@ -151,53 +154,53 @@ fun BackupPage() {
             check(actual == text && Backup.parse(actual, request.pass).size == request.cards.size)
         }) {
             val whenSaved = java.time.LocalDateTime.now().withNano(0).withSecond(0).toString().replace('T', ' ')
-            val format = if (request.encrypt) "加密" else "明文"
-            val secretNote = if (request.secrets && request.cards.any { it.hasActivation }) "含激活信息" else "不含激活信息"
+            val format = if (request.encrypt) tr("加密") else tr("明文")
+            val secretNote = if (request.secrets && request.cards.any { it.hasActivation }) tr("含激活信息") else tr("不含激活信息")
             Settings.backedUp("$whenSaved · $format · $secretNote", request.cards != Repo.cards || Repo.damagedCount > 0)
-            ui.toast("已校验 ${request.cards.size} 张卡片" + if (Repo.damagedCount > 0) "，另有 ${Repo.damagedCount} 条无法导出" else "")
+            ui.toast(tr("已校验 {0} 张卡片", request.cards.size) + if (Repo.damagedCount > 0) tr("，另有 {0} 条无法导出", Repo.damagedCount) else "")
         }
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) work({ Images.read(context, uri).decodeToString() }) { parse(it, null) }
     }
-    fun export(pass: String?) { pending = ExportRequest(encrypt, pass, secrets, Repo.cards); create.launch("mySIM-${Repo.today}${if (pass == null) "" else "-加密"}.json") }
+    fun export(pass: String?) { pending = ExportRequest(encrypt, pass, secrets, Repo.cards); create.launch(tr("mySIM-{0}{1}.json", Repo.today, if (pass == null) "" else tr("-加密"))) }
 
-    ListPage("备份与恢复", ui::back) {
+    ListPage(tr("备份与恢复"), ui::back) {
         item {
-            if (Settings.backup.isNotEmpty()) Hint("上次校验  ${Settings.backup}" + if (Settings.dirty) "\n此后数据有变动或备份不完整" else "")
-            if (Repo.damagedCount > 0) Hint("有 ${Repo.damagedCount} 条记录无法读取，本次仅导出可读卡片。")
-            Group("导出") {
-                SwitchPreference(checked = encrypt, onCheckedChange = { encrypt = it }, title = "用密码加密", summary = "忘记密码将无法恢复")
-                SwitchPreference(checked = secrets, onCheckedChange = { secrets = it }, title = "包含 eSIM 激活信息", summary = "激活码、确认码等")
-                ArrowPreference(title = "导出全部卡片", summary = if (busy) "处理中…" else "${Repo.cards.size} 张", enabled = !busy && Repo.cards.isNotEmpty(), onClick = { if (encrypt) askNew = true else askPlain = true })
+            if (Settings.backup.isNotEmpty()) Hint(tr("上次校验  {0}", Settings.backup) + if (Settings.dirty) tr("\n此后数据有变动或备份不完整") else "")
+            if (Repo.damagedCount > 0) Hint(tr("有 {0} 条记录无法读取，本次仅导出可读卡片。", Repo.damagedCount))
+            Group(tr("导出")) {
+                SwitchPreference(checked = encrypt, onCheckedChange = { encrypt = it }, title = tr("用密码加密"), summary = tr("忘记密码将无法恢复"))
+                SwitchPreference(checked = secrets, onCheckedChange = { secrets = it }, title = tr("包含 eSIM 激活信息"), summary = tr("激活码、确认码等"))
+                ArrowPreference(title = tr("导出全部卡片"), summary = if (busy) tr("处理中…") else tr("{0} 张", Repo.cards.size), enabled = !busy && Repo.cards.isNotEmpty(), onClick = { if (encrypt) askNew = true else askPlain = true })
             }
-            Hint("本次备份使用第 ${Backup.versionFor(Repo.cards)} 版格式。含充值保号流水的备份需要 mySIM 2.2.1 或更高版本。" + if (Repo.cards.any { it.isDemo }) "导出包含预览示例。" else "")
-            Group("导入") {
-                ArrowPreference(title = "导入备份", summary = "支持旧版备份。只新增，跳过重复 ID 和 ICCID", enabled = !busy, onClick = { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) })
+            Hint(tr("本次备份使用第 {0} 版格式。含充值保号流水的备份需要 mySIM 2.2.1 或更高版本。", Backup.versionFor(Repo.cards)) + if (Repo.cards.any { it.isDemo }) tr("导出包含预览示例。") else "")
+            Group(tr("导入")) {
+                ArrowPreference(title = tr("导入备份"), summary = tr("支持旧版备份。只新增，跳过重复 ID 和 ICCID"), enabled = !busy, onClick = { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) })
             }
         }
     }
-    PasswordDialog(askNew, "设置备份密码", true, { askNew = false }) { export(it) }
-    PasswordDialog(askOld, "输入备份密码", false, { askOld = false }) { pass -> locked?.let { parse(it, pass) } }
-    Confirm(askPlain, "导出明文备份？", "任何拿到文件的人都能看到号码、卡片标识" + (if (secrets) "和激活信息。" else "。"), "继续", { askPlain = false }) { export(null) }
+    PasswordDialog(askNew, tr("设置备份密码"), true, { askNew = false }) { export(it) }
+    PasswordDialog(askOld, tr("输入备份密码"), false, { askOld = false }) { pass -> locked?.let { parse(it, pass) } }
+    Confirm(askPlain, tr("导出明文备份？"), tr("任何拿到文件的人都能看到号码、卡片标识") + (if (secrets) tr("和激活信息。") else "。"), tr("继续"), { askPlain = false }) { export(null) }
     val p = plan
-    Confirm(askImport, "导入 ${p?.fresh?.size ?: 0} 张新卡片？", "跳过 ID 相同的 ${p?.sameId ?: 0} 张、ICCID 相同的 ${p?.sameIccid ?: 0} 张。\n" + p?.fresh.orEmpty().take(6).joinToString("\n") { it.title } + if (p?.fresh.orEmpty().size > 6) "\n…" else "", "导入", { askImport = false }) {
+    Confirm(askImport, tr("导入 {0} 张新卡片？", p?.fresh?.size ?: 0), tr("跳过 ID 相同的 {0} 张、ICCID 相同的 {1} 张。\n", p?.sameId ?: 0, p?.sameIccid ?: 0) + p?.fresh.orEmpty().take(6).joinToString("\n") { it.title } + if (p?.fresh.orEmpty().size > 6) "\n…" else "", tr("导入"), { askImport = false }) {
         val fresh = p?.fresh.orEmpty()
-        if (fresh.isEmpty()) ui.toast("没有需要导入的卡片")
-        else Repo.add(fresh) { ok -> ui.toast(if (ok) "已导入 ${fresh.size} 张卡片" else "写入失败，请检查存储空间") }
+        if (fresh.isEmpty()) ui.toast(tr("没有需要导入的卡片"))
+        else Repo.add(fresh) { ok -> ui.toast(if (ok) tr("已导入 {0} 张卡片", fresh.size) else tr("写入失败，请检查存储空间")) }
     }
 }
 
 @Composable
 private fun PasswordDialog(show: Boolean, title: String, create: Boolean, onDismiss: () -> Unit, onOk: (String) -> Unit) =
-    OverlayDialog(show = show, title = title, summary = if (create) "至少 8 位。密码不会保存，忘记后无法找回。" else null, onDismissRequest = onDismiss) {
+    OverlayDialog(show = show, title = title, summary = if (create) tr("至少 8 位。密码不会保存，忘记后无法找回。") else null, onDismissRequest = onDismiss) {
         var a by remember { mutableStateOf("") }
         var b by remember { mutableStateOf("") }
         val line = Modifier.fillMaxWidth().padding(bottom = 12.dp)
         Column(Modifier.imePadding()) {
-            Field("密码", a, 128, line, KeyboardType.Password, hidden = true) { a = it }
-            if (create) Field("再输入一次", b, 128, line, KeyboardType.Password, hidden = true) { b = it }
-            Buttons("取消", "确定", onDismiss, enabled = if (create) a.length >= 8 && a == b else a.isNotEmpty()) { onDismiss(); onOk(a) }
+            Field(tr("密码"), a, 128, line, KeyboardType.Password, hidden = true) { a = it }
+            if (create) Field(tr("再输入一次"), b, 128, line, KeyboardType.Password, hidden = true) { b = it }
+            Buttons(tr("取消"), tr("确定"), onDismiss, enabled = if (create) a.length >= 8 && a == b else a.isNotEmpty()) { onDismiss(); onOk(a) }
         }
     }
 
@@ -214,13 +217,13 @@ fun CostPage() {
             Card.money(group.sumOf { it.second })
         }
     }
-    ListPage("持有成本", ui::back, gap = 0.dp) {
+    ListPage(tr("持有成本"), ui::back, gap = 0.dp) {
         item {
-            Group("合计") {
-                if (rows.isEmpty()) BasicComponent(title = "暂无有效卡片")
+            Group(tr("合计")) {
+                if (rows.isEmpty()) BasicComponent(title = tr("暂无有效卡片"))
                 totals.forEach { (currency, monthly) ->
                     BasicComponent(title = currency, endActions = {
-                        Text("$monthly / 月", style = MiuixTheme.textStyles.title4)
+                        Text(tr("{0} / 月", monthly), style = MiuixTheme.textStyles.title4)
                     })
                 }
             }
@@ -236,7 +239,7 @@ fun CostPage() {
                         Text("${card.currency} ${card.fee} / ${Cycle.duration(card.renew)}",
                             style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantActions)
                     }
-                    val averages = remember(card.fee, card.renew) {
+                    val averages = remember(card.fee, card.renew, Language.option) {
                         RateUnit.entries.joinToString(" · ") { unit ->
                             val rate = if (unit == RateUnit.MONTH) monthly else card.rate(unit)
                             "${unit.label} ${Card.money(rate)}"

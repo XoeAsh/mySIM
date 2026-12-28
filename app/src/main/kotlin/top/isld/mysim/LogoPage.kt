@@ -57,23 +57,23 @@ fun LogoPage(iso: String, carrier: String) {
             }
             if (data.isNullOrEmpty()) {
                 picking = false
-                ui.toast("图标读取失败")
+                ui.toast(tr("图标读取失败"))
             } else {
                 ui.pickedLogo = data
                 ui.back()
             }
         }
     }
-    ListPage("运营商 Logo", ui::back) {
+    ListPage(tr("运营商 Logo"), ui::back) {
         item("search") {
             val focus = LocalFocusManager.current
             InputField(query, { query = it }, { focus.clearFocus() }, false, {},
                 Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp),
-                label = "搜索运营商、国家或地区")
+                label = tr("搜索运营商、国家或地区"))
             Hint(when {
-                index == null -> "正在加载预设…"
-                matches.isEmpty() -> "未找到图标，试试其他名称或从相册选择"
-                else -> "${matches.size} 个图标 · 选择后仅替换 Logo"
+                index == null -> tr("正在加载预设…")
+                matches.isEmpty() -> tr("未找到图标，试试其他名称或从相册选择")
+                else -> tr("{0} 个图标 · 选择后仅替换 Logo", matches.size)
             })
         }
         items(rows, key = { it.first().file }) { row ->

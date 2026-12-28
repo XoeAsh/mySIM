@@ -48,6 +48,8 @@ sealed interface Route : NavKey {
     @Serializable data object Costs : Route
     @Serializable data object Archive : Route
     @Serializable data object Backup : Route
+    @Serializable data object Devices : Route
+    @Serializable data class Batch(val first: String) : Route
 }
 
 class Ui(private val stack: NavBackStack, private val scope: CoroutineScope, val snackbar: SnackbarHostState) {
@@ -101,7 +103,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(requested) {
                 val id = requested ?: return@LaunchedEffect
                 requested = null
-                if (stack.any { it is Route.Edit }) ui.toast("请先保存或放弃当前编辑")
+                if (stack.any { it is Route.Edit }) ui.toast(tr("请先保存或放弃当前编辑"))
                 else if (Repo.find(id) != null) { ui.home(); ui.open(Route.Detail(id)) }
             }
             CompositionLocalProvider(LocalUi provides ui, LocalDensity provides scaled) {
@@ -117,6 +119,8 @@ class MainActivity : ComponentActivity() {
                         entry<Route.Costs> { CostPage() }
                         entry<Route.Archive> { ArchivePage() }
                         entry<Route.Backup> { BackupPage() }
+                        entry<Route.Devices> { DevicesPage() }
+                        entry<Route.Batch> { BatchPage(it.first) }
                     }
                 }
             }

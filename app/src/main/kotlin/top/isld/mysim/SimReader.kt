@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.telephony.SubscriptionInfo
 import android.telephony.SubscriptionManager
+import android.telephony.TelephonyManager
 import android.telephony.euicc.EuiccManager
 
 internal class SimSlot(val id: Int, val slot: Int, val label: String, val details: SimDetails? = null)
@@ -15,8 +16,24 @@ internal object SimReader {
     private fun CharSequence?.clean() = this?.toString()?.trim().orEmpty()
     private fun manager(c: Context) = c.getSystemService(SubscriptionManager::class.java)
 
+    /** 只对启用中的订阅查询 SIM，不能用当前卡槽的网络名称去覆盖历史配置。 */
+    fun enrich(c: Context, row: SimDetails): SimDetails {
+        val id = row.subId?.takeIf { row.enabled && it >= 0 } ?: return row
+        val tm = runCatching { c.getSystemService(TelephonyManager::class.java).createForSubscriptionId(id) }.getOrNull() ?: return row
+        val operator = attempt { tm.simOperator.clean() }.takeIf { it.matches(Regex("[0-9]{5,6}")) }
+        val spn = attempt { tm.simOperatorName.clean() }
+        val carrier = if (Build.VERSION.SDK_INT >= 28) attempt { tm.simCarrierIdName.clean() } else ""
+        val cid = if (Build.VERSION.SDK_INT >= 28) runCatching { tm.simCarrierId }.getOrNull() else null
+        return row.copy(carrier = SimInfoRows.operator(spn, carrier, row.carrier),
+            carrierId = cid?.takeIf { it >= 0 }?.toString() ?: row.carrierId,
+            mcc = operator?.take(3) ?: row.mcc, mnc = operator?.drop(3) ?: row.mnc)
+    }
+
     fun slots(c: Context): List<SimSlot> = manager(c).activeSubscriptionInfoList.orEmpty().map {
-        SimSlot(it.subscriptionId, it.simSlotIndex, "${if (it.simSlotIndex < 0) "已启用的卡" else "卡 ${it.simSlotIndex + 1}"}  ${it.displayName.clean()}")
+        val spn = attempt { c.getSystemService(TelephonyManager::class.java).createForSubscriptionId(it.subscriptionId).simOperatorName.clean() }
+        val name = SimInfoRows.operator(spn, it.displayName.clean(), it.carrierName.clean())
+        val label = if (it.simSlotIndex < 0) tr("已启用的卡") else tr("卡 {0}", it.simSlotIndex + 1)
+        SimSlot(it.subscriptionId, it.simSlotIndex, "$label  $name")
     }
 
     /** 把能读到的资料填进 [into]，返回新卡片和缺失字段。 */
@@ -29,7 +46,12 @@ internal object SimReader {
         @Suppress("DEPRECATION")
         val raw = attempt { (if (Build.VERSION.SDK_INT >= 33) manager(c).getPhoneNumber(slot.id) else info.number).clean() }
             .takeIf { Regex("[+]?[0-9 ()-]{3,32}").matches(it) }.orEmpty()
-        return SimDetails(slot.slot, type, info.carrierName.clean(), info.countryIso.clean(), iccid, eid, raw).applyTo(into)
+        val fallback = SimInfoRows.operator(info.displayName.clean(), info.carrierName.clean())
+        val row = SimDetails(slot.slot, type, fallback, info.countryIso.clean(), iccid, eid, raw, subId = slot.id,
+            carrierId = if (Build.VERSION.SDK_INT >= 29 && info.carrierId >= 0) info.carrierId.toString() else "",
+            mcc = if (Build.VERSION.SDK_INT >= 29) info.mccString.orEmpty() else "",
+            mnc = if (Build.VERSION.SDK_INT >= 29) info.mncString.orEmpty() else "")
+        return enrich(c, row).applyTo(into)
     }
 
     private fun eid(c: Context, info: SubscriptionInfo): String {

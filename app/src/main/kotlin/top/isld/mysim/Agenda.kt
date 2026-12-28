@@ -13,10 +13,10 @@ fun agenda(cards: List<Card>, today: LocalDate): List<Event> {
 }
 
 fun Event.section(today: LocalDate) = when (ChronoUnit.DAYS.between(today, due.date)) {
-    in Long.MIN_VALUE..-1L -> "已逾期"
-    0L -> "今天"
-    in 1L..7L -> "未来 7 天"
-    else -> "第 8 至 30 天"
+    in Long.MIN_VALUE..-1L -> tr("已逾期")
+    0L -> tr("今天")
+    in 1L..7L -> tr("未来 7 天")
+    else -> tr("第 8 至 30 天")
 }
 
 private const val DEMO_PREFIX = "d3e00000-0000-4000-8000-00000000000"

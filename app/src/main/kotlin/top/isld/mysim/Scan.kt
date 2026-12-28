@@ -28,7 +28,7 @@ fun ScanPage() {
     val ui = LocalUi.current
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
-    var hint by remember { mutableStateOf("将 eSIM 激活二维码置于画面中央") }
+    var hint by remember { mutableStateOf(tr("将 eSIM 激活二维码置于画面中央")) }
     var finished by remember { mutableStateOf(false) }
     val view = remember { PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE } }
     Secure(true)
@@ -44,16 +44,16 @@ fun ScanPage() {
                 if (finished) return@post
                 runCatching { Activation.parse(text) }
                     .onSuccess { finished = true; ui.scanned = it; ui.back() }
-                    .onFailure { hint = "这不是支持的 eSIM 激活码，请换一个二维码" }
+                    .onFailure { hint = tr("这不是支持的 eSIM 激活码，请换一个二维码") }
             }
         }
         controller.initializationFuture.addListener({
-            if (!runCatching { controller.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) }.getOrDefault(false)) hint = "相机不可用，请返回后从图片识别"
+            if (!runCatching { controller.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) }.getOrDefault(false)) hint = tr("相机不可用，请返回后从图片识别")
         }, androidx.core.content.ContextCompat.getMainExecutor(context))
-        runCatching { controller.bindToLifecycle(owner); view.controller = controller }.onFailure { hint = "相机不可用，请返回后从图片识别" }
+        runCatching { controller.bindToLifecycle(owner); view.controller = controller }.onFailure { hint = tr("相机不可用，请返回后从图片识别") }
         onDispose { view.controller = null; controller.unbind(); worker.shutdown() }
     }
-    ListPage("扫描激活码", ui::back) {
+    ListPage(tr("扫描激活码"), ui::back) {
         item {
             MiuixCard(Modifier.fillMaxWidth().padding(12.dp)) { AndroidView({ view }, Modifier.fillMaxWidth().height(420.dp)) }
             Hint(hint)

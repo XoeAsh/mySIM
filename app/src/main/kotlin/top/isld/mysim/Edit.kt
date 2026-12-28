@@ -38,14 +38,14 @@ import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 
-private val UNITS = listOf("天", "个月", "年")
+private val UNITS get() = listOf(tr("天"), tr("个月"), tr("年"))
 
 /** 周期输入：数字 + 单位。 */
 @Serializable
 data class CycleInput(val count: String, val unit: Int) {
     fun value(name: String): Int {
         val n = count.trim().toIntOrNull() ?: 0
-        require(n > 0 && n <= if (unit == 0) 36500 else if (unit == 1) 1200 else 100) { "${name}请填正整数" }
+        require(n > 0 && n <= if (unit == 0) 36500 else if (unit == 1) 1200 else 100) { tr("{0}请填正整数", name) }
         return when (unit) { 0 -> n; 1 -> -n; else -> -12 * n }
     }
     companion object {
@@ -77,13 +77,14 @@ private fun Draft.checked(): Card {
         currency = card.currency.trim().uppercase(), fee = Card.amount(fee), renew = cycle.value(card.cycleTitle),
         plan = card.plan.trim(), keepMethod = card.keepMethod.trim(),
     )
-    require((c.name + c.carrier + c.number + c.iccid + c.host).isNotEmpty()) { "运营商、备注、号码、ICCID、SM-DP+ 地址至少填一项" }
-    require(!c.number.startsWith("+") && (dial.isEmpty() || zones.isNotEmpty())) { "请检查号码及国际区号" }
-    require(Images.isEmoji(c.emoji)) { "自定义图标只能填写一个 emoji" }
-    require(Regex("[A-Z]{3}").matches(c.currency)) { "币种请填写三位字母，如 CNY" }
-    require(c.start <= Repo.today) { "持有日期不能晚于今天" }
-    require(c.expiry == null || c.expiry >= c.start) { "到期日不能早于持有日期" }
-    require(c.records.none { it.date < c.start }) { "持有日期不能晚于已有流水" }
+    require((c.name + c.carrier + c.number + c.iccid + c.host).isNotEmpty()) { tr("运营商、备注、号码、ICCID、SM-DP+ 地址至少填一项") }
+    require(!c.number.startsWith("+") && (dial.isEmpty() || zones.isNotEmpty())) { tr("请检查号码及国际区号") }
+    require(Images.isEmoji(c.emoji)) { tr("自定义图标只能填写一个 emoji") }
+    require(Regex("[A-Z]{3}").matches(c.currency)) { tr("币种请填写三位字母，如 CNY") }
+    require(c.validNetworkIds()) { tr("Carrier ID 请填非负整数，MCC 为 3 位，MNC 为 2 或 3 位数字") }
+    require(c.start <= Repo.today) { tr("持有日期不能晚于今天") }
+    require(c.expiry == null || c.expiry >= c.start) { tr("到期日不能早于持有日期") }
+    require(c.records.none { it.date < c.start }) { tr("持有日期不能晚于已有流水") }
     if (c.host.isNotEmpty()) c.activation().code()
     return c.withEditedBalance(balance, Repo.today)
 }
@@ -131,7 +132,7 @@ fun EditPage(id: String) {
 
     fun fill(a: Activation) {
         edit { copy(host = a.host, token = a.token, oid = a.oid, required = a.required, confirmation = "") }
-        ui.toast("已填入激活信息，请核对后保存")
+        ui.toast(tr("已填入激活信息，请核对后保存"))
     }
     fun receive(a: Activation) { if (draft.card.hasActivation) { incoming = a; askReplace = true } else fill(a) }
     LaunchedEffect(ui.scanned) { ui.scanned?.let { ui.scanned = null; receive(it) } }
@@ -144,16 +145,16 @@ fun EditPage(id: String) {
             if (ok) {
                 ui.back()
                 if (original == null) ui.open(Route.Detail(card.id))
-                ui.toast("已保存")
-            } else ui.toast("保存失败，请检查资料与存储空间")
+                ui.toast(tr("已保存"))
+            } else ui.toast(tr("保存失败，请检查资料与存储空间"))
         }
     }
-    fun attempt(block: () -> Unit) = try { block() } catch (e: IllegalArgumentException) { ui.toast(e.message ?: "请检查卡片信息") }
+    fun attempt(block: () -> Unit) = try { block() } catch (e: IllegalArgumentException) { ui.toast(e.message ?: tr("请检查卡片信息")) }
     fun submit(ignoreTwin: Boolean = false) = attempt {
         val card = draft.checked()
         if (original != null && card.currency != original.currency) {
             require(original.records.none { it.amount != "0" || it.debit != "0" } && original.balance.isEmpty()) {
-                "已有余额或余额变动记录，不能直接更换币种"
+                tr("已有余额或余额变动记录，不能直接更换币种")
             }
         }
         val same = if (card.iccid.isEmpty()) null else Repo.cards.firstOrNull { it.id != card.id && Backup.iccidKey(it.iccid) == Backup.iccidKey(card.iccid) }
@@ -171,130 +172,140 @@ fun EditPage(id: String) {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     if (root) RootSimReader.read(context).map {
-                        SimSlot(-1, it.slot, it.label, it)
+                        val row = SimReader.enrich(context, it)
+                        SimSlot(row.subId ?: -1, row.slot, row.label, row)
                     } else SimReader.slots(context)
                 }
             }
             readingSim = false
             result.onSuccess {
                 slots = it
-                if (it.isEmpty()) ui.toast(if (root) "电话数据库中没有 SIM 记录" else "没有读到启用中的 SIM 卡，请手动填写")
+                if (it.isEmpty()) ui.toast(if (root) tr("电话数据库中没有 SIM 记录") else tr("没有读到启用中的 SIM 卡，请手动填写"))
             }.onFailure {
                 val failure = it as? RootSimReader.Failure
                 if (failure?.denied == true) Settings.rootSim(false)
-                ui.toast(failure?.reason ?: if (root) "无法读取电话数据库副本，请检查系统兼容性" else "系统不允许读取，请检查电话权限")
+                ui.toast(failure?.reason ?: if (root) tr("无法读取电话数据库副本，请检查系统兼容性") else tr("系统不允许读取，请检查电话权限"))
             }
         }
     }
     val phone = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (it[Manifest.permission.READ_PHONE_STATE] == true) loadSlots() else ui.toast("未授权电话权限，可手动填写")
+        if (it[Manifest.permission.READ_PHONE_STATE] == true) loadSlots() else ui.toast(tr("未授权电话权限，可手动填写"))
     }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) ui.open(Route.Scan) else ui.toast("未授权相机，可从图片识别") }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) ui.open(Route.Scan) else ui.toast(tr("未授权相机，可从图片识别")) }
     fun granted(p: String) = context.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
     fun <T> load(work: () -> T, done: (T) -> Unit) {
         scope.launch {
             val r = withContext(Dispatchers.IO) { runCatching(work) }
-            r.onSuccess(done).onFailure { ui.toast((it as? IllegalArgumentException)?.message ?: "读取失败，请换一张图片") }
+            r.onSuccess(done).onFailure { ui.toast((it as? IllegalArgumentException)?.message ?: tr("读取失败，请换一张图片")) }
         }
     }
     val image = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
     val logo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) load({ Images.thumbnail(Images.read(context, uri)) }) { autoLogo = false; edit { copy(logo = it) } } }
     val code = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) load({ Images.activation(Images.read(context, uri)) }, ::receive) }
 
-    ListPage(if (original == null) "添加卡片" else "编辑卡片", ::close, actions = {
-        BarButton(MiuixIcons.Symbol.Ok, "保存") { submit() }
+    ListPage(if (original == null) tr("添加卡片") else tr("编辑卡片"), ::close, actions = {
+        BarButton(MiuixIcons.Symbol.Ok, tr("保存")) { submit() }
     }) {
         item("basic") {
-            Group("卡片资料") {
-                ArrowPreference(title = "读取系统 SIM 卡", enabled = !readingSim, summary = when {
-                    readingSim -> "正在读取…"
-                    Settings.rootSim -> "Root 模式 · 读取 ICCID、EID 和手机号"
-                    else -> "读取系统允许访问的字段，未读到的可手动填写"
+            Group(tr("卡片资料")) {
+                ArrowPreference(title = tr("读取系统 SIM 卡"), enabled = !readingSim, summary = when {
+                    readingSim -> tr("正在读取…")
+                    Settings.rootSim -> tr("Root 模式 · 读取 ICCID、EID 和手机号")
+                    else -> tr("读取系统允许访问的字段，未读到的可手动填写")
                 }, onClick = {
                     if (Settings.rootSim || (granted(Manifest.permission.READ_PHONE_STATE) && granted(Manifest.permission.READ_PHONE_NUMBERS))) loadSlots()
                     else phone.launch(arrayOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_PHONE_NUMBERS))
                 })
-                ArrowPreference(title = "运营商 Logo", summary = if (c.logo.isEmpty()) "自动匹配；未匹配时显示应用图标" else "从预设库更换", startAction = { Logo(c.logo) }, onClick = { ui.open(Route.Logos(c.iso, c.carrier)) })
-                ArrowPreference(title = "从相册选择 Logo", onClick = { logo.launch(image) })
-                if (c.logo.isNotEmpty()) ArrowPreference(title = "移除 Logo", onClick = { autoLogo = false; edit { copy(logo = "") } })
-                DateRow("持有日期", c.start) { edit { copy(start = it) } }
-                Choice("卡片类型", listOf(ESIM, PHYSICAL), if (c.type == ESIM) 0 else 1) { edit { copy(type = if (it == 0) ESIM else PHYSICAL) } }
+                ArrowPreference(title = tr("运营商 Logo"), summary = if (c.logo.isEmpty()) tr("自动匹配；未匹配时显示应用图标") else tr("从预设库更换"), startAction = { Logo(c.logo) }, onClick = { ui.open(Route.Logos(c.iso, c.carrier)) })
+                ArrowPreference(title = tr("从相册选择 Logo"), onClick = { logo.launch(image) })
+                if (c.logo.isNotEmpty()) ArrowPreference(title = tr("移除 Logo"), onClick = { autoLogo = false; edit { copy(logo = "") } })
+                DateRow(tr("持有日期"), c.start) { edit { copy(start = it) } }
+                Choice(tr("卡片类型"), listOf(ESIM, typeName(PHYSICAL)), if (c.type == ESIM) 0 else 1) { edit { copy(type = if (it == 0) ESIM else PHYSICAL) } }
             }
-            Field("运营商", c.carrier, 80) { value ->
+            Field(tr("运营商"), c.carrier, 80) { value ->
                 edit { copy(carrier = value) }
             }
-            Field("备注 · 可空", c.name, 60) { edit { copy(name = it) } }
-            Field("国际区号，如 +86", c.dial, 6, type = KeyboardType.Phone) { v ->
+            Field(tr("备注 · 可空"), c.name, 60) { edit { copy(name = it) } }
+            Field(tr("国际区号，如 +86"), c.dial, 6, type = KeyboardType.Phone) { v ->
                 val zones = Dial.countries(v); edit { copy(dial = v, iso = if (iso in zones) iso else zones.singleOrNull().orEmpty()) }
             }
             val zones = Dial.countries(c.dial)
             if (zones.size > 1) Group {
                 val options = listOf("") + zones
-                Choice("国家或地区", options.map { if (it.isEmpty()) "未指定" else "${Dial.flag(it)}  ${Dial.country(it)}" }, options.indexOf(c.iso)) { edit { copy(iso = options[it]) } }
+                Choice(tr("国家或地区"), options.map { if (it.isEmpty()) tr("未指定") else "${Dial.flag(it)}  ${Dial.country(it)}" }, options.indexOf(c.iso)) { edit { copy(iso = options[it]) } }
             } else if (zones.size == 1) Hint("${Dial.flag(zones[0])} ${Dial.country(zones[0])}")
-            Field("手机号，不含区号", c.number, 32, type = KeyboardType.Phone) { edit { copy(number = it) } }
-            Field("自定义 emoji，留空使用国旗", c.emoji, 64) { edit { copy(emoji = it) } }
+            Field(tr("手机号，不含区号"), c.number, 32, type = KeyboardType.Phone) { edit { copy(number = it) } }
+            Field(tr("自定义 emoji，留空使用国旗"), c.emoji, 64) { edit { copy(emoji = it) } }
             Field("ICCID", c.iccid, 32) { edit { copy(iccid = it) } }
-            if (c.type == ESIM) Field("EID", c.eid, 40) { edit { copy(eid = it) } }
-            Field("套餐信息 · 可空", c.plan, 500, multiline = true) { edit { copy(plan = it) } }
-            Field("详细说明 · 可空", c.note, 4000, multiline = true) { edit { copy(note = it) } }
+            if (c.type == ESIM) {
+                Field("EID", c.eid, 40, type = KeyboardType.Number) { edit { copy(eid = it) } }
+                DevicePicker(c.eid) { value -> edit { copy(eid = value) } }
+            }
+            Field("Carrier ID", c.carrierId, 10, type = KeyboardType.Number) { edit { copy(carrierId = it) } }
+            Field("MCC", c.mcc, 3, type = KeyboardType.Number) { edit { copy(mcc = it) } }
+            Field("MNC", c.mnc, 3, type = KeyboardType.Number) { edit { copy(mnc = it) } }
+            Field(tr("套餐信息 · 可空"), c.plan, 500, multiline = true) { edit { copy(plan = it) } }
+            Field(tr("详细说明 · 可空"), c.note, 4000, multiline = true) { edit { copy(note = it) } }
         }
         item("term") {
             Group(c.termTitle) {
                 SwitchPreference(checked = c.expiry != null, onCheckedChange = { on ->
-                    val cycle = runCatching { draft.cycle.value("续期周期") }.getOrDefault(-1)
+                    val cycle = runCatching { draft.cycle.value(tr("续期周期")) }.getOrDefault(-1)
                     edit { copy(expiry = if (on) original?.expiry ?: Cycle.step(maxOf(start, Repo.today), cycle) else null) }
-                }, title = "有到期日", summary = "关闭表示长期有效")
+                }, title = tr("有到期日"), summary = tr("关闭表示长期有效"))
                 if (c.expiry != null) {
-                    DateRow("到期日期", c.expiry) { edit { copy(expiry = it) } }
-                    Choice("续期逻辑", RenewalMode.entries.map { it.label }, c.renewalMode.ordinal) { index ->
+                    DateRow(tr("到期日期"), c.expiry) { edit { copy(expiry = it) } }
+                    if (CalendarSync.id != null) SwitchPreference(title = tr("同步此卡到系统日历"),
+                        checked = c.calendarSync, onCheckedChange = { on -> edit { copy(calendarSync = on) } })
+                    Choice(tr("续期逻辑"), RenewalMode.entries.map { it.label }, c.renewalMode.ordinal) { index ->
                         edit { copy(renewalMode = RenewalMode.entries[index]) }
                     }
                 }
             }
             if (c.expiry != null) {
-                Field("续期方式，如发短信、充值", c.keepMethod, 120) { edit { copy(keepMethod = it) } }
+                Field(tr("续期方式，如发短信、充值"), c.keepMethod, 120) { edit { copy(keepMethod = it) } }
             }
             CycleField(c.cycleTitle, draft.cycle) { draft = draft.copy(cycle = it) }
-            Field("币种代码，如 CNY", c.currency, 3) { edit { copy(currency = it) } }
-            Field("当前余额 · 可空", draft.balance, 14, type = KeyboardType.Decimal) { draft = draft.copy(balance = it) }
+            Field(tr("币种代码，如 CNY"), c.currency, 3) { edit { copy(currency = it) } }
+            Field(tr("当前余额 · 可空"), draft.balance, 14, type = KeyboardType.Decimal) { draft = draft.copy(balance = it) }
             if (draft.balance != c.balance && c.records.any { it.debitApplied }) {
-                Hint("更改余额后，删除之前的流水将不再回退余额。")
+                Hint(tr("更改余额后，删除之前的流水将不再回退余额。"))
             }
-            Field("每期费用", draft.fee, 14, type = KeyboardType.Decimal) { draft = draft.copy(fee = it) }
+            Field(tr("每期费用"), draft.fee, 14, type = KeyboardType.Decimal) { draft = draft.copy(fee = it) }
         }
         if (c.type == ESIM) item("esim") {
-            Group("eSIM 激活信息 · 选填") {
-                ArrowPreference(title = "扫描二维码", onClick = { if (granted(Manifest.permission.CAMERA)) ui.open(Route.Scan) else camera.launch(Manifest.permission.CAMERA) })
-                ArrowPreference(title = "从图片识别", onClick = { code.launch(image) })
-                SwitchPreference(checked = reveal, onCheckedChange = { reveal = it }, title = "显示激活码和确认码")
-                SwitchPreference(checked = c.required, onCheckedChange = { edit { copy(required = it) } }, title = "激活需要确认码")
+            Group(tr("eSIM 激活信息 · 选填")) {
+                ArrowPreference(title = tr("扫描二维码"), onClick = { if (granted(Manifest.permission.CAMERA)) ui.open(Route.Scan) else camera.launch(Manifest.permission.CAMERA) })
+                ArrowPreference(title = tr("从图片识别"), onClick = { code.launch(image) })
+                SwitchPreference(checked = reveal, onCheckedChange = { reveal = it }, title = tr("显示激活码和确认码"))
+                SwitchPreference(checked = c.required, onCheckedChange = { edit { copy(required = it) } }, title = tr("激活需要确认码"))
             }
-            Field("SM-DP+ 地址", c.host, 253, type = KeyboardType.Uri) { edit { copy(host = it) } }
-            Field("激活码 · Matching ID", c.token, 255, type = KeyboardType.Password, hidden = !reveal) { edit { copy(token = it) } }
-            Field("SM-DP+ OID · 可空", c.oid, 128) { edit { copy(oid = it) } }
-            Field("确认码，不写入二维码", c.confirmation, 64, type = KeyboardType.Password, hidden = !reveal) { edit { copy(confirmation = it) } }
-            Hint("只管理资料，不会安装或激活 eSIM。")
-        } else if (c.hasActivation || c.eid.isNotEmpty()) item("kept") { Hint("已填写的 EID 和激活信息会保留，改回 eSIM 后仍能查看。") }
-        item("save") { TextButton("保存", { submit() }, Modifier.fillMaxWidth().padding(horizontal = 12.dp), colors = ButtonDefaults.textButtonColorsPrimary()) }
+            Field(tr("SM-DP+ 地址"), c.host, 253, type = KeyboardType.Uri) { edit { copy(host = it) } }
+            Field(tr("激活码 · Matching ID"), c.token, 255, type = KeyboardType.Password, hidden = !reveal) { edit { copy(token = it) } }
+            Field(tr("SM-DP+ OID · 可空"), c.oid, 128) { edit { copy(oid = it) } }
+            Field(tr("确认码，不写入二维码"), c.confirmation, 64, type = KeyboardType.Password, hidden = !reveal) { edit { copy(confirmation = it) } }
+            Hint(tr("只管理资料，不会安装或激活 eSIM。"))
+        } else if (c.hasActivation || c.eid.isNotEmpty()) item("kept") { Hint(tr("已填写的 EID 和激活信息会保留，改回 eSIM 后仍能查看。")) }
+        item("save") { TextButton(tr("保存"), { submit() }, Modifier.fillMaxWidth().padding(horizontal = 12.dp), colors = ButtonDefaults.textButtonColorsPrimary()) }
     }
 
     simUpdate?.let { next ->
         val updates = listOf(
-            Triple("类型", c.type, next.type), Triple("运营商", c.carrier, next.carrier),
-            Triple("号码", c.dial + c.number, next.dial + next.number),
+            Triple(tr("类型"), typeName(c.type), typeName(next.type)), Triple(tr("运营商"), c.carrier, next.carrier),
+            Triple(tr("号码"), c.dial + c.number, next.dial + next.number),
             Triple("ICCID", c.iccid, next.iccid), Triple("EID", c.eid, next.eid),
-            Triple("地区", c.iso, next.iso)
+            Triple("Carrier ID", c.carrierId, next.carrierId), Triple("MCC", c.mcc, next.mcc), Triple("MNC", c.mnc, next.mnc),
+            Triple(tr("地区"), c.iso, next.iso)
         ).filter { it.second != it.third }.joinToString("\n") { (label, from, to) ->
-            "$label  ${from.ifBlank { "空" }} → ${to.ifBlank { "空" }}"
+            "$label  ${from.ifBlank { tr("空") }} → ${to.ifBlank { tr("空") }}"
         }
-        Confirm(true, "确认更新 SIM 资料？", "$updates\n未读到的字段保留原值，请核对是否为同一张卡。", "填入", { simUpdate = null }) { edit { next } }
+        Confirm(true, tr("确认更新 SIM 资料？"), tr("{0}\n未读到的字段保留原值，请核对是否为同一张卡。", updates), tr("填入"), { simUpdate = null }) { edit { next } }
     }
-    Confirm(leave, "放弃编辑？", "本次修改不会保存。", "放弃", { leave = false }, ui::back)
-    Confirm(askTwin, "ICCID 已存在", "“${twin?.title}”使用了相同的 ICCID，可能是同一张卡。", "仍然保存", { askTwin = false }) { submit(true) }
-    Confirm(askReplace, "替换激活信息？", "原来的激活信息和确认码会被替换。", "替换", { askReplace = false }) { incoming?.let(::fill) }
-    OverlayDialog(show = slots.isNotEmpty(), title = "选择要读取的卡",
-        summary = if (slots.any { it.details?.enabled == false }) "未启用项可能包含历史记录，请核对 ICCID 后再填入。" else "会更新能读到的资料，不会自动保存。",
+    Confirm(leave, tr("放弃编辑？"), tr("本次修改不会保存。"), tr("放弃"), { leave = false }, ui::back)
+    Confirm(askTwin, tr("ICCID 已存在"), tr("“{0}”使用了相同的 ICCID，可能是同一张卡。", twin?.title), tr("仍然保存"), { askTwin = false }) { submit(true) }
+    Confirm(askReplace, tr("替换激活信息？"), tr("原来的激活信息和确认码会被替换。"), tr("替换"), { askReplace = false }) { incoming?.let(::fill) }
+    OverlayDialog(show = slots.isNotEmpty(), title = tr("选择要读取的卡"),
+        summary = if (slots.any { it.details?.enabled == false }) tr("未启用项可能包含历史记录，请核对 ICCID 后再填入。") else tr("会更新能读到的资料，不会自动保存。"),
         onDismissRequest = { slots = emptyList() }) {
         Column {
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
@@ -302,19 +313,19 @@ fun EditPage(id: String) {
                     ArrowPreference(title = slot.label, summary = slot.details?.summary, onClick = {
                         slots = emptyList()
                         val r = slot.details?.applyTo(draft.card) ?: runCatching { SimReader.read(context, slot, draft.card) }.getOrNull()
-                        if (r == null) ui.toast("卡槽有变化或系统不允许读取，请重试")
-                        else if (r.first == draft.card) ui.toast("没有可更新的资料")
+                        if (r == null) ui.toast(tr("卡槽有变化或系统不允许读取，请重试"))
+                        else if (r.first == draft.card) ui.toast(tr("没有可更新的资料"))
                         else simUpdate = r.first
                     })
                 }
             }
-            TextButton("取消", { slots = emptyList() }, Modifier.fillMaxWidth().padding(top = 12.dp))
+            TextButton(tr("取消"), { slots = emptyList() }, Modifier.fillMaxWidth().padding(top = 12.dp))
         }
     }
 }
 
 @Composable
 private fun CycleField(title: String, value: CycleInput, onChange: (CycleInput) -> Unit) {
-    Field("$title · 数量", value.count, 5, type = KeyboardType.Number) { onChange(value.copy(count = it)) }
-    Group { Choice("$title · 单位", UNITS, value.unit) { onChange(value.copy(unit = it)) } }
+    Field(tr("{0} · 数量", title), value.count, 5, type = KeyboardType.Number) { onChange(value.copy(count = it)) }
+    Group { Choice(tr("{0} · 单位", title), UNITS, value.unit) { onChange(value.copy(unit = it)) } }
 }

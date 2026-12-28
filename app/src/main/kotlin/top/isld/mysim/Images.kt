@@ -29,7 +29,7 @@ object Images {
         val out = ByteArrayOutputStream(); val buffer = ByteArray(64 * 1024)
         while (true) {
             val n = input.read(buffer); if (n < 0) break
-            out.write(buffer, 0, n); require(out.size() <= Backup.MAX) { "文件超过 16 MiB" }
+            out.write(buffer, 0, n); require(out.size() <= Backup.MAX) { tr("文件超过 16 MiB") }
         }
         out.toByteArray()
     }
@@ -38,10 +38,10 @@ object Images {
         val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
         val side = maxOf(opts.outWidth, opts.outHeight)
-        require(side in 1..16384) { "无法读取这张图片" }
+        require(side in 1..16384) { tr("无法读取这张图片") }
         opts.inJustDecodeBounds = false; opts.inSampleSize = 1
         while (side / opts.inSampleSize > limit) opts.inSampleSize *= 2
-        return requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)) { "无法读取这张图片" }
+        return requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)) { tr("无法读取这张图片") }
     }
 
     /** 完整显示、不裁切的 96×96 缩略图。 */
@@ -69,7 +69,7 @@ object Images {
         val img = decode(bytes, 2048)
         val px = IntArray(img.width * img.height).also { img.getPixels(it, 0, img.width, 0, 0, img.width, img.height) }
         val text = scan(RGBLuminanceSource(img.width, img.height, px))
-        return Activation.parse(requireNotNull(text) { "没有识别到二维码，请换一张清晰的图片" })
+        return Activation.parse(requireNotNull(text) { tr("没有识别到二维码，请换一张清晰的图片") })
     }
 
     fun isEmoji(s: String): Boolean {
