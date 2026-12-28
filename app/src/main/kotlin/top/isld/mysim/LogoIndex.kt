@@ -28,7 +28,7 @@ object LogoIndex {
         "jp_docomo" to "NTT docomo", "jp_rakuten" to "Rakuten|乐天", "jp_rakuten_mobile" to "Rakuten Mobile|乐天",
         "jp_softbank" to "SoftBank|软银", "jp_au" to "au|KDDI", "jp_kddi" to "KDDI|au",
         "gb_ctexcel" to "CTExcel|中国电信英国", "gb_giffgaff" to "giffgaff",
-        "us_at_t" to "AT&T", "us_att" to "AT&T", "us_tmobile" to "T-Mobile", "us_t_mobile" to "T-Mobile",
+        "us_at_t" to "AT&T", "us_att" to "AT&T", "us_t_mobile" to "T-Mobile",
         "de_1_1" to "1&1", "de_telekom" to "Telekom|德国电信", "th_ais" to "AIS", "th_dtac" to "dtac",
         "au_vodafone" to "Vodafone|沃达丰", "jp_au_kddi" to "au KDDI",
     )

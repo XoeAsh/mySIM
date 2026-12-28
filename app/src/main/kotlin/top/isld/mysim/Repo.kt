@@ -16,7 +16,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -24,7 +23,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
 class App : Application() {
-    override fun onCreate() { super.onCreate(); Settings.init(this); Devices.init(this); CalendarSync.init(this); Repo.init(this) }
+    override fun onCreate() { super.onCreate(); Settings.init(this); CalendarSync.init(this); Repo.init(this) }
 }
 
 /** 全部卡片保存在应用私有目录的一个 JSON 文件里，整体原子写入。主线程提交快照，后台按顺序写入。 */
@@ -45,6 +44,8 @@ object Repo {
     /** 无法识别的记录原样保留并写回，不丢数据。 */
     private var broken: List<JsonElement> = emptyList()
 
+    internal var book by mutableStateOf(DeviceBook())
+        private set
     var cards by mutableStateOf(emptyList<Card>())
         private set
     var today: LocalDate by mutableStateOf(LocalDate.now())
@@ -60,11 +61,10 @@ object Repo {
                 runCatching { RootSimReader.clear(app) }
                 runCatching { load() }
             }
-            result.onSuccess { (good, bad, move) ->
-                if (move != null) Devices.finishMove(move)
+            result.onSuccess { (good, bad, devices) ->
                 Settings.migrateLead(good)
-                Devices.register(good)
-                cards = good.map(Devices.book::resolve)
+                book = devices
+                cards = good
                 broken = bad
                 if (bad.isNotEmpty()) problem = tr("有 {0} 条记录无法读取，原始数据已保留", bad.size)
             }.onFailure {
@@ -77,7 +77,7 @@ object Repo {
         }
     }
 
-    private fun load(): Triple<List<Card>, List<JsonElement>, EidMove?> {
+    private fun load(): Triple<List<Card>, List<JsonElement>, DeviceBook> {
         if (!file.baseFile.exists() && !File(file.baseFile.path + ".bak").exists()) {
             val demo = if (BuildConfig.BUILD_TYPE == "preview") {
                 val prefs = app.getSharedPreferences("demo", 0)
@@ -85,7 +85,7 @@ object Repo {
                 prefs.edit().putLong("day", date).apply()
                 demoCards(LocalDate.ofEpochDay(date))
             } else emptyList()
-            return Triple(demo, emptyList(), null)
+            return Triple(demo, emptyList(), Devices.legacy(app, null))
         }
         val good = mutableListOf<Card>()
         val bad = mutableListOf<JsonElement>()
@@ -101,11 +101,13 @@ object Repo {
                 card
             }.onSuccess(good::add).onFailure { bad += item }
         }
-        val move = root["eidMove"]?.jsonObject?.let {
-            EidMove(it.getValue("eid").jsonPrimitive.content, it.getValue("imei").jsonPrimitive.content,
-                it.getValue("token").jsonPrimitive.content)
+        val stored = root["devices"]
+        if (stored != null) {
+            val devices = JSON.decodeFromJsonElement(DeviceBook.serializer(), stored)
+            return Triple(good.map(devices::resolve), bad, devices)
         }
-        return Triple(good, bad, move)
+        val devices = Devices.legacy(app, root["eidMove"]?.jsonObject).register(good)
+        return Triple(good.map(devices::imported), bad, devices)
     }
 
     fun refresh() {
@@ -118,34 +120,39 @@ object Repo {
     val canSync get() = ready && !readOnly && broken.isEmpty()
     fun find(id: String) = cards.firstOrNull { it.id == id }
 
-    fun save(card: Card, done: (Boolean) -> Unit) {
+    fun save(card: Card, done: (Boolean) -> Unit) = saveWithDevices(card, book, done)
+
+    internal fun saveWithDevices(card: Card, devices: DeviceBook, done: (Boolean) -> Unit) {
         val next = if (find(card.id) == null) cards + card else cards.map { if (it.id == card.id) card else it }
-        write(next, done)
+        write(next, done, devices)
     }
     fun remove(id: String, done: (Boolean) -> Unit) = write(cards.filter { it.id != id }, done)
-    fun add(list: List<Card>, done: (Boolean) -> Unit) = write(cards + list, done)
+    fun add(list: List<Card>, done: (Boolean) -> Unit) {
+        val devices = book.register(list)
+        write(cards + list.map(devices::imported), done, devices)
+    }
     fun batch(ids: Set<String>, archive: Boolean, done: (Boolean) -> Unit) {
         if (ids.isEmpty() || cards.count { it.id in ids && it.archived == null } != ids.size) { done(false); return }
         write(batchChanges(cards, ids, archive, today), done)
     }
     fun removeDemo(done: (Boolean) -> Unit) = write(cards.filterNot { it.isDemo }, done)
 
-    internal fun syncDeviceLinks(previous: List<Card>) {
-        val resolved = previous.map(Devices.book::resolve)
-        if (resolved != cards && canSync && !writing) write(resolved, {})
-    }
-
-    internal fun migrate(move: EidMove, done: (Boolean) -> Unit) {
-        if (!canSync || runCatching { Devices.book.move(move.eid, move.imei) }.isFailure) {
-            done(false)
-            return
+    internal fun updateDevices(devices: DeviceBook, done: (Boolean) -> Unit) {
+        if (!canSync) { done(false); return }
+        val updated = cards.map { c ->
+            when {
+                c.esimKey in book.carriers && c.esimKey !in devices.carriers ->
+                    if (c.type == ESIM) c.selectCarrier(null) else c.copy(eid = "", esimKey = "")
+                c.deviceKey in book.slots && c.deviceKey !in devices.slots -> c.selectSlot(null)
+                else -> c
+            }
         }
-        write(move.applyTo(cards), done, move)
+        write(updated, done, devices)
     }
 
-    private fun write(requested: List<Card>, done: (Boolean) -> Unit, move: EidMove? = null) {
+    private fun write(requested: List<Card>, done: (Boolean) -> Unit, devices: DeviceBook = book) {
         if (writing || readOnly || !ready) { done(false); return }
-        val next = if (move == null) requested.map(Devices.book::resolve) else requested
+        val next = requested.map(devices::resolve)
         writing = true
         scope.launch {
             val saved = withContext(Dispatchers.IO) {
@@ -156,9 +163,7 @@ object Repo {
                         "format" to JsonPrimitive("mySIM"), "version" to JsonPrimitive(Backup.versionFor(next)),
                         "cards" to JsonArray(next.map { JSON.encodeToJsonElement(Card.serializer(), it) } + broken),
                     )
-                    if (move != null) root["eidMove"] = JsonObject(mapOf(
-                        "eid" to JsonPrimitive(move.eid), "imei" to JsonPrimitive(move.imei), "token" to JsonPrimitive(move.token)
-                    ))
+                    root["devices"] = JSON.encodeToJsonElement(DeviceBook.serializer(), devices)
                     val bytes = JsonObject(root).toString().toByteArray()
                     val out = file.startWrite()
                     try { out.write(bytes); file.finishWrite(out) }
@@ -167,9 +172,8 @@ object Repo {
             }
             writing = false
             if (saved) {
-                if (move != null) Devices.finishMove(move)
-                Devices.register(next)
-                cards = next.map(Devices.book::resolve)
+                book = devices
+                cards = next
                 Settings.changed()
                 refresh()
             }

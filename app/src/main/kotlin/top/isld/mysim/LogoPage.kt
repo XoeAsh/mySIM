@@ -1,5 +1,9 @@
 package top.isld.mysim
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import android.content.res.AssetManager
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
@@ -41,19 +45,20 @@ fun rememberLogoIndex(assets: AssetManager) = produceState<List<LogoPreset>?>(nu
 @Composable
 fun LogoPage(iso: String, carrier: String) {
     val ui = LocalUi.current
-    val assets = LocalContext.current.assets
+    val context = LocalContext.current
+    val assets = context.assets
     val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
     var picking by remember { mutableStateOf(false) }
     val index by rememberLogoIndex(assets)
     val matches = remember(index, query, iso, carrier) { LogoIndex.search(index.orEmpty(), query, iso, carrier) }
     val rows = remember(matches) { matches.chunked(4) }
-    fun pick(item: LogoPreset) {
+    fun pick(load: () -> String?) {
         if (picking) return
         picking = true
         scope.launch {
             val data = withContext(Dispatchers.IO) {
-                assets.encodedLogo(item)
+                runCatching(load).getOrNull()
             }
             if (data.isNullOrEmpty()) {
                 picking = false
@@ -64,12 +69,20 @@ fun LogoPage(iso: String, carrier: String) {
             }
         }
     }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) pick { Images.thumbnail(Images.read(context, uri)) }
+    }
     ListPage(tr("运营商 Logo"), ui::back) {
         item("search") {
             val focus = LocalFocusManager.current
             InputField(query, { query = it }, { focus.clearFocus() }, false, {},
                 Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp),
                 label = tr("搜索运营商、国家或地区"))
+            Group {
+                ArrowPreference(title = tr("从相册选择 Logo"), enabled = !picking, onClick = {
+                    gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                })
+            }
             Hint(when {
                 index == null -> tr("正在加载预设…")
                 matches.isEmpty() -> tr("未找到图标，试试其他名称或从相册选择")
@@ -79,7 +92,7 @@ fun LogoPage(iso: String, carrier: String) {
         items(rows, key = { it.first().file }) { row ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp).padding(bottom = 8.dp)) {
                 row.forEach { item ->
-                    Column(Modifier.weight(1f).squircleClip(14.dp).clickable { pick(item) }.padding(4.dp),
+                    Column(Modifier.weight(1f).squircleClip(14.dp).clickable { pick { assets.encodedLogo(item) } }.padding(4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         val icon by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, item.file) {
                             value = withContext(Dispatchers.IO) {

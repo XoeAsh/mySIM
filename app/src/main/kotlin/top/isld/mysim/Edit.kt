@@ -7,6 +7,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Alignment
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -61,13 +69,14 @@ data class CycleInput(val count: String, val unit: Int) {
 
 /** 编辑中的草稿；旋转屏幕或进程被回收后可恢复。 */
 @Serializable
-private data class Draft(val card: Card, val fee: String, val cycle: CycleInput, val balance: String = card.balance)
+private data class Draft(val card: Card, val fee: String, val cycle: CycleInput, val balance: String = card.balance,
+    val patch: DevicePatch? = null)
 
 private val DraftSaver = Saver<Draft, String>({ JSON.encodeToString(Draft.serializer(), it) }, { JSON.decodeFromString(Draft.serializer(), it) })
 
 private fun draftOf(c: Card) = Draft(c, c.fee, CycleInput.of(c.renew))
 
-private fun Draft.checked(): Card {
+private fun Draft.checked(book: DeviceBook): Card {
     val split = if (card.dial.isBlank()) Dial.split(card.number) else null
     val dial = split?.first ?: Dial.normalize(card.dial)
     val zones = Dial.countries(dial)
@@ -89,7 +98,7 @@ private fun Draft.checked(): Card {
     require(c.records.none { it.date < c.start }) { tr("持有日期不能晚于已有流水") }
     if (c.host.isNotEmpty()) c.activation().code()
     require(c.imei.isEmpty() || validImei(c.imei)) { tr("IMEI 需为 15 位数字") }
-    return Devices.book.resolve(c).withEditedBalance(balance, Repo.today)
+    return book.resolve(c).withEditedBalance(balance, Repo.today)
 }
 
 @Composable
@@ -102,17 +111,11 @@ fun EditPage(id: String) {
     val newId = rememberSaveable { java.util.UUID.randomUUID().toString() }
     val initial = remember { draftOf(original ?: Card(id = newId, type = PHYSICAL, start = Repo.today)) }
     var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf(initial) }
-    val c = Devices.book.resolve(draft.card)
+    val saved = Devices.book
+    val book = remember(saved, draft.patch) { draft.patch?.apply(saved) ?: saved }
+    val c = book.resolve(draft.card)
     fun edit(change: Card.() -> Card) { draft = draft.copy(card = draft.card.change()) }
-    // 从设备管理返回时，避免旧草稿把刚刚迁移的 IMEI 写回去。
-    val stored = Repo.find(id)
-    LaunchedEffect(stored?.imei, stored?.deviceKey) {
-        if (stored != null && stored.type == ESIM && c.type == ESIM && stored.eid == c.eid &&
-            (original?.imei != stored.imei || original?.deviceKey != stored.deviceKey) &&
-            draft.card.imei == original?.imei && draft.card.deviceKey == original?.deviceKey) {
-            edit { copy(imei = stored.imei, deviceKey = stored.deviceKey) }
-        }
-    }
+    var advanced by rememberSaveable { mutableStateOf(false) }
     var autoLogo by rememberSaveable { mutableStateOf(false) }
     val logoIndex by rememberLogoIndex(assets)
     LaunchedEffect(c.carrier, c.iso, logoIndex) {
@@ -131,7 +134,7 @@ fun EditPage(id: String) {
         }
     }
 
-    var simUpdate by remember { mutableStateOf<Card?>(null) }
+    var simUpdate by remember { mutableStateOf<ReadPlan?>(null) }
     var duplicates by remember { mutableStateOf(emptyList<ProfileMatch>()) }
     var confirmedIccid by remember { mutableStateOf("") }
     var reveal by remember { mutableStateOf(false) }
@@ -155,8 +158,11 @@ fun EditPage(id: String) {
     // ---- 保存：查重 → 写入 ----
     fun commit(card: Card) {
         if (Repo.writing) return
-        val newDevice = validImei(card.imei) && card.imei !in Devices.book.byImei
-        Repo.save(card) { ok ->
+        val update = draft.patch
+        val devices = if (update == null) Devices.book else update.apply(Devices.book)
+        if (devices == null) { ui.toast(tr("设备记录已变化，请重新读卡或选择设备")); return }
+        val newDevice = update != null && (update.slots.size > update.oldSlots.size || update.carriers.size > update.oldCarriers.size)
+        Repo.saveWithDevices(card, devices) { ok ->
             if (ok) {
                 ui.back()
                 if (original == null) ui.open(Route.Detail(card.id))
@@ -166,7 +172,7 @@ fun EditPage(id: String) {
     }
     fun attempt(block: () -> Unit) = try { block() } catch (e: IllegalArgumentException) { ui.toast(e.message ?: tr("请检查卡片信息")) }
     fun submit(ignoreTwin: Boolean = false) = attempt {
-        val card = draft.checked()
+        val card = draft.copy(card = c).checked(book)
         if (original != null && card.currency != original.currency) {
             require(original.records.none { it.amount != "0" || it.debit != "0" } && original.balance.isEmpty()) {
                 tr("已有余额或余额变动记录，不能直接更换币种")
@@ -214,14 +220,13 @@ fun EditPage(id: String) {
         }
     }
     val image = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-    val logo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) load({ Images.thumbnail(Images.read(context, uri)) }) { autoLogo = false; edit { copy(logo = it) } } }
     val code = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) load({ Images.activation(Images.read(context, uri)) }, ::receive) }
 
     ListPage(if (original == null) tr("添加卡片") else tr("编辑卡片"), ::close, actions = {
         BarButton(MiuixIcons.Symbol.Ok, tr("保存")) { submit() }
     }) {
-        item("basic") {
-            Group(tr("卡片资料")) {
+        item("read") {
+            Group {
                 ArrowPreference(title = tr("读取系统 SIM 卡"), enabled = !readingSim, summary = when {
                     readingSim -> tr("正在读取…")
                     Settings.rootSim -> tr("Root 模式 · 读取 ICCID、EID、IMEI 和手机号")
@@ -230,53 +235,49 @@ fun EditPage(id: String) {
                     if (Settings.rootSim || (granted(Manifest.permission.READ_PHONE_STATE) && granted(Manifest.permission.READ_PHONE_NUMBERS))) loadSlots()
                     else phone.launch(arrayOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_PHONE_NUMBERS))
                 })
+            }
+        }
+        item("basic") {
+            Group(tr("卡片资料")) {
                 ArrowPreference(title = tr("运营商 Logo"), summary = if (c.logo.isEmpty()) tr("自动匹配；未匹配时显示应用图标") else tr("从预设库更换"), startAction = { Logo(c.logo) }, onClick = { ui.open(Route.Logos(c.iso, c.carrier)) })
-                ArrowPreference(title = tr("从相册选择 Logo"), onClick = { logo.launch(image) })
                 if (c.logo.isNotEmpty()) ArrowPreference(title = tr("移除 Logo"), onClick = { autoLogo = false; edit { copy(logo = "") } })
                 DateRow(tr("持有日期"), c.start) { edit { copy(start = it) } }
-                Choice(tr("卡片类型"), listOf(ESIM, typeName(PHYSICAL)), if (c.type == ESIM) 0 else 1) { edit { copy(type = if (it == 0) ESIM else PHYSICAL) } }
+                Choice(tr("卡片类型"), listOf(ESIM, typeName(PHYSICAL)), if (c.type == ESIM) 0 else 1) { index ->
+                    val type = if (index == 0) ESIM else PHYSICAL
+                    if (type != c.type) draft = draft.copy(card = c.selectSlot(null).copy(type = type,
+                        eid = if (draft.patch == null) c.eid else original?.eid.orEmpty(),
+                        esimKey = if (draft.patch == null) c.esimKey else original?.esimKey.orEmpty()), patch = null)
+                }
             }
             Field(tr("运营商"), c.carrier, 80) { value ->
                 edit { copy(carrier = value) }
             }
             Field(tr("备注 · 可空"), c.name, 60) { edit { copy(name = it) } }
-            Field(tr("国际区号，如 +86"), c.dial, 6, type = KeyboardType.Phone) { v ->
-                val zones = Dial.countries(v); edit { copy(dial = v, iso = if (iso in zones) iso else zones.singleOrNull().orEmpty()) }
-            }
-            val zones = Dial.countries(c.dial)
-            if (zones.size > 1) Group {
-                val options = listOf("") + zones
-                Choice(tr("国家或地区"), options.map { if (it.isEmpty()) tr("未指定") else "${Dial.flag(it)}  ${Dial.country(it)}" }, options.indexOf(c.iso)) { edit { copy(iso = options[it]) } }
-            } else if (zones.size == 1) Hint("${Dial.flag(zones[0])} ${Dial.country(zones[0])}")
-            Field(tr("手机号，不含区号"), c.number, 32, type = KeyboardType.Phone) { edit { copy(number = it) } }
+            PhoneFields(c) { dial, iso, number -> edit { copy(dial = dial, iso = iso, number = number) } }
             Field(tr("自定义 emoji，留空使用国旗"), c.emoji, 64) { edit { copy(emoji = it) } }
-            Field("ICCID", c.iccid, 32) { edit { copy(iccid = it) } }
-            if (c.type == ESIM) {
-                Field("EID", c.eid, 40, type = KeyboardType.Number) { value ->
-                    edit {
-                        val changed = copy(eid = value.filterNot(Char::isWhitespace))
-                        if (changed.eid != eid && Devices.book.bound(this) != null) {
-                            Devices.book.resolve(changed.copy(imei = "", deviceKey = ""))
-                        } else Devices.book.resolve(changed)
-                    }
-                }
-            }
-            if (Devices.book.bound(c) == null && Devices.book.device(c) == null) {
-                Field("IMEI", c.imei, 24, type = KeyboardType.Number) { value ->
-                    edit { copy(imei = value.filterNot(Char::isWhitespace), deviceKey = "") }
-                }
-            }
-            if (Devices.book.bound(c) == null) Group {
-                ImeiImport { value -> edit { copy(imei = value, deviceKey = "") } }
-            }
-            DevicePicker(c) { device ->
-                edit { selectDevice(device) }
-            }
-            Field("Carrier ID", c.carrierId, 10, type = KeyboardType.Number) { edit { copy(carrierId = it) } }
-            Field("MCC", c.mcc, 3, type = KeyboardType.Number) { edit { copy(mcc = it) } }
-            Field("MNC", c.mnc, 3, type = KeyboardType.Number) { edit { copy(mnc = it) } }
+            DevicePicker(c, book) { draft = draft.copy(card = it, patch = null) }
+            if (draft.patch != null) Hint(if (book === saved) tr("设备记录已变化，请重新读卡或选择设备")
+                else tr("设备变更将在保存卡片时生效。重新选设备将取消本次设备变更。"))
             Field(tr("套餐信息 · 可空"), c.plan, 500, multiline = true) { edit { copy(plan = it) } }
             Field(tr("详细说明 · 可空"), c.note, 4000, multiline = true) { edit { copy(note = it) } }
+        }
+        item("advanced") {
+            Group {
+                ArrowPreference(title = tr("高级信息"), summary = if (advanced) tr("收起") else tr("展开"),
+                    onClick = { advanced = !advanced })
+                if (advanced) {
+                    if (c.type == ESIM) Info("EID", c.eid.ifBlank { tr("未填写") })
+                    Info("IMEI", c.imei.ifBlank { if (c.type == ESIM && book.device(c) == null) tr("未绑定") else tr("未填写") })
+                }
+            }
+            if (advanced) {
+                Field("Carrier ID", c.carrierId, 10, type = KeyboardType.Number) { edit { copy(carrierId = it) } }
+                FieldRow {
+                    Field("MCC", c.mcc, 3, Modifier.weight(1f), KeyboardType.Number) { edit { copy(mcc = it) } }
+                    Field("MNC", c.mnc, 3, Modifier.weight(1f), KeyboardType.Number) { edit { copy(mnc = it) } }
+                }
+                Field("ICCID", c.iccid, 32) { edit { copy(iccid = it) } }
+            }
         }
         item("term") {
             Group(c.termTitle) {
@@ -320,7 +321,8 @@ fun EditPage(id: String) {
         item("save") { TextButton(tr("保存"), { submit() }, Modifier.fillMaxWidth().padding(horizontal = 12.dp), colors = ButtonDefaults.textButtonColorsPrimary()) }
     }
 
-    simUpdate?.let { next ->
+    simUpdate?.let { plan ->
+        val next = plan.card
         val updates = listOf(
             Triple(tr("类型"), typeName(c.type), typeName(next.type)), Triple(tr("运营商"), c.carrier, next.carrier),
             Triple(tr("号码"), c.dial + c.number, next.dial + next.number),
@@ -344,17 +346,17 @@ fun EditPage(id: String) {
             Column {
                 Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
                     if (warning.isNotEmpty()) Text(warning, style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.error)
-                    val summary = if (Devices.book.bound(next) != null)
-                        tr("{0}\n此 EID 已绑定设备，将使用设备库中的 IMEI。", updates)
-                    else if (c.imei.isNotEmpty() && next.imei.isEmpty())
-                        tr("{0}\n未读到 IMEI，填入后将清空此卡的 IMEI。其他未读到的字段保留原值。", updates)
-                    else tr("{0}\n未读到的字段保留原值，请核对是否为同一张卡。", updates)
-                    Text(summary,
-                        style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurface)
+                    val summary = buildList {
+                        if (updates.isNotBlank()) add(updates)
+                        addAll(plan.notes)
+                        if (plan.patch != null) add(tr("保存卡片后才会更新设备库和所有关联资料。"))
+                    }.joinToString("\n")
+                    Text(summary, style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurface)
                 }
+                Spacer(Modifier.height(16.dp))
                 Buttons(tr("取消"), if (repeated.isEmpty()) tr("填入") else tr("继续填入"), ::dismissRead) {
                     confirmedIccid = if (repeated.any { it.sameIccid }) simKey(next.iccid) else ""
-                    edit { next }
+                    draft = draft.copy(card = next, patch = plan.patch)
                     dismissRead()
                 }
             }
@@ -374,14 +376,10 @@ fun EditPage(id: String) {
                         val row = slot.details ?: runCatching { SimReader.read(context, slot, draft.card) }.getOrNull()
                         if (row == null) ui.toast(tr("卡槽有变化或系统不允许读取，请重试"))
                         else {
-                            val read = row.applyTo(c).first
-                            val next = Devices.book.resolve(read)
-                            if (row.imei.isNotEmpty() && row.imei != next.imei) {
-                                ui.toast(tr("读到的 IMEI 与 EID 绑定不一致，请先迁移 EID"))
-                            }
+                            val plan = Devices.book.planRead(c, row)
                             val matches = row.matches(Repo.cards, draft.card)
-                            if (next == c && matches.isEmpty()) ui.toast(tr("没有可更新的资料"))
-                            else { duplicates = matches; simUpdate = next }
+                            if (plan.card == c && plan.patch == null && matches.isEmpty()) ui.toast(tr("没有可更新的资料"))
+                            else { duplicates = matches; simUpdate = plan }
                         }
                     })
                 }
@@ -393,6 +391,55 @@ fun EditPage(id: String) {
 
 @Composable
 private fun CycleField(title: String, value: CycleInput, onChange: (CycleInput) -> Unit) {
-    Field(tr("{0} · 数量", title), value.count, 5, type = KeyboardType.Number) { onChange(value.copy(count = it)) }
-    Group { Choice(tr("{0} · 单位", title), UNITS, value.unit) { onChange(value.copy(unit = it)) } }
+    FieldRow {
+        Field(tr("{0} · 数量", title), value.count, 5, Modifier.weight(1f), KeyboardType.Number) { onChange(value.copy(count = it)) }
+        MiuixCard(Modifier.weight(1f)) {
+            Choice(tr("单位"), UNITS, value.unit) { onChange(value.copy(unit = it)) }
+        }
+    }
+}
+
+@Composable
+private fun FieldRow(content: @Composable RowScope.() -> Unit) =
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = content)
+
+@Composable
+private fun PhoneFields(card: Card, change: (String, String, String) -> Unit) {
+    val codes = remember { listOf("") + Dial.zones.keys }
+    val code = Dial.normalize(card.dial)
+    val zones = Dial.countries(code)
+    val countries = remember(zones, Language.option) {
+        listOf("") + zones.ifEmpty { Dial.zones.values.flatten().distinct().sortedBy(Dial::country) }
+    }
+    val codeLabels = remember(codes) { codes.map { it.ifBlank { "—" } } }
+    val countryLabels = remember(countries, Language.option) {
+        countries.map { if (it.isEmpty()) tr("未指定") else "${Dial.flag(it)}  ${Dial.country(it)}" }
+    }
+    fun dial(value: String) {
+        val choices = Dial.countries(value)
+        change(value, card.iso.takeIf { it in choices } ?: choices.singleOrNull().orEmpty(), card.number)
+    }
+    FieldRow {
+        MiuixCard(Modifier.weight(1f)) {
+            OverlayDropdownPreference(title = tr("区号"), items = codeLabels,
+                selectedIndex = codes.indexOf(code).coerceAtLeast(0), maxHeight = 320.dp,
+                onSelectedIndexChange = { dial(codes[it]) })
+        }
+        MiuixCard(Modifier.weight(1f)) {
+            OverlayDropdownPreference(title = tr("国家或地区"), summary = Dial.country(card.iso).ifBlank { tr("未指定") },
+                items = countryLabels,
+                selectedIndex = countries.indexOf(card.iso).coerceAtLeast(0), showValue = false, maxHeight = 320.dp,
+                enabled = zones.size != 1, onSelectedIndexChange = {
+                    val iso = countries[it]
+                    change(Dial.codeForCountry(iso) ?: card.dial, iso, card.number)
+                })
+        }
+    }
+    FieldRow {
+        Field("+", card.dial, 6, Modifier.weight(1.15f), KeyboardType.Phone, onChange = ::dial)
+        Field(tr("手机号，不含区号"), card.number, 32, Modifier.weight(4f), KeyboardType.Phone) {
+            change(card.dial, card.iso, it)
+        }
+    }
 }

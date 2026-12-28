@@ -105,6 +105,7 @@ data class Card(
     val eid: String = "",
     val imei: String = "",
     val deviceKey: String = "", // 为尚无 IMEI 的设备保留稳定的本机关联
+    val esimKey: String = "", // eSIM 只通过载体关联卡槽
     val carrierId: String = "",
     val mcc: String = "",
     val mnc: String = "",

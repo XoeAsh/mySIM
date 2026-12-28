@@ -503,3 +503,42 @@ IMEI 可稍后补充。绑定 EID 后，可在卡片中选择对应的设备。	
 此 EID 已绑定设备，换设备请使用迁移 EID。	此 EID 已綁定裝置，換裝置請使用遷移 EID。	This EID is linked to a device. Use Move EID to change devices.
 读到的 IMEI 与 EID 绑定不一致，请先迁移 EID	讀到的 IMEI 與 EID 綁定不一致，請先遷移 EID	Read IMEI conflicts with the EID binding. Move the EID first.
 {0}\n此 EID 已绑定设备，将使用设备库中的 IMEI。	{0}\n此 EID 已綁定裝置，將使用裝置庫中的 IMEI。	{0}\nThis EID is linked to a device. Its saved IMEI will be used.
+eSIM 载体	eSIM 載體	eSIM medium
+未选择	未選擇	Not selected
+设备卡槽	裝置卡槽	Device slot
+未绑定	未綁定	Unlinked
+高级信息	進階資訊	Advanced information
+复制	複製	Copy
+设备记录已变化，请重新读卡或选择设备	裝置記錄已變更，請重新讀卡或選擇裝置	Device records changed. Read the SIM again or select a device.
+设备变更将在保存卡片时生效。重新选设备将取消本次设备变更。	儲存卡片時才會更新裝置。重新選擇裝置會取消此次裝置變更。	Device changes take effect when you save the card. Selecting a different device cancels these changes.
+收起	收合	Collapse
+展开	展開	Expand
+保存卡片后才会更新设备库和所有关联资料。	儲存卡片後才會更新裝置庫和所有關聯資料。	Saving the card updates the device library and all linked profiles.
+单位	單位	Unit
+区号	區號	Code
+{0} 个卡槽 · {1} 个载体	{0} 個卡槽 · {1} 個載體	Slots {0} · eSIM media {1}
+卡槽名称	卡槽名稱	Slot name
+删除卡槽	刪除卡槽	Delete slot
+将解除相关绑定并清除关联资料的卡槽和 IMEI，保留卡片和载体。	將解除相關綁定並清除關聯資料的卡槽和 IMEI，保留卡片和載體。	Linked profiles will lose their slot and IMEI. Cards and eSIM media will be kept.
+载体名称	載體名稱	Medium name
+EID · 可空	EID · 可空	EID · Optional
+绑定卡槽	綁定卡槽	Linked slot
+解除「{0}」与卡槽「{1}」的绑定	解除「{0}」與卡槽「{1}」的綁定	Unlink “{0}” from slot “{1}”
+更改绑定后，所有关联此载体的 eSIM 资料将同步更新，包括已归档的资料。	變更綁定後，所有關聯此載體的 eSIM 資料將同步更新，包括已封存的資料。	Changing this link updates all associated eSIM profiles, including archived profiles.
+删除载体	刪除載體	Delete eSIM medium
+请填写载体名称	請填寫載體名稱	Enter a name for the eSIM medium
+此 EID 已保存，请编辑已有载体	此 EID 已儲存，請編輯已有載體	This EID is saved. Edit its existing record.
+将清除关联资料的载体、EID 和卡槽关联，保留卡片和设备卡槽。	將清除關聯資料的載體、EID 和卡槽關聯，保留卡片和裝置卡槽。	Linked profiles will lose their eSIM medium, EID and slot link. Cards and device slots will be kept.
+添加卡槽	新增卡槽	Add slot
+添加载体	新增載體	Add eSIM medium
+未填写 EID	未填寫 EID	No EID
+匹配 eSIM 载体「{0}」	符合 eSIM 載體「{0}」	Matched eSIM medium “{0}”
+为 eSIM 载体「{0}」补填 EID {1}	為 eSIM 載體「{0}」補填 EID {1}	Fill in EID {1} for “{0}”
+新增 eSIM 载体「{0}」，EID {1}	新增 eSIM 載體「{0}」，EID {1}	Add eSIM medium “{0}” with EID {1}
+匹配设备卡槽「{0}」	符合裝置卡槽「{0}」	Matched device slot “{0}”
+为设备卡槽「{0}」补填 IMEI {1}	為裝置卡槽「{0}」補填 IMEI {1}	Fill in IMEI {1} for slot “{0}”
+新增设备卡槽「{0}」，IMEI {1}	新增裝置卡槽「{0}」，IMEI {1}	Add device slot “{0}” with IMEI {1}
+绑定一致，无需换绑	綁定一致，無需換綁	Existing link matches
+绑定「{0}」到卡槽「{1}」	綁定「{0}」到卡槽「{1}」	Link “{0}” to slot “{1}”
+未同时读到 EID 和 IMEI，保留已有绑定，不自动换绑。	未同時讀到 EID 和 IMEI，保留現有綁定，不自動換綁。	One or both identifiers are missing. Existing links will be kept.
+未读到 IMEI，此卡将不关联卡槽。	未讀到 IMEI，此卡將不關聯卡槽。	No IMEI was read. This card will have no slot link.

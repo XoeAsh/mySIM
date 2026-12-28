@@ -1,0 +1,147 @@
+package top.isld.mysim
+
+import java.util.UUID
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
+
+private fun localKey() = "local:" + UUID.randomUUID()
+
+@Serializable
+internal data class Slot(val imei: String = "", val name: String = "", val key: String = localKey()) {
+    val label get() = name.ifBlank { tr("未命名设备") }
+    val summary get() = if (imei.isBlank()) tr("未填写 IMEI") else "IMEI $imei"
+    val short get() = label + if (imei.isEmpty()) "" else " ····" + imei.takeLast(4)
+    override fun toString() = "Slot(redacted)"
+}
+
+@Serializable
+internal data class EsimCarrier(
+    val eid: String = "", val name: String = "", val slotKey: String = "", val key: String = localKey(),
+) {
+    val label get() = name.ifBlank { tr("未命名设备") }
+    val summary get() = if (eid.isBlank()) tr("未填写 EID") else "EID $eid"
+    val short get() = label + if (eid.isEmpty()) "" else " ····" + eid.takeLast(6)
+    override fun toString() = "EsimCarrier(redacted)"
+}
+
+internal fun Card.selectSlot(slot: Slot?) = copy(imei = slot?.imei.orEmpty(), deviceKey = slot?.key.orEmpty())
+
+internal fun Card.selectCarrier(carrier: EsimCarrier?) =
+    copy(eid = carrier?.eid.orEmpty(), esimKey = carrier?.key.orEmpty(), imei = "", deviceKey = "")
+
+/** 绑定只在载体上存一份。卡片的号码快照用于导出，不能反过来覆盖本机绑定。 */
+@Serializable
+internal data class DeviceBook(
+    val slots: Map<String, Slot> = emptyMap(),
+    val carriers: Map<String, EsimCarrier> = emptyMap(),
+) {
+    @Transient val byImei = slots.values.filter { it.imei.isNotEmpty() }.associateBy { it.imei }
+    @Transient val byEid = carriers.values.filter { it.eid.isNotEmpty() }.associateBy { it.eid }
+    @Transient val bySlot = carriers.values.filter { it.slotKey.isNotEmpty() }.associateBy { it.slotKey }
+    init {
+        require(slots.all { (k, s) -> k == s.key && k.isNotEmpty() && s.name.length <= 64 &&
+            (s.imei.isEmpty() || validImei(s.imei)) })
+        require(carriers.all { (k, e) -> k == e.key && k.startsWith("local:") && e.name.length <= 64 &&
+            (e.eid.isEmpty() || validEid(e.eid)) && (e.slotKey.isEmpty() || e.slotKey in slots) })
+        require(byImei.size == slots.values.count { it.imei.isNotEmpty() })
+        require(byEid.size == carriers.values.count { it.eid.isNotEmpty() })
+        require(bySlot.size == carriers.values.count { it.slotKey.isNotEmpty() })
+    }
+
+    fun carrier(c: Card) = if (c.type == ESIM) carriers[c.esimKey] ?: byEid[c.eid.trim()] else null
+    fun device(c: Card) = if (c.type == ESIM) slots[carrier(c)?.slotKey] else slots[c.deviceKey] ?: byImei[c.imei]
+    fun name(c: Card) = device(c)?.label.orEmpty()
+    fun resolve(c: Card): Card {
+        val e = carrier(c)
+        val s = device(c)
+        if (c.deviceKey == s?.key.orEmpty() && c.imei == s?.imei.orEmpty() &&
+            (c.type != ESIM || (c.esimKey == e?.key.orEmpty() && (e == null || c.eid == e.eid)))) return c
+        val selected = when {
+            e != null -> c.selectCarrier(e)
+            c.type == ESIM && c.esimKey.isNotEmpty() -> c.selectCarrier(null)
+            else -> c
+        }
+        return selected.selectSlot(s)
+    }
+
+    fun put(s: Slot) = copy(slots = slots + (s.key to s))
+    fun put(e: EsimCarrier): DeviceBook {
+        val displaced = bySlot[e.slotKey]?.takeUnless { it.key == e.key }
+        val rows = if (displaced == null) carriers else carriers + (displaced.key to displaced.copy(slotKey = ""))
+        return copy(carriers = rows + (e.key to e))
+    }
+    fun removeSlot(key: String) = DeviceBook(slots - key, carriers.mapValues { (_, e) ->
+        if (e.slotKey == key) e.copy(slotKey = "") else e
+    })
+    fun removeCarrier(key: String) = copy(carriers = carriers - key)
+
+    // 仅旧版迁移和导入使用。保留本地已有的绑定（包括主动解绑），有歧义时不猜测。
+    fun register(cards: List<Card>): DeviceBook {
+        val nextSlots = slots.toMutableMap()
+        val identifiers = byImei.toMutableMap()
+        for (card in cards) {
+            if (card.deviceKey in slots || !validImei(card.imei) || card.imei in identifiers) continue
+            val s = Slot(imei = card.imei)
+            nextSlots[s.key] = s
+            identifiers[s.imei] = s
+        }
+        val next = carriers.toMutableMap()
+        val used = bySlot.keys.toMutableSet()
+        val missing = cards.filter { it.type == ESIM && it.esimKey !in carriers && it.eid.trim() !in byEid }
+        fun slot(c: Card) = slots[c.deviceKey] ?: identifiers[c.imei]
+        val groups = missing.filter { validEid(it.eid.trim()) }.groupBy { it.eid.trim() }
+        val candidates = groups.mapValues { (_, rows) -> rows.mapNotNull(::slot).distinct().singleOrNull() }
+        val counts = candidates.values.filterNotNull().groupingBy { it.key }.eachCount()
+        for ((eid, s) in candidates) {
+            val target = s?.key?.takeIf { counts[it] == 1 && used.add(it) }.orEmpty()
+            val e = EsimCarrier(eid, slotKey = target)
+            next[e.key] = e
+        }
+        // 旧版允许 eSIM 只选设备，无 EID 时为它保留独立的空载体。
+        for (c in missing.filter { it.eid.isBlank() }) {
+            val s = slot(c) ?: continue
+            if (!used.add(s.key)) continue
+            val e = EsimCarrier(name = s.name, slotKey = s.key)
+            next[e.key] = e
+        }
+        return if (next == carriers && nextSlots == slots) this else DeviceBook(nextSlots, next)
+    }
+
+    fun imported(c: Card): Card {
+        if (c.type == ESIM && c.eid.isBlank() && c.esimKey !in carriers) {
+            val s = slots[c.deviceKey] ?: byImei[c.imei]
+            val placeholder = bySlot[s?.key]?.takeIf { it.eid.isBlank() }
+            if (placeholder != null) return resolve(c.selectCarrier(placeholder))
+        }
+        return resolve(c)
+    }
+
+    /** 旧设备列表和 CSV 的第三列为可选 EID。批量导入不允许静默换绑。 */
+    fun merge(rows: List<Device>): DeviceBook {
+        require(rows.distinctBy { it.key }.size == rows.size)
+        val nextSlots = slots.toMutableMap()
+        val nextCarriers = carriers.toMutableMap()
+        val ids = mutableSetOf<String>()
+        for (row in rows) {
+            val slot = Slot(row.imei, row.name, row.key)
+            nextSlots[slot.key] = slot
+            if (row.eid.isEmpty()) continue
+            require(ids.add(row.eid))
+            val e = byEid[row.eid] ?: EsimCarrier(row.eid, row.name)
+            require(e.slotKey.isEmpty() || e.slotKey == slot.key)
+            require(bySlot[slot.key]?.key.let { it == null || it == e.key })
+            nextCarriers[e.key] = e.copy(slotKey = slot.key)
+        }
+        return DeviceBook(nextSlots, nextCarriers)
+    }
+    fun keyFor(imei: String) = byImei[imei]?.key ?: imei.takeIf { it.isNotEmpty() && it !in slots } ?: localKey()
+
+    fun candidates(rows: List<SimDetails>, cards: List<Card>, model: String): List<Slot> {
+        val active = rows.filter { it.enabled && it.slot >= 0 && validImei(it.imei) }
+        return (active.map { it.imei } + cards.map { it.imei }).filter(::validImei).distinct().map { id ->
+            val index = active.filter { it.imei == id }.map { it.slot }.distinct().singleOrNull()
+            val s = byImei[id] ?: Slot(id)
+            if (s.name.isNotBlank() || index == null) s else s.copy(name = tr("{0}（卡槽{1}）", model.take(48), index + 1))
+        }
+    }
+}

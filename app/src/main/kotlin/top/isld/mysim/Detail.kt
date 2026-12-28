@@ -108,21 +108,14 @@ fun DetailPage(id: String) {
                 Info(tr("套餐信息"), c.plan)
                 Info(tr("持有日期"), tr("{0} · 已持有 {1} 天", c.start, c.held(today)))
                 Info(tr("国家或地区"), Dial.country(c.iso))
-                Info("ICCID", c.iccid)
-                val device = Devices.book.device(c)
-                if (device != null || validImei(c.imei)) {
-                    if (device?.name.isNullOrBlank()) {
-                        ArrowPreference(title = tr("未命名设备"), summary = tr("在设备管理中改名"),
-                            onClick = { ui.open(if (device == null) Route.Devices else Route.DeviceSettings(device.key)) })
-                    } else Info(tr("设备"), device.name)
-                    ImeiLink(c)
-                }
+                val slot = Devices.book.device(c)
                 if (c.type == ESIM) {
-                    Info("EID", c.eid)
-                    if (validEid(c.eid)) MigrateEid(c.eid)
+                    val carrier = Devices.book.carrier(c)
+                    ArrowPreference(title = tr("eSIM 载体"), summary = carrier?.label ?: tr("未选择"),
+                        onClick = { ui.open(carrier?.let { Route.DeviceSettings(it.key) } ?: Route.Devices) })
                 }
-                Info("Carrier ID", c.carrierId)
-                Info("MCC / MNC", c.networkCode)
+                ArrowPreference(title = tr("设备卡槽"), summary = slot?.label ?: tr("未绑定"),
+                    onClick = { ui.open(slot?.let { Route.DeviceSettings(it.key) } ?: Route.Devices) })
                 Info(tr("详细说明"), c.note)
             }
             Group(c.termTitle) {
@@ -134,6 +127,13 @@ fun DetailPage(id: String) {
                 Info(c.cycleTitle, Cycle.label(c.renew))
                 Info(tr("每期费用"), "${c.fee} ${c.currency}")
                 if (c.archived != null) Info(tr("归档日期"), c.archived.toString())
+            }
+            Group(tr("高级信息")) {
+                CopyInfo("Carrier ID", c.carrierId)
+                CopyInfo("MCC / MNC", c.networkCode)
+                CopyInfo("ICCID", c.iccid)
+                if (c.type == ESIM) CopyInfo("EID", c.eid)
+                CopyInfo("IMEI", c.imei, if (c.type == ESIM && Devices.book.device(c) == null) tr("未绑定") else tr("未填写"))
             }
             Group {
                 ArrowPreference(title = tr("流水记录"), summary = tr("共 {0} 条", c.records.size),
@@ -173,6 +173,24 @@ fun DetailPage(id: String) {
             TextButton(tr("关闭窗口"), { qr = false }, Modifier.fillMaxWidth())
         }
     }
+}
+
+@Composable
+private fun CopyInfo(label: String, value: String, missing: String = tr("未填写")) {
+    val ui = LocalUi.current
+    val context = LocalContext.current
+    if (value.isBlank()) {
+        Info(label, missing)
+        return
+    }
+    BasicComponent(title = label, summary = value, endActions = {
+        Icon(rememberSymbolPainter(MiuixIcons.Symbol.Copy), tr("复制"), tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
+    }, onClick = {
+        val clip = ClipData.newPlainText(label, value)
+        clip.description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+        ui.toast(tr("已复制"))
+    })
 }
 
 /** 点按复制号码：触感、图标切换与提示。 */

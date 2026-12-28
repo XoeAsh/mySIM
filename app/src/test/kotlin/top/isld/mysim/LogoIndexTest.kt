@@ -23,6 +23,7 @@ class LogoIndexTest {
 
     @Test fun localizedSearchAndAliases() {
         fun find(q: String) = LogoIndex.search(presets, q, "", "")
+        assertEquals("us_t_mobile.jpg", find("T-Mobile").single { "US" in it.regions && it.name == "T-Mobile" }.file)
         assertEquals("中国移动", find("CMCC").first().name)
         assertEquals("中国移动", find("中国移动").first().name)
         assertTrue(find("香港").any { it.name == "Club SIM" })

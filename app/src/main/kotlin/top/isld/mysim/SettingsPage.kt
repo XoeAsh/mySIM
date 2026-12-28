@@ -100,7 +100,7 @@ fun SettingsPage(padding: PaddingValues) {
                 SwitchPreference(checked = Settings.secure, onCheckedChange = { Settings.secure(it) }, title = tr("始终禁止截屏"), summary = tr("开启后所有页面禁止截屏。扫码页面始终禁止截屏"))
             }
             Group(tr("数据")) {
-                ArrowPreference(title = tr("设备管理"), summary = tr("已保存 {0} 台设备", Devices.book.entries.size), onClick = { ui.open(Route.Devices) })
+                ArrowPreference(title = tr("设备管理"), summary = tr("{0} 个卡槽 · {1} 个载体", Devices.book.slots.size, Devices.book.carriers.size), onClick = { ui.open(Route.Devices) })
                 ArrowPreference(title = tr("备份与恢复"), summary = if (Settings.backup.isEmpty()) tr("尚未备份") else if (Settings.dirty) tr("上次备份后有更改") else Settings.backup,
                     onClick = { ui.open(Route.Backup) })
                 ArrowPreference(title = tr("已归档"), summary = tr("{0} 张卡", Repo.cards.count { it.archived != null }), onClick = { ui.open(Route.Archive) })
