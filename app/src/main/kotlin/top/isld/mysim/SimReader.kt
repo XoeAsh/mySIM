@@ -10,7 +10,7 @@ import android.telephony.euicc.EuiccManager
 
 internal class SimSlot(val id: Int, val slot: Int, val label: String, val details: SimDetails? = null)
 
-/** 只读取系统允许普通应用访问的字段，拿不到的留空。 */
+/** 默认使用系统电话接口。仅在已启用 Root 读卡时调用 readRoot。 */
 @SuppressLint("MissingPermission", "HardwareIds")
 internal object SimReader {
     private fun CharSequence?.clean() = this?.toString()?.trim().orEmpty()
@@ -24,9 +24,17 @@ internal object SimReader {
         val spn = attempt { tm.simOperatorName.clean() }
         val carrier = if (Build.VERSION.SDK_INT >= 28) attempt { tm.simCarrierIdName.clean() } else ""
         val cid = if (Build.VERSION.SDK_INT >= 28) runCatching { tm.simCarrierId }.getOrNull() else null
-        return row.copy(carrier = SimInfoRows.operator(spn, carrier, row.carrier),
+        val imei = attempt { tm.getImei(row.slot).clean() }.takeIf(::validImei).orEmpty()
+        return row.copy(imei = imei, carrier = SimInfoRows.operator(spn, carrier, row.carrier),
             carrierId = cid?.takeIf { it >= 0 }?.toString() ?: row.carrierId,
             mcc = operator?.take(3) ?: row.mcc, mnc = operator?.drop(3) ?: row.mnc)
+    }
+
+    fun readRoot(c: Context): List<SimDetails> {
+        val rows = RootSimReader.read(c).map { enrich(c, it) }
+        val slots = rows.filter { it.enabled && it.slot in 0..7 && it.imei.isEmpty() }.map { it.slot }.distinct()
+        val imeis = if (slots.isEmpty()) emptyMap() else RootSimReader.imeis(slots)
+        return matchSlots(rows, imeis)
     }
 
     fun slots(c: Context): List<SimSlot> = manager(c).activeSubscriptionInfoList.orEmpty().map {
@@ -36,8 +44,7 @@ internal object SimReader {
         SimSlot(it.subscriptionId, it.simSlotIndex, "$label  $name")
     }
 
-    /** 把能读到的资料填进 [into]，返回新卡片和缺失字段。 */
-    fun read(c: Context, slot: SimSlot, into: Card): Pair<Card, List<String>>? {
+    fun read(c: Context, slot: SimSlot, into: Card): SimDetails? {
         val info = manager(c).getActiveSubscriptionInfo(slot.id)?.takeIf { it.simSlotIndex == slot.slot } ?: return null
         val type = if (Build.VERSION.SDK_INT < 28) into.type else if (info.isEmbedded) ESIM else PHYSICAL
         @Suppress("DEPRECATION")
@@ -51,7 +58,7 @@ internal object SimReader {
             carrierId = if (Build.VERSION.SDK_INT >= 29 && info.carrierId >= 0) info.carrierId.toString() else "",
             mcc = if (Build.VERSION.SDK_INT >= 29) info.mccString.orEmpty() else "",
             mnc = if (Build.VERSION.SDK_INT >= 29) info.mncString.orEmpty() else "")
-        return enrich(c, row).applyTo(into)
+        return enrich(c, row)
     }
 
     private fun eid(c: Context, info: SubscriptionInfo): String {

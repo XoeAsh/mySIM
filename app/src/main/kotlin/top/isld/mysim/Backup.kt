@@ -121,7 +121,7 @@ object Backup {
         fun ok(b: Boolean) { if (!b) bad() }
         ok(runCatching { UUID.fromString(c.id).toString() == c.id }.getOrDefault(false))
         ok(c.type == ESIM || c.type == PHYSICAL)
-        ok(c.validNetworkIds())
+        ok(c.validNetworkIds() && (c.imei.isEmpty() || validImei(c.imei)))
         ok(Regex("[A-Z]{3}").matches(c.currency) && c.lead in Milestone.leads)
         val years = 1..9999
         ok(c.start.year in years && (c.expiry == null || (c.expiry >= c.start && c.expiry.year in years)))

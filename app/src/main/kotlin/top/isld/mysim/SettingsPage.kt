@@ -100,7 +100,7 @@ fun SettingsPage(padding: PaddingValues) {
                 SwitchPreference(checked = Settings.secure, onCheckedChange = { Settings.secure(it) }, title = tr("始终禁止截屏"), summary = tr("开启后所有页面禁止截屏。扫码页面始终禁止截屏"))
             }
             Group(tr("数据")) {
-                ArrowPreference(title = tr("EID 设备库"), summary = tr("已保存 {0} 台设备", Devices.names.size), onClick = { ui.open(Route.Devices) })
+                ArrowPreference(title = tr("IMEI 设备库"), summary = tr("已保存 {0} 台设备", Devices.book.entries.size), onClick = { ui.open(Route.Devices) })
                 ArrowPreference(title = tr("备份与恢复"), summary = if (Settings.backup.isEmpty()) tr("尚未备份") else if (Settings.dirty) tr("上次备份后有更改") else Settings.backup,
                     onClick = { ui.open(Route.Backup) })
                 ArrowPreference(title = tr("已归档"), summary = tr("{0} 张卡", Repo.cards.count { it.archived != null }), onClick = { ui.open(Route.Archive) })
@@ -163,7 +163,7 @@ fun BackupPage() {
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) work({ Images.read(context, uri).decodeToString() }) { parse(it, null) }
     }
-    fun export(pass: String?) { pending = ExportRequest(encrypt, pass, secrets, Repo.cards); create.launch(tr("mySIM-{0}{1}.json", Repo.today, if (pass == null) "" else tr("-加密"))) }
+    fun export(pass: String?) { pending = ExportRequest(encrypt, pass, secrets, Repo.cards.map(Devices.book::resolve)); create.launch(tr("mySIM-{0}{1}.json", Repo.today, if (pass == null) "" else tr("-加密"))) }
 
     ListPage(tr("备份与恢复"), ui::back) {
         item {

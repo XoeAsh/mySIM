@@ -35,7 +35,7 @@ class CardToolsTest {
     }
 
     @Test fun backupRetainsNewFieldsAndAcceptsOlderCards() {
-        val card = original.copy(mcc = "001", mnc = "01", carrierId = "22", calendarSync = false)
+        val card = original.copy(imei = "123456789012345", mcc = "001", mnc = "01", carrierId = "22", calendarSync = false)
         assertEquals(card, Backup.parse(Backup.export(listOf(card), null)).single())
         val old = JSON.decodeFromString(Card.serializer(), """{"start":"2026-01-01"}""")
         assertTrue(old.calendarSync)
@@ -46,14 +46,53 @@ class CardToolsTest {
         assertFalse(card.copy(carrierId = "-1").validNetworkIds())
     }
 
-    @Test fun eidImportChecksTheWholeFile() {
+    private val imei = "123456789012345"
+    private val other = "123456789012346"
+
+    @Test fun deviceImportChecksTheWholeFile() {
         val eid = original.eid
-        val next = "0".repeat(31) + "1"
-        assertEquals(mapOf(eid to "Phone", next to "Watch"),
-            Devices.parse("\uFEFFEID,name\r\n\"$eid\",Phone\r\n$next，Watch\n"))
-        assertFailsWith<IllegalArgumentException> { Devices.parse("$eid,A\n$eid,B") }
-        assertFailsWith<IllegalArgumentException> { Devices.parse("$eid,A\n1,Short") }
-        assertFailsWith<IllegalArgumentException> { Devices.parse("$eid,  ") }
+        assertEquals(listOf(Device(imei, "Phone", eid), Device(other, "Watch")),
+            Devices.parse("\uFEFFIMEI,name,EID\r\n\"$imei\",Phone,$eid\r\n$other，Watch\n"))
+        assertFailsWith<IllegalArgumentException> { Devices.parse("$imei,A\n$imei,B") }
+        assertFailsWith<IllegalArgumentException> { Devices.parse("$imei,A\n1,Short") }
+        assertFailsWith<IllegalArgumentException> { Devices.parse("$imei,  ") }
+        assertFailsWith<IllegalArgumentException> { Devices.parse("$imei,A,$eid\n$other,B,$eid") }
+    }
+
+    @Test fun bindingsOverrideManualValuesAndAreExclusive() {
+        val device = Device(imei, "Phone", original.eid)
+        val book = DeviceBook().merge(listOf(device))
+        val mismatched = original.copy(imei = other)
+        assertEquals(imei, book.resolve(mismatched).imei)
+        assertEquals("Phone", book.name(mismatched))
+        assertEquals(other, book.effective(mismatched.copy(type = PHYSICAL)))
+        assertEquals("未知设备", book.name(mismatched.copy(eid = "")))
+        assertFailsWith<IllegalArgumentException> { book.merge(listOf(device.copy(imei = other))) }
+        assertEquals(original.eid, Devices.parse("$imei,Updated", book).single().eid)
+        assertNull(book.merge(listOf(device.copy(eid = "")), imei).bound(mismatched))
+        assertEquals("Phone", book.name(original.copy(eid = "", imei = imei)))
+    }
+
+    @Test fun inactiveProfilesUseOnlyUnambiguousMatches() {
+        val active = SimInfoRows.parse(mapOf("sim_id" to "1", "eid" to original.eid))
+        val inactive = active.copy(slot = -1, enabled = false)
+        val slots = mapOf(0 to imei, 1 to other)
+        val rows = matchSlots(listOf(active, inactive, inactive.copy(eid = "")), slots)
+        assertEquals(listOf(other, other, ""), rows.map { it.imei })
+        assertEquals("", matchSlots(listOf(active, active.copy(slot = 0), inactive), slots).last().imei)
+        assertEquals(mapOf(0 to imei), RootSimReader.parseImeis(listOf("0 $imei","1 $other","1 $imei","0 $imei","1 denied"), listOf(0,1)))
+    }
+
+    @Test fun duplicatesCompareNumbersAndIccidsIndependently() {
+        val read = SimInfoRows.parse(mapOf("number" to "+1 202-555-0123", "icc_id" to original.iccid + "F"))
+        val draft = Card(start = day)
+        val saved = listOf(original, Card(start = day, dial = "+1", number = "(202) 555-0123", archived = day),
+            Card(start = day, iccid = original.iccid), Card(start = day, number = original.number, dial = "+44"))
+        val matches = read.matches(saved, draft)
+        assertEquals(listOf(true to true, true to false, false to true), matches.map { it.samePhone to it.sameIccid })
+        assertTrue(read.matches(listOf(original), original).isEmpty())
+        assertTrue(read.copy(phone = "", iccid = "").matches(saved, draft.copy(number = original.number)).isEmpty())
+        assertTrue(read.matches(listOf(original.copy(number = "2025550124", iccid = "")), draft).isEmpty())
     }
 
     @Test fun onlyChosenCardsChange() {

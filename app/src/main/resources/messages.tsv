@@ -126,30 +126,19 @@ eSIM 激活二维码	eSIM 啟用QR 碼	eSIM activation QR code
 保存	保存	Save
 请检查输入	請檢查輸入	Check your input
 从设备库选择	從裝置庫選擇	Choose from devices
-选择已保存的 EID	選擇已保存的 EID	Select a saved EID
-EID 设备库	EID 裝置庫	EID devices
 管理设备	管理裝置	Manage devices
-请检查文件，每行填写 32 位 EID 和设备名，用逗号分隔，EID 不能重复	請檢查檔案，每行填寫 32 位 EID 和裝置名，用逗號分隔，EID 不能重復	Use a 32-digit EID and device name per line, separated by a comma. Each EID must be unique
 添加设备	添加裝置	Add device
-从卡片导入 EID	從卡片匯入 EID	Import EIDs from cards
 读取失败	讀取失敗	Could not read data
-没有可新增的 EID	沒有可新增的 EID	No new EIDs found
 从卡包和系统 SIM 卡读取并去重	從卡包和系統 SIM 卡讀取並去重	Find unique EIDs on saved and system SIMs
 从已保存的卡片提取并去重	從已保存的卡片提取並去重	Find unique EIDs on saved cards
 导入设备列表	匯入裝置列表	Import device list
-CSV 或 TXT，每行填写 EID,设备名	CSV 或 TXT，每行填寫 EID,裝置名	CSV or TXT, one EID and device name per line, separated by a comma
-设备名保存在本机。修改名称会同时更新关联卡片的显示，删除设备不会清除卡片中的 EID。	裝置名保存在本機。修改名稱會同時更新關聯卡片的顯示，刪除裝置不會清除卡片中的 EID。	Device names are local. Renaming updates linked cards. Removing a device keeps the EID on each card.
-选择 EID	選擇 EID	Choose EID
 设备资料	裝置資料	Device details
 设备名	裝置名	Device name
 删除设备	刪除裝置	Remove device
 EID 需为 32 位数字	EID 需為 32 位數字	An EID must contain 32 digits
 请填写设备名	請填寫裝置名	Enter a device name
-此 EID 已保存，请编辑已有设备	此 EID 已保存，請編輯已有裝置	EID already saved. Edit the existing device
 删除设备？	刪除裝置？	Remove device?
-仅删除设备名，关联卡片保持不变。	僅刪除裝置名，關聯卡片保持不變。	Only the device name will be removed. Linked cards stay unchanged.
 导入设备？	匯入裝置？	Import devices?
-共 {0} 台，其中 {1} 台的名称将被更新。	共 {0} 台，其中 {1} 台的名稱將被更新。	{0} devices. This will update {1} existing names.
 导入	匯入	Import
 天	天	Days
 个月	個月	Months
@@ -179,7 +168,6 @@ Carrier ID 请填非负整数，MCC 为 3 位，MNC 为 2 或 3 位数字	Carrie
 编辑卡片	編輯卡片	Edit card
 读取系统 SIM 卡	讀取系統 SIM 卡	Read system SIM
 正在读取…	正在讀取…	Reading…
-Root 模式 · 读取 ICCID、EID 和手机号	Root 模式 · 讀取 ICCID、EID 和手機號	Root mode · Read ICCID, EID and number
 读取系统允许访问的字段，未读到的可手动填写	讀取系統允許訪問的字段，未讀到的可手動填寫	Fill in available fields and enter the rest manually
 自动匹配；未匹配时显示应用图标	自動匹配；未匹配時顯示應用程式圖標	Match automatically or use the app icon
 从预设库更换	從預設庫更換	Choose another preset
@@ -469,3 +457,24 @@ mySIM-{0}{1}.json	mySIM-{0}{1}.json	mySIM-{0}{1}.json
 关闭窗口	關閉	Close
 空	空	Empty
 -加密	-加密	-encrypted
+CSV 或 TXT，每行填写 IMEI,设备名,可选 EID	CSV 或 TXT，每行填寫 IMEI,裝置名,選填 EID	CSV or TXT, one IMEI, device name and optional EID per row
+IMEI 设备库	IMEI 裝置庫	IMEI devices
+IMEI 需为 15 位数字	IMEI 需為 15 位數字	Enter a 15-digit IMEI
+Root 模式 · 读取 ICCID、EID、IMEI 和手机号	Root 模式 · 讀取 ICCID、EID、IMEI 和手機號	Root mode · Read ICCID, EID, IMEI and phone number
+仅移除设备名和绑定，卡片资料保持不变。	僅移除裝置名和綁定，卡片資料保持不變。	Remove the name and binding. Saved card details will stay unchanged.
+从卡片导入设备	從卡片匯入裝置	Import devices from cards
+以下资料存在相同字段，继续填入吗？	以下資料有相同欄位，繼續填入嗎？	These profiles have matching fields. Continue?
+共 {0} 台，其中 {1} 台已有记录。	共 {0} 台，其中 {1} 台已有記錄。	{0} devices, including {1} existing entries.
+发现重复资料	發現重複資料	Possible duplicate
+已按 EID 绑定 · 管理设备	已按 EID 綁定 · 管理裝置	Linked by EID · Manage devices
+待补充 IMEI · EID 尾号 {0}	待補充 IMEI · EID 尾號 {0}	Enter IMEI · EID ending in {0}
+未知设备	未知裝置	Unknown device
+未读到 IMEI，可手动添加	未讀到 IMEI，可手動新增	No IMEI found. Add one manually.
+此 IMEI 已保存，请编辑已有设备	此 IMEI 已儲存，請編輯已有裝置	IMEI already saved. Edit the existing device.
+绑定 EID · 可空	綁定 EID · 選填	Linked EID (optional)
+绑定后，相同 EID 的 eSIM 将自动使用该 IMEI。清空 EID 可解除绑定。	綁定後，相同 EID 的 eSIM 將自動使用該 IMEI。清空 EID 可解除綁定。	All eSIMs with this EID will use this IMEI. Clear the EID to unlink.
+继续填入	繼續填入	Continue
+设备库仅保存在本机。每个 IMEI 可绑定一个 EID。	裝置庫僅儲存在本機。每個 IMEI 可綁定一個 EID。	Devices are stored locally. Each IMEI can link to one EID.
+该 EID 已绑定其他 IMEI	該 EID 已綁定其他 IMEI	EID already linked to another IMEI
+请检查 IMEI、设备名和可选 EID，不能重复或与已有绑定冲突	請檢查 IMEI、裝置名和選填的 EID，不能重複或與已有綁定衝突	Check each IMEI, device name and optional EID for errors, duplicates or conflicting links.
+选择设备	選擇裝置	Choose device

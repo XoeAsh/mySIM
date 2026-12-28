@@ -14,6 +14,7 @@ internal data class SimDetails(
     val carrierId: String = "",
     val mcc: String = "",
     val mnc: String = "",
+    val imei: String = "",
 ) {
     val label get() = (if (enabled) tr("卡 {0}", slot + 1) else tr("未启用")) + " · ${typeName(type)}  $carrier"
     override fun toString() = "SimDetails(slot=$slot, enabled=$enabled)"
@@ -41,6 +42,7 @@ internal data class SimDetails(
         val card = into.copy(
             type = type, carrier = carrier.take(80).ifEmpty { into.carrier },
             carrierId = carrierId.ifEmpty { into.carrierId }, mcc = mcc.ifEmpty { into.mcc }, mnc = mnc.ifEmpty { into.mnc },
+            imei = imei.ifEmpty { into.imei },
             iccid = iccid.ifEmpty { into.iccid }, eid = eid.ifEmpty { into.eid }, number = number.ifEmpty { into.number },
             dial = if (keepPhone) into.dial else split?.first ?: regionDial ?: into.dial,
             iso = if (keepPhone) into.iso else if (split == null) region.takeIf { regionDial != null } ?: into.iso
@@ -91,5 +93,55 @@ internal object SimInfoRows {
         return SimDetails(slot, if (embedded) ESIM else PHYSICAL, operator(*values(names).toList().toTypedArray()),
             values(countries).firstOrNull { it.length == 2 }.orEmpty(), iccid, if (embedded) eid else "", phone, enabled,
             row["_id"]?.toIntOrNull(), row["carrier_id"]?.toIntOrNull()?.takeIf { it >= 0 }?.toString().orEmpty(), mcc, mnc)
+    }
+}
+
+internal fun validImei(value: String) = value.length == 15 && value.all { it in '0'..'9' } && value.any { it != '0' }
+internal fun validEid(value: String) = value.length == 32 && value.all { it in '0'..'9' }
+
+/** 停用的配置不占用卡槽。同一个 EID 有多个在用 IMEI 时不猜。 */
+internal fun matchSlots(rows: List<SimDetails>, imeis: Map<Int, String>): List<SimDetails> {
+    val active = rows.map {
+        if (it.enabled && it.imei.isEmpty()) it.copy(imei = imeis[it.slot].orEmpty()) else it
+    }
+    val byEid = active.filter { it.enabled && it.type == ESIM && validEid(it.eid) }
+        .groupBy { it.eid }.mapValues { (_, items) -> items.map { it.imei }.distinct().singleOrNull().orEmpty() }
+    return active.map {
+        if (it.enabled || it.type != ESIM) it else it.copy(imei = byEid[it.eid].orEmpty())
+    }
+}
+
+internal data class ProfileMatch(val card: Card, val samePhone: Boolean, val sameIccid: Boolean)
+
+private fun Card.phoneKey(): Pair<String, String>? {
+    val raw = number.trim().replace(Regex("[ ()-]"), "")
+    if (raw.isEmpty()) return null
+    val international = when {
+        raw.startsWith("+") -> Dial.split(raw)
+        raw.startsWith("00") -> Dial.split("+" + raw.drop(2))
+        else -> null
+    }
+    if (international != null) return international
+    if (!raw.all { it in '0'..'9' }) return null
+    return (Dial.normalize(dial).ifBlank { Dial.codeForCountry(iso).orEmpty() }) to raw
+}
+
+internal fun simKey(raw: String): String {
+    val key = Backup.iccidKey(raw).replace("-", "")
+    return if (key.length >= 16 && key.endsWith('F') && key.dropLast(1).all(Char::isDigit)) key.dropLast(1) else key
+}
+
+/** 只比较此次真正读到的字段，避免用草稿中保留的旧值触发误报。 */
+internal fun SimDetails.matches(cards: List<Card>, draft: Card): List<ProfileMatch> {
+    val read = applyTo(Card(id = draft.id, start = draft.start)).first
+    val key = simKey(iccid)
+    val phone = read.phoneKey()
+    return cards.mapNotNull { saved ->
+        if (saved.id == draft.id) return@mapNotNull null
+        val sameIccid = key.isNotBlank() && simKey(saved.iccid) == key
+        val local = saved.phoneKey()
+        val samePhone = phone != null && local != null && phone.second == local.second &&
+            (phone.first.isEmpty() || local.first.isEmpty() || phone.first == local.first)
+        if (sameIccid || samePhone) ProfileMatch(saved, samePhone, sameIccid) else null
     }
 }

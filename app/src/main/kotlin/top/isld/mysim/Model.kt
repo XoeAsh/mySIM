@@ -103,6 +103,7 @@ data class Card(
     val emoji: String = "",
     val iccid: String = "",
     val eid: String = "",
+    val imei: String = "",
     val carrierId: String = "",
     val mcc: String = "",
     val mnc: String = "",
@@ -243,7 +244,7 @@ data class Card(
         val q = query.trim()
         if (q.isEmpty()) return true
         val digits = q.filter { it.isDigit() }
-        return listOf(name, carrier, note, keepMethod, "$dial$number", "$dial $number", Dial.country(iso), iccid, eid, carrierId, mcc, mnc, mcc + mnc, plan)
+        return listOf(name, carrier, note, keepMethod, "$dial$number", "$dial $number", Dial.country(iso), iccid, eid, imei, carrierId, mcc, mnc, mcc + mnc, plan)
             .plus(records.map { it.note }).any { it.contains(q, true) } ||
             (digits.length >= 3 && q.all { it.isDigit() || it in "+ -()" } && (dial + number).filter { it.isDigit() }.contains(digits))
     }

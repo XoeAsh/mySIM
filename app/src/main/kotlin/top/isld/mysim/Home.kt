@@ -21,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.activity.compose.BackHandler
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
@@ -137,8 +139,8 @@ private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableIntStateOf(0) }
     val cards = remember(Repo.cards) { Repo.cards.filter { it.archived == null } }; val today = Repo.today; val show = Settings.showNumbers
-    val shown = remember(cards, today, query, filter, Language.option, Devices.names) { cards.filter {
-        (it.matches(query) || Devices.names[it.eid]?.contains(query.trim(), true) == true) && when (filter) { 1 -> it.dueWithin(today, 30); 2 -> it.expired(today); 3 -> it.type == ESIM; 4 -> it.type == PHYSICAL; else -> true }
+    val shown = remember(cards, today, query, filter, Language.option, Devices.book) { cards.filter {
+        (it.matches(query) || Devices.book.name(it).contains(query.trim(), true) || Devices.book.effective(it).contains(query.trim())) && when (filter) { 1 -> it.dueWithin(today, 30); 2 -> it.expired(today); 3 -> it.type == ESIM; 4 -> it.type == PHYSICAL; else -> true }
     }.sortedBy { it.expiryOrder } }
 
     val target = menu
@@ -195,6 +197,8 @@ private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp), Arrangement.SpaceBetween) {
                     val style = MiuixTheme.textStyles.footnote1; val color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     Text(c.homeExpiry, Modifier.alignByBaseline(), style = style, color = color)
+                    Text(Devices.book.name(c), Modifier.weight(1f).padding(horizontal = 6.dp).alignByBaseline(),
+                        style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                     Text(tr("持有 {0} 天", c.held(today)), Modifier.alignByBaseline(), style = style, color = color)
                 }
             }

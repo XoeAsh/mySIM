@@ -22,6 +22,38 @@ internal object RootSimReader {
         }
     }.getOrDefault(false)
 
+    // 手机上的属性有两种编号方式。各来源不一致时保留空值，避免把另一卡槽的 IMEI 填入。
+    fun imeis(slots: List<Int>): Map<Int, String> = runCatching {
+        require(slots.all { it in 0..7 })
+        val script = """
+            for s in ${slots.joinToString(" ")}; do
+                n=$((${'$'}s + 1))
+                for key in ro.ril.miui.imei${'$'}s persist.radio.imei${'$'}n persist.vendor.radio.imei${'$'}n ro.ril.oem.imei${'$'}n ro.vendor.oem.imei${'$'}n; do
+                    value=$(getprop "${'$'}key")
+                    [ -z "${'$'}value" ] || echo "${'$'}s ${'$'}value"
+                done
+                cmd phone get-imei -s "${'$'}s" 2>/dev/null | while read -r line; do echo "${'$'}s ${'$'}{line##* }"; done
+            done
+        """.trimIndent()
+        val p = ProcessBuilder("su", "-c", script).redirectError(File("/dev/null")).start()
+        try {
+            p.outputStream.close()
+            if (!p.waitFor(6, TimeUnit.SECONDS)) return emptyMap()
+            parseImeis(p.inputStream.bufferedReader().readLines(), slots)
+        } finally {
+            if (p.isAlive) p.destroyForcibly()
+            p.inputStream.close()
+        }
+    }.getOrDefault(emptyMap())
+
+    internal fun parseImeis(lines: List<String>, slots: List<Int>) = buildMap {
+        for (slot in slots) {
+            val values = lines.filter { it.startsWith("$slot ") }.map { it.substringAfter(' ').trim() }
+                .filter(::validImei).distinct()
+            values.singleOrNull()?.let { put(slot, it) }
+        }
+    }
+
     private const val CACHE = "mysim-telephony"
     private const val LIMIT = 64L * 1024 * 1024
 

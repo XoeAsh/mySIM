@@ -32,6 +32,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
@@ -86,7 +88,9 @@ private fun Draft.checked(): Card {
     require(c.expiry == null || c.expiry >= c.start) { tr("到期日不能早于持有日期") }
     require(c.records.none { it.date < c.start }) { tr("持有日期不能晚于已有流水") }
     if (c.host.isNotEmpty()) c.activation().code()
-    return c.withEditedBalance(balance, Repo.today)
+    val resolved = Devices.book.resolve(c)
+    require(resolved.imei.isEmpty() || validImei(resolved.imei)) { tr("IMEI 需为 15 位数字") }
+    return resolved.withEditedBalance(balance, Repo.today)
 }
 
 @Composable
@@ -120,6 +124,8 @@ fun EditPage(id: String) {
     }
 
     var simUpdate by remember { mutableStateOf<Card?>(null) }
+    var duplicates by remember { mutableStateOf(emptyList<ProfileMatch>()) }
+    var confirmedIccid by remember { mutableStateOf("") }
     var reveal by remember { mutableStateOf(false) }
     var leave by remember { mutableStateOf(false) }
     var twin by remember { mutableStateOf<Card?>(null) }
@@ -157,8 +163,8 @@ fun EditPage(id: String) {
                 tr("已有余额或余额变动记录，不能直接更换币种")
             }
         }
-        val same = if (card.iccid.isEmpty()) null else Repo.cards.firstOrNull { it.id != card.id && Backup.iccidKey(it.iccid) == Backup.iccidKey(card.iccid) }
-        if (same != null && !ignoreTwin) { twin = same; askTwin = true } else commit(card)
+        val same = if (card.iccid.isEmpty()) null else Repo.cards.firstOrNull { it.id != card.id && simKey(it.iccid) == simKey(card.iccid) }
+        if (same != null && !ignoreTwin && confirmedIccid != simKey(card.iccid)) { twin = same; askTwin = true } else commit(card)
     }
     fun close() { if (Repo.writing) return; if (draft == initial) ui.back() else leave = true }
     BackHandler { close() }
@@ -171,8 +177,7 @@ fun EditPage(id: String) {
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    if (root) RootSimReader.read(context).map {
-                        val row = SimReader.enrich(context, it)
+                    if (root) SimReader.readRoot(context).map { row ->
                         SimSlot(row.subId ?: -1, row.slot, row.label, row)
                     } else SimReader.slots(context)
                 }
@@ -210,7 +215,7 @@ fun EditPage(id: String) {
             Group(tr("卡片资料")) {
                 ArrowPreference(title = tr("读取系统 SIM 卡"), enabled = !readingSim, summary = when {
                     readingSim -> tr("正在读取…")
-                    Settings.rootSim -> tr("Root 模式 · 读取 ICCID、EID 和手机号")
+                    Settings.rootSim -> tr("Root 模式 · 读取 ICCID、EID、IMEI 和手机号")
                     else -> tr("读取系统允许访问的字段，未读到的可手动填写")
                 }, onClick = {
                     if (Settings.rootSim || (granted(Manifest.permission.READ_PHONE_STATE) && granted(Manifest.permission.READ_PHONE_NUMBERS))) loadSlots()
@@ -239,7 +244,14 @@ fun EditPage(id: String) {
             Field("ICCID", c.iccid, 32) { edit { copy(iccid = it) } }
             if (c.type == ESIM) {
                 Field("EID", c.eid, 40, type = KeyboardType.Number) { edit { copy(eid = it) } }
-                DevicePicker(c.eid) { value -> edit { copy(eid = value) } }
+            }
+            if (Devices.book.bound(c) == null) {
+                Field("IMEI", c.imei, 24, type = KeyboardType.Number) { value ->
+                    edit { copy(imei = value.filterNot(Char::isWhitespace)) }
+                }
+            }
+            DevicePicker(c) { device ->
+                edit { copy(imei = device.imei, eid = if (type == ESIM && eid.isBlank()) device.eid else eid) }
             }
             Field("Carrier ID", c.carrierId, 10, type = KeyboardType.Number) { edit { copy(carrierId = it) } }
             Field("MCC", c.mcc, 3, type = KeyboardType.Number) { edit { copy(mcc = it) } }
@@ -294,12 +306,35 @@ fun EditPage(id: String) {
             Triple(tr("类型"), typeName(c.type), typeName(next.type)), Triple(tr("运营商"), c.carrier, next.carrier),
             Triple(tr("号码"), c.dial + c.number, next.dial + next.number),
             Triple("ICCID", c.iccid, next.iccid), Triple("EID", c.eid, next.eid),
+            Triple("IMEI", Devices.book.effective(c), next.imei),
             Triple("Carrier ID", c.carrierId, next.carrierId), Triple("MCC", c.mcc, next.mcc), Triple("MNC", c.mnc, next.mnc),
             Triple(tr("地区"), c.iso, next.iso)
         ).filter { it.second != it.third }.joinToString("\n") { (label, from, to) ->
             "$label  ${from.ifBlank { tr("空") }} → ${to.ifBlank { tr("空") }}"
         }
-        Confirm(true, tr("确认更新 SIM 资料？"), tr("{0}\n未读到的字段保留原值，请核对是否为同一张卡。", updates), tr("填入"), { simUpdate = null }) { edit { next } }
+        val repeated = duplicates
+        val conflicts = repeated.joinToString("\n") { match ->
+            val fields = listOfNotNull(tr("号码").takeIf { match.samePhone }, "ICCID".takeIf { match.sameIccid })
+            match.card.listTitle() + (if (match.card.archived != null) " · " + tr("已归档") else "") +
+                " · " + fields.joinToString(" / ")
+        }
+        val warning = if (repeated.isEmpty()) "" else tr("以下资料存在相同字段，继续填入吗？") + "\n" + conflicts + "\n\n"
+        fun dismissRead() { simUpdate = null; duplicates = emptyList() }
+        OverlayDialog(show = true, title = if (repeated.isEmpty()) tr("确认更新 SIM 资料？") else tr("发现重复资料"),
+            onDismissRequest = ::dismissRead) {
+            Column {
+                Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
+                    if (warning.isNotEmpty()) Text(warning, style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.error)
+                    Text(tr("{0}\n未读到的字段保留原值，请核对是否为同一张卡。", updates),
+                        style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurface)
+                }
+                Buttons(tr("取消"), if (repeated.isEmpty()) tr("填入") else tr("继续填入"), ::dismissRead) {
+                    confirmedIccid = if (repeated.any { it.sameIccid }) simKey(next.iccid) else ""
+                    edit { next }
+                    dismissRead()
+                }
+            }
+        }
     }
     Confirm(leave, tr("放弃编辑？"), tr("本次修改不会保存。"), tr("放弃"), { leave = false }, ui::back)
     Confirm(askTwin, tr("ICCID 已存在"), tr("“{0}”使用了相同的 ICCID，可能是同一张卡。", twin?.title), tr("仍然保存"), { askTwin = false }) { submit(true) }
@@ -312,10 +347,14 @@ fun EditPage(id: String) {
                 slots.forEach { slot ->
                     ArrowPreference(title = slot.label, summary = slot.details?.summary, onClick = {
                         slots = emptyList()
-                        val r = slot.details?.applyTo(draft.card) ?: runCatching { SimReader.read(context, slot, draft.card) }.getOrNull()
-                        if (r == null) ui.toast(tr("卡槽有变化或系统不允许读取，请重试"))
-                        else if (r.first == draft.card) ui.toast(tr("没有可更新的资料"))
-                        else simUpdate = r.first
+                        val row = slot.details ?: runCatching { SimReader.read(context, slot, draft.card) }.getOrNull()
+                        if (row == null) ui.toast(tr("卡槽有变化或系统不允许读取，请重试"))
+                        else {
+                            val next = Devices.book.resolve(row.applyTo(draft.card).first)
+                            val matches = row.matches(Repo.cards, draft.card)
+                            if (next == draft.card && matches.isEmpty()) ui.toast(tr("没有可更新的资料"))
+                            else { duplicates = matches; simUpdate = next }
+                        }
                     })
                 }
             }
