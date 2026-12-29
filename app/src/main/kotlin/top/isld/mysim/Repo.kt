@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.util.AtomicFile
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,10 +16,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
@@ -26,15 +24,22 @@ class App : Application() {
     override fun onCreate() { super.onCreate(); Settings.init(this); CalendarSync.init(this); Repo.init(this) }
 }
 
-/** 全部卡片保存在应用私有目录的一个 JSON 文件里，整体原子写入。主线程提交快照，后台按顺序写入。 */
+/** 主线程提交快照，后台逐次写入 SQLite。旧版本的 JSON 仅用于首次迁移。 */
 object Repo {
     private lateinit var app: Application
     private lateinit var file: AtomicFile
+    internal val context get() = app
+    private lateinit var store: WalletStore
+    internal var library by mutableStateOf(Library())
+        private set
+    var revision by mutableLongStateOf(0L)
+        private set
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     var writing by mutableStateOf(false)
         private set
     private var readOnly = false
     private val loaded = kotlinx.coroutines.CompletableDeferred<Unit>()
+    suspend fun awaitReady() = loaded.await()
     fun refreshWhenReady(widgetsOnly: Boolean = false, done: () -> Unit) {
         scope.launch {
             try {
@@ -60,13 +65,21 @@ object Repo {
 
     fun init(context: Application) {
         app = context
+        store = WalletStore(app)
         file = AtomicFile(File(app.filesDir, "wallet.json"))
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching { RootSimReader.clear(app) }
-                runCatching { load() }
+                runCatching {
+                    store.load() ?: load().let { (cards, bad, devices) ->
+                        val state = WalletState(cards, devices, damaged = bad)
+                        if (bad.isEmpty() && file.baseFile.exists()) store.commit(state, emptyList())
+                        state
+                    }
+                }
             }
-            result.onSuccess { (good, bad, devices) ->
+            result.onSuccess { (good, devices, data, bad) ->
+                library = data
                 Settings.migrateLead(good)
                 book = devices
                 cards = good
@@ -78,6 +91,7 @@ object Repo {
             }
             ready = true
             loaded.complete(Unit)
+            runCatching { AutoBackup.schedule() }
             refresh()
         }
     }
@@ -118,6 +132,7 @@ object Repo {
     fun refresh() {
         today = LocalDate.now()
         updateWidgets()
+        if (canSync && !writing && library.fresh(today) != library) saveLibrary(library.fresh(today)) {}
         if (ready && !readOnly) {
             Reminder.refresh(app)
             if (broken.isEmpty()) CalendarSync.refresh(cards)
@@ -141,14 +156,30 @@ object Repo {
         val next = if (find(card.id) == null) cards + card else cards.map { if (it.id == card.id) card else it }
         write(next, done, devices)
     }
-    fun remove(id: String, done: (Boolean) -> Unit) = write(cards.filter { it.id != id }, done)
+    fun remove(id: String, done: (Boolean) -> Unit) = discard(setOf(id), done)
+    private fun discard(ids: Set<String>, done: (Boolean) -> Unit) {
+        val removed = cards.filter { it.id in ids }.map { Removed(it, today) }
+        write(cards.filterNot { it.id in ids }, done, data = library.copy(trash = library.trash.filterNot { it.card.id in ids } + removed))
+    }
+    internal fun saveLibrary(data: Library, done: (Boolean) -> Unit) = write(cards, done, data = data)
+    internal fun restoreRemoved(item: Removed, done: (Boolean) -> Unit) {
+        if (item !in library.trash || find(item.card.id) != null) { done(false); return }
+        val card = item.card
+        val recovered = book.recoverDeleted(card, today)
+        write(cards + recovered, done, data = library.copy(trash = library.trash - item))
+    }
+    internal fun replace(state: WalletState, done: (Boolean) -> Unit) {
+        if (!canSync) { done(false); return }
+        write(state.cards, done, state.devices, state.library, stamp = false)
+    }
+    internal fun snapshot() = WalletState(cards, book, library.fresh(today))
     fun add(list: List<Card>, done: (Boolean) -> Unit) {
         val devices = book.register(list)
         write(cards + list.map(devices::imported), done, devices)
     }
     fun batch(ids: Set<String>, archive: Boolean, done: (Boolean) -> Unit) {
         if (ids.isEmpty() || cards.count { it.id in ids && it.archived == null } != ids.size) { done(false); return }
-        write(batchChanges(cards, ids, archive, today), done)
+        if (archive) write(batchChanges(cards, ids, true, today), done) else discard(ids, done)
     }
     fun removeDemo(done: (Boolean) -> Unit) = write(cards.filterNot { it.isDemo }, done)
 
@@ -166,30 +197,36 @@ object Repo {
         write(updated, done, devices)
     }
 
-    private fun write(requested: List<Card>, done: (Boolean) -> Unit, devices: DeviceBook = book) {
+    private fun write(requested: List<Card>, done: (Boolean) -> Unit, devices: DeviceBook = book,
+                      data: Library = library, stamp: Boolean = true) {
         if (writing || readOnly || !ready) { done(false); return }
-        val next = requested.map(devices::resolve)
+        val old = cards
+        val index = old.associateBy { it.id }
+        val now = System.currentTimeMillis()
+        val next = requested.map { input ->
+            val c = devices.resolve(input)
+            if (stamp && c != index[c.id]) c.copy(modified = now) else c
+        }
+        val fresh = data.fresh(today)
         writing = true
         scope.launch {
             val saved = withContext(Dispatchers.IO) {
                 runCatching {
                     next.forEach(Backup::check)
                     require(next.distinctBy { it.id }.size == next.size)
-                    val root = mutableMapOf<String, JsonElement>(
-                        "format" to JsonPrimitive("mySIM"), "version" to JsonPrimitive(Backup.versionFor(next)),
-                        "cards" to JsonArray(next.map { JSON.encodeToJsonElement(Card.serializer(), it) } + broken),
-                    )
-                    root["devices"] = JSON.encodeToJsonElement(DeviceBook.serializer(), devices)
-                    val bytes = JsonObject(root).toString().toByteArray()
-                    val out = file.startWrite()
-                    try { out.write(bytes); file.finishWrite(out) }
-                    catch (e: Exception) { file.failWrite(out); throw e }
+                    fresh.check()
+                    store.commit(WalletState(next, devices, fresh, broken), old)
                 }.isSuccess
             }
             writing = false
             if (saved) {
                 book = devices
                 cards = next
+                val remaining = (next + fresh.trash.map { it.card }).map { it.id }.toSet()
+                val deleted = (old + library.trash.map { it.card }).filter { it.id !in remaining }
+                if (deleted.isNotEmpty()) Settings.prefs.edit().apply { deleted.forEach { remove("codes." + it.id) } }.apply()
+                library = fresh
+                revision++
                 Settings.changed()
                 refresh()
             }
@@ -199,7 +236,8 @@ object Repo {
 }
 
 object Settings {
-    private lateinit var prefs: SharedPreferences
+    internal lateinit var prefs: SharedPreferences
+        private set
     var theme by mutableStateOf(ThemeOptions()); private set
     var showNumbers by mutableStateOf(false); private set
     var backup by mutableStateOf(""); private set
@@ -211,6 +249,8 @@ object Settings {
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences("settings", 0)
+        Options.init(prefs)
+        Protection.init()
         Language.option = prefs.getInt("language", 0).coerceIn(0, 3)
         backup = prefs.getString("lastBackup", "").orEmpty()
         dirty = prefs.getBoolean("changed", false)
@@ -223,14 +263,16 @@ object Settings {
     fun language(value: Int) {
         Language.option = value
         prefs.edit().putInt("language", value).apply()
+        changed()
         Repo.refresh()
     }
     fun theme(value: ThemeOptions) {
         if (theme == value) return
         theme = value
         value.save(prefs)
+        changed()
     }
-    fun changed() { dirty = true; prefs.edit().putBoolean("changed", true).apply() }
+    fun changed() { dirty = true; prefs.edit().putBoolean("changed", true).putBoolean("auto-dirty", true).apply() }
     fun backedUp(value: String, modified: Boolean) {
         backup = value; dirty = modified
         prefs.edit().putString("lastBackup", value).putBoolean("changed", modified).apply()
@@ -245,9 +287,10 @@ object Settings {
         require(v in Milestone.leads)
         lead = v
         prefs.edit().putInt("lead", v).apply()
+        changed()
         Repo.refresh()
     }
-    fun hour(v: Int) { hour = v; prefs.edit().putInt("hour", v).apply(); Repo.refresh() }
+    fun hour(v: Int) { hour = v; prefs.edit().putInt("hour", v).apply(); changed(); Repo.refresh() }
     fun showNumbers(v: Boolean) { showNumbers = v; prefs.edit().putBoolean("numbers", v).apply(); Repo.updateWidgets() }
     fun rootSim(v: Boolean) { rootSim = v; prefs.edit().putBoolean("rootSimDb", v).apply() }
     fun secure(v: Boolean) { secure = v; prefs.edit().putBoolean("secure", v).apply(); Repo.updateWidgets() }

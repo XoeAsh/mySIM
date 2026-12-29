@@ -68,6 +68,7 @@ fun ToolsPage(padding: PaddingValues) {
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                 colors = ButtonDefaults.textButtonColorsPrimary())
         }
+        item { Toolbox() }
         item {
             Group(tr("外部工具")) {
                 externalTools.forEach { ToolEntry(it, refresh) }

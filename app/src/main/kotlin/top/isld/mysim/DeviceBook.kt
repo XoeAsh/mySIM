@@ -7,10 +7,10 @@ import kotlinx.serialization.Transient
 private fun localKey() = "local:" + UUID.randomUUID()
 
 @Serializable
-internal data class Slot(val imei: String = "", val name: String = "", val key: String = localKey()) {
+internal data class Slot(val imei: String = "", val name: String = "", val key: String = localKey(), val group: String = "") {
     val label get() = name.ifBlank { tr("未命名设备") }
     val summary get() = if (imei.isBlank()) tr("未填写 IMEI") else "IMEI $imei"
-    val short get() = label + if (imei.isEmpty()) "" else " ····" + imei.takeLast(4)
+    val short get() = (if (group.isBlank()) label else "$group · $label") + if (imei.isEmpty()) "" else " ····" + imei.takeLast(4)
     override fun toString() = "Slot(redacted)"
 }
 
@@ -47,7 +47,7 @@ internal data class DeviceBook(
     @Transient val byEid = carriers.values.filter { it.eid.isNotEmpty() }.associateBy { it.eid }
     @Transient val bySlot = carriers.values.filter { it.slotKey.isNotEmpty() }.associateBy { it.slotKey }
     init {
-        require(slots.all { (k, s) -> k == s.key && k.isNotEmpty() && s.name.length <= 64 &&
+        require(slots.all { (k, s) -> k == s.key && k.isNotEmpty() && s.name.length <= 64 && s.group.length <= 64 &&
             (s.imei.isEmpty() || validImei(s.imei)) })
         require(carriers.all { (k, e) -> k == e.key && k.startsWith("local:") && e.name.length <= 64 &&
             (e.eid.isEmpty() || validEid(e.eid)) && (e.slotKey.isEmpty() || e.slotKey in slots) })
@@ -63,7 +63,7 @@ internal data class DeviceBook(
         c.type == ESIM -> slots[carrier(c)?.slotKey]
         else -> slots[c.deviceKey] ?: byImei[c.imei]
     }
-    fun name(c: Card) = device(c)?.label.orEmpty()
+    fun name(c: Card) = device(c)?.let { listOf(it.group, it.label).filter(String::isNotBlank).joinToString(" · ") }.orEmpty()
 
     // 只匹配当前设备库。恢复历史资料不能建立新绑定或挤掉另一个载体。
     fun restore(c: Card): RestorePlan {
@@ -80,6 +80,13 @@ internal data class DeviceBook(
             if (bound != null || slot != null) return RestorePlan(active, true)
         }
         return RestorePlan(resolve(active.selectCarrier(e)), false)
+    }
+
+    fun recoverDeleted(card: Card, today: Day): Card {
+        if (card.archived != null) return card.detachDevice()
+        val unchanged = resolve(card)
+        if (unchanged == card) return card
+        return restore(card.archiveOn(today)).card
     }
 
     fun resolve(c: Card): Card {
@@ -157,7 +164,7 @@ internal data class DeviceBook(
         val nextCarriers = carriers.toMutableMap()
         val ids = mutableSetOf<String>()
         for (row in rows) {
-            val slot = Slot(row.imei, row.name, row.key)
+            val slot = Slot(row.imei, row.name, row.key, slots[row.key]?.group.orEmpty())
             nextSlots[slot.key] = slot
             if (row.eid.isEmpty()) continue
             require(ids.add(row.eid))

@@ -55,6 +55,12 @@ class ExpiryWidget : AppWidgetProvider() {
         Repo.refreshWhenReady(widgetsOnly = true) { result.finish() }
     }
 
+    override fun onDeleted(context: Context, ids: IntArray) {
+        val edit = Settings.prefs.edit()
+        ids.forEach { edit.remove("widget.$it") }
+        edit.apply()
+    }
+
     override fun onDisabled(context: Context) {
         context.getSystemService(AlarmManager::class.java).cancel(dayChange(context))
     }
@@ -71,16 +77,22 @@ class ExpiryWidget : AppWidgetProvider() {
             val ids = manager.getAppWidgetIds(ComponentName(context, ExpiryWidget::class.java))
             if (ids.isEmpty()) return
             val card = cards.nextExpiry(today)
-            val content = WidgetContent(context, card, today)
             for (id in ids) {
                 val options = manager.getAppWidgetOptions(id)
+                val config = WidgetConfig.get(id)
+                val chosen = when(config.mode) {
+                    1 -> cards.firstOrNull { it.id==config.cardId && it.archived==null }
+                    2,3 -> null
+                    else -> card
+                }
+                val content = WidgetContent(context,chosen,today,config,cards.filter { it.archived==null })
                 manager.updateAppWidget(id, content.layouts(options))
             }
 
             // 跨日只重排一次。不唤醒休眠中的手机，也不依赖到期通知权限。
             val alarms = context.getSystemService(AlarmManager::class.java)
             val change = dayChange(context)
-            if (card == null) alarms.cancel(change)
+            if (cards.none { it.archived==null }) alarms.cancel(change)
             else alarms.set(AlarmManager.RTC, today.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(), change)
         }
     }
@@ -88,9 +100,11 @@ class ExpiryWidget : AppWidgetProvider() {
 
 private class WidgetContent(
     private val context: Context, private val card: Card?, private val today: LocalDate,
+    private val config:WidgetConfig, private val active:List<Card>,
 ) {
     private val pxPerDp = context.resources.displayMetrics.density
-    private val phone = card?.phone(Settings.showNumbers && !Settings.secure) ?: tr("暂无待到期的卡片")
+    private val show = config.visibility==2 || (config.visibility==0 && Settings.showNumbers)
+    private val phone = card?.phone(show && !Settings.secure && "numbers" !in Protection.rules && "app" !in Protection.rules) ?: tr("暂无待到期的卡片")
     private val device = card?.let { Devices.book.name(it) }.orEmpty()
     private val held = card?.let { tr("持有 {0} 天", it.held(today)) }.orEmpty()
     private val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java)
@@ -126,7 +140,7 @@ private class WidgetContent(
         val g = WidgetGeometry(width, height)
         val x = (g.inset * pxPerDp).roundToInt()
         val y = (g.vertical * pxPerDp).roundToInt()
-        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = g.text * pxPerDp }
+        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = minOf(height/4.3f, g.text * config.size/100f) * pxPerDp }
         val start = if (g.wide) card?.homeExpiry else card?.let { typeName(it.type) }
         val end = if (g.wide) held else card?.homeExpiry
         val available = (width - 6f) * pxPerDp - 2 * x
@@ -135,14 +149,67 @@ private class WidgetContent(
         if (footer > available && available > 0) paint.textSize *= available / footer
         val deviceSpace = (available - paint.measureText(phone)).coerceIn(width * pxPerDp * .18f, width * pxPerDp * .45f)
         val shortDevice = if (g.wide) TextUtils.ellipsize(device, paint, deviceSpace, TextUtils.TruncateAt.END) else ""
+        val dark = when(config.theme) {
+            1 -> false
+            2 -> true
+            else -> context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        }
+        val fg=if(dark) 0xfffafafa.toInt() else 0xff181818.toInt()
+        val muted=if(dark) 0xffbdbdc3.toInt() else 0xff727272.toInt()
+        val accent=if(dark) 0xff75a9ff.toInt() else 0xff2473eb.toInt()
         return RemoteViews(context.packageName, R.layout.expiry_widget).apply {
             fun line(id: Int, text: CharSequence?) {
                 setTextViewText(id, text ?: "")
+                setTextColor(id,when(id) {
+                    R.id.widget_title,R.id.widget_phone->fg
+                    R.id.widget_status->accent
+                    else->muted
+                })
                 setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_PX, paint.textSize)
             }
             fun show(id: Int, visible: Boolean) = setViewVisibility(id, if (visible) View.VISIBLE else View.GONE)
             setOnClickPendingIntent(android.R.id.background, open)
-            setViewPadding(android.R.id.background, x, y, x, y)
+            if(config.theme!=0 || config.opacity!=100 || config.radius!=18) {
+                val ratio = minOf(1f,180f/maxOf(width,height))
+                val w = (width*ratio).roundToInt().coerceAtLeast(1)
+                val h = (height*ratio).roundToInt().coerceAtLeast(1)
+                val canvas = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
+                val r = config.radius * ratio
+                Canvas(canvas).drawRoundRect(0f,0f,w.toFloat(),h.toFloat(),r,r,Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = if (dark) 0xff242426.toInt() else 0xffffffff.toInt()
+                    alpha=255*config.opacity/100
+                })
+                setImageViewBitmap(R.id.widget_back,canvas)
+            } else setImageViewResource(R.id.widget_back,R.drawable.widget_surface)
+            val rows=config.mode>=2
+            show(R.id.widget_rows,rows)
+            show(R.id.widget_content,!rows)
+            setViewPadding(if(rows) R.id.widget_rows else R.id.widget_content,x,y,x,y)
+            removeAllViews(R.id.widget_rows)
+            if(rows) {
+                val summary = config.mode==3
+                val entries=if(summary) listOf(
+                    Triple(tr("持有"),active.size.toString(),""),
+                    Triple(tr("30 天内待办"),active.count{it.dueWithin(today,30)}.toString(),""),
+                    Triple(tr("已过期"),active.count{it.expired(today)}.toString(),"")
+                ) else active.filter { it.due!=null && !it.expired(today) }.sortedWith(Card.displayOrder)
+                    .take(config.count).map { Triple(it.listTitle(),it.compactStatus(today),it.id) }
+                    .ifEmpty { listOf(Triple(tr("暂无待到期的卡片"),"","")) }
+                val rowSize = minOf(paint.textSize, (height*pxPerDp-2*y)/entries.size/1.45f).coerceAtLeast(8f*pxPerDp)
+                entries.forEach { (name,status,key) ->
+                    val row=RemoteViews(context.packageName,R.layout.widget_row)
+                    row.setTextViewText(R.id.summary_name,name)
+                    row.setTextViewText(R.id.summary_status,status)
+                    row.setTextColor(R.id.summary_name,fg)
+                    row.setTextColor(R.id.summary_status,accent)
+                    listOf(R.id.summary_name,R.id.summary_status).forEach { row.setTextViewTextSize(it,TypedValue.COMPLEX_UNIT_PX,rowSize) }
+                    if(key.isNotBlank()) row.setOnClickPendingIntent(R.id.summary_row,PendingIntent.getActivity(context,0,
+                        Intent(context,MainActivity::class.java).setData(Uri.fromParts("mysim","row/$key",null)).putExtra(EXTRA_CARD,key),
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                    addView(R.id.widget_rows,row)
+                }
+                return@apply
+            }
             val side = (g.logo * pxPerDp).roundToInt().coerceAtLeast(1)
             if (Build.VERSION.SDK_INT >= 31) {
                 setViewLayoutWidth(R.id.widget_logo, g.logo, TypedValue.COMPLEX_UNIT_DIP)

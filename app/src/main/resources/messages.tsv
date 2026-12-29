@@ -520,3 +520,196 @@ eSIM 载体名称	eSIM 載體名稱	eSIM medium name
 添加小组件	新增小工具	Add widget
 外部工具	外部工具	External tools
 请长按桌面空白处，在小组件列表中选择 mySIM	請長按主畫面空白處，在小工具列表中選擇 mySIM	Touch and hold an empty area of your home screen, then select mySIM from the widgets list.
+ICCID 解析	ICCID 解析	ICCID details
+IMEI 校验	IMEI 校驗	IMEI check
+MCC / MNC 查询	MCC / MNC 查詢	MCC / MNC lookup
+Root 模式 · 停用记录可能包含已移除的卡	Root 模式 · 停用記錄可能包含已移除的卡	Root mode · Inactive records can include removed SIMs
+eSIM 二维码工具	eSIM QR 碼工具	eSIM QR tools
+{0} 次	{0} 次	{0} renewals
+下次提醒	下次提醒	Next reminder
+主题	主題	Theme
+仅列出系统允许访问的启用卡	僅列出系統允許訪問的啓用卡	Only active SIMs accessible to Android apps are listed
+仅在资料变更后备份	僅在資料變更後備份	Back up only after changes
+仅新增	僅新增	Add new only
+仅本机加密保存，不随备份导出	僅本機加密保存，不隨備份導出	Encrypted on this device only and excluded from backups
+余额不足	餘額不足	Low balance
+余额不足以支付下一期费用	餘額不足以支付下一期費用	Insufficient funds for the next renewal
+余额没有变化	餘額沒有變化	Balance unchanged
+余额预警与续期预测	餘額預警與續期預測	Balance alerts and renewal forecast
+使用指纹或系统锁屏密码	使用指紋或系統鎖屏密碼	Use a fingerprint or the screen lock
+保存失败	保存失敗	Could not save
+保存并刷新	保存並刷新	Save and refresh
+保留 30 天 · {0} 张	保留 30 天 · {0} 張	Kept for 30 days · {0} cards
+保留 30 天，点按可恢复或永久删除。	保留 30 天，點按可恢復或永久刪除。	Kept for 30 days. Tap to restore or permanently delete.
+保留份数	保留份數	Backups to keep
+充值地址	充值地址	Top-up URL
+关联资料 · {0} 张	關聯資料 · {0} 張	Linked cards · {0}
+内置图标库 · 点按创建可编辑预设	內置圖標庫 · 點按創建可編輯預設	Built-in logos · Tap to create an editable preset
+切到后台后重新验证。启用应用锁或号码验证时，桌面小组件始终遮挡号码。	切到後台後重新驗證。啓用應用程式鎖或號碼驗證時，桌面小組件始終遮擋號碼。	Verify again after leaving the app. Widgets always mask numbers when app lock or number protection is on.
+删除预设？	刪除預設？	Delete preset?
+别名	別名	Aliases
+包含卡片、流水、设备库、运营商预设、提醒与外观。回收站、PIN / PUK、授权和安全设置留在本机。	包含卡片、流水、設備庫、運營商預設、提醒與外觀。回收站、PIN / PUK、授權和安全設定留在本機。	Includes cards, transactions, devices, carrier presets, reminders and appearance. Trash, PINs, PUKs, permissions and security settings stay on this device.
+卡包概览	卡包概覽	Wallet overview
+卡片及流水将移入回收站，保留 30 天。	卡片及流水將移入回收站，保留 30 天。	Cards and transactions will stay in Trash for 30 days.
+卡片工具	卡片工具	SIM tools
+卡片数量	卡片數量	Number of cards
+卡片类型与设备绑定	卡片類型與設備綁定	SIM type and device links
+取消置顶	取消置頂	Unpin
+可在编辑卡片中填写排序编号。	可在編輯卡片中填寫排序編號。	Set a sort number when editing a card.
+可续期次数	可續期次數	Renewals remaining
+可能的发行地区	可能的發行地區	Possible issuing region
+可能重复	可能重復	Possible duplicate
+号码与地区	號碼與地區	Number and region
+号码显示	號碼顯示	Number visibility
+号码格式转换	號碼格式轉換	Phone number converter
+同 ID 更新，跳过不同 ID 的重复 ICCID，保留现有设备绑定	同 ID 更新，跳過不同 ID 的重復 ICCID，保留現有設備綁定	Update matching IDs, skip ICCIDs held by other IDs and keep local device links
+同 ID 的本地资料和流水会被覆盖。请先另存当前备份。	同 ID 的本地資料和流水會被覆蓋。請先另存當前備份。	Matching cards and their transactions will be overwritten. Save a separate backup first.
+同步更新关联卡片：{0}	同步更新關聯卡片：{0}	Also updates linked cards · {0}
+启用状态来自最近一次读卡，不代表当前实时状态。	啓用狀態來自最近一次讀卡，不代表當前實時狀態。	Status reflects the most recent SIM read and may have changed.
+回收站	回收站	Trash
+回收站为空	回收站為空	Trash is empty
+国际区号 · 本地号码适用	國際區號 · 本地號碼適用	Country calling code for local numbers
+国际号码	國際號碼	International number
+圆角	圓角	Corner radius
+地区代码 · 如 HK	地區代碼 · 如 HK	Region code, e.g. HK
+备份中的设备关系无效	備份中的設備關係無效	Invalid device links in backup
+备份失败	備份失敗	Backup failed
+备份失败，请检查目录权限、空间和密码	備份失敗，請檢查目錄權限、空間和密碼	Backup failed. Check folder permissions, available space and password.
+备份已校验	備份已校驗	Backup verified
+备份目录	備份目錄	Backup folder
+备份频率	備份頻率	Backup frequency
+多卡列表	多卡列表	Card list
+多条记录指向同一资料，请分别核对	多條記錄指向同一資料，請分別核對	Multiple records match the same card. Review them separately.
+套餐	套餐	Plan
+套餐到期 {0}	套餐到期 {0}	Plan expires {0}
+套餐到期日	套餐到期日	Plan expiry date
+套餐单独到期	套餐單獨到期	Separate plan expiry
+套餐提醒	套餐提醒	Plan reminders
+字号	字號	Text size
+存放位置	存放位置	Storage location
+完整恢复	完整恢復	Full restore
+官方应用包名	官方應用包名	Official app package name
+官方网站	官方網站	Official website
+客服电话	客服電話	Customer support number
+小组件设置	小組件設定	Widget settings
+已刷新	已刷新	Refreshed
+已启用	已啓用	Active
+已填写的卡片保持不变。	已填寫的卡片保持不變。	Existing cards will be unchanged.
+已录入	已錄入	Already saved
+已录入运营商	已錄入運營商	Saved carrier
+已恢复卡包	已恢復卡包	Wallet restored
+已豁免	已豁免	Exempt
+已配置	已配置	Configured
+应用	應用	Apply
+应用运营商预设	應用運營商預設	Use carrier preset
+应用锁与验证	應用程式鎖與驗證	App lock and verification
+恢复后共 {0} 个卡槽、{1} 个载体、{2} 个预设	恢復後共 {0} 個卡槽、{1} 個載體、{2} 個預設	After restore · {0} slots, {1} eSIM carriers, {2} presets
+恢复方式	恢復方式	Restore mode
+恢复默认	恢復預設	Reset to defaults
+所属设备 · 相同名称自动分组	所屬設備 · 相同名稱自動分組	Device · Identical names are grouped
+所选资料中有重复号码或 ICCID	所選資料中有重復號碼或 ICCID	Selected records contain duplicate numbers or ICCIDs
+打开应用	打開應用	Open app
+批量识别图片	批量識別圖片	Scan multiple images
+指定卡片	指定卡片	Selected card
+按 ID 合并	按 ID 合併	Merge by ID
+排序	排序	Sort by
+排序编号 · 小的在前	排序編號 · 小的在前	Sort number · Lower first
+提醒可能延迟，点按查看系统设置	提醒可能延遲，點按查看系統設定	Reminders may be delayed. Tap for system settings.
+提醒节点与运行状态	提醒節點與運行狀態	Reminder schedule and status
+搜索名称、别名或地区	搜索名稱、別名或地區	Search by name, alias or region
+操作	操作	Action
+支持单图多码，最多 30 张图片	支持單圖多碼，最多 30 張圖片	Multiple codes per image, up to 30 images
+数量	數量	Quantity
+新增	新增	Add
+新增 {0} · 更新 {1} · 跳过 {2} · 移入回收站 {3}	新增 {0} · 更新 {1} · 跳過 {2} · 移入回收站 {3}	Add {0} · Update {1} · Skip {2} · Move to Trash {3}
+新建 eSIM 资料	新建 eSIM 資料	Create eSIM card
+新建运营商预设	新建運營商預設	New carrier preset
+无法解密本机资料	無法解密本機資料	Could not decrypt local data
+无法访问目录	無法訪問目錄	Folder unavailable
+明天提醒	明天提醒	Remind me tomorrow
+显示内容	顯示內容	Content
+暂无	暫無	None
+更新	更新	Update
+更新已有资料的字段	更新已有資料的字段	Fields to update on existing cards
+替换卡包、设备与预设，恢复备份中的偏好设置	替換卡包、設備與預設，恢復備份中的偏好設定	Replace cards, devices and presets, and restore saved preferences
+最近到期	最近到期	Expiring soonest
+最近更新	最近更新	Recently updated
+最近读卡状态	最近讀卡狀態	Last SIM status
+月	月	Month
+未关联设备	未關聯設備	No linked device
+未分组	未分組	Ungrouped
+未录入	未錄入	New
+未读取到 SIM 资料，请检查权限	未讀取到 SIM 資料，請檢查權限	No SIM details found. Check permissions.
+本地号码	本地號碼	Local number
+本机 SIM 管理	本機 SIM 管理	SIMs on this device
+查看完整号码	查看完整號碼	View full numbers
+查看激活信息	查看啟用資訊	View activation details
+查看详情	查看詳情	View details
+查询余额方式	查詢餘額方式	How to check balance
+标签	標籤	Tags
+标签 · 用逗号分隔	標籤 · 用逗號分隔	Tags, separated by commas
+校验结果	校驗結果	Check result
+校验通过	校驗通過	Check passed
+核对所选资料 · {0}	核對所選資料 · {0}	Review selected records · {0}
+格式或校验位有误	格式或校驗位有誤	Invalid format or check digit
+此卡到期提醒	此卡到期提醒	Expiry reminders for this card
+此操作无法撤销	此操作無法撤銷	This action cannot be undone.
+此文件可能不含激活信息，完整恢复会清除未包含的字段。	此檔案可能不含啟用資訊，完整恢復會清除未包含的字段。	This file may omit activation data. A full restore clears omitted fields.
+每 3 天	每 3 天	Every 3 days
+每周	每周	Weekly
+没有匹配项	沒有匹配項	No matches
+流水日期	流水日期	Transaction date
+流水日期不能早于持有日期	流水日期不能早於持有日期	Transaction date cannot predate ownership
+清理日期 {0}	清理日期 {0}	Purge on {0}
+激活信息	啟用資訊	Activation details
+用逗号分隔提前天数，最多 20 项，始终包含当天。留空沿用全局提前天数；全局关闭时不提醒。	用逗號分隔提前天數，最多 20 項，始終包含當天。留空沿用全局提前天數；全局關閉時不提醒。	Enter up to 20 lead times in days, separated by commas. The due date is always included. Leave blank for the global default. Turning off global reminders disables all alerts.
+电池优化	電池優化	Battery optimization
+确认导入	確認導入	Confirm import
+确认更新 {0} 张资料？	確認更新 {0} 張資料？	Update {0} cards?
+离线 APN 名称仅供参考，可能包含旧名称或多个品牌。	離線 APN 名稱僅供參考，可能包含舊名稱或多個品牌。	Offline APN names may be outdated or shared by multiple brands.
+移入回收站	移入回收站	Move to Trash
+立即备份	立即備份	Back up now
+筛选与排序	篩選與排序	Filter and sort
+筛选中	篩選中	Filters active
+管理与提醒	管理與提醒	Management and reminders
+绑定服务	綁定服務	Linked services
+绑定服务与账户别名 · 每行一项	綁定服務與帳戶別名 · 每行一項	Linked services and account aliases, one per line
+续期日期计算器	續期日期計算器	Renewal date calculator
+置顶	置頂	Pin
+背景不透明度	背景不透明度	Background opacity
+自动加密备份	自動加密備份	Automatic encrypted backups
+自动备份包含激活资料。密码由本机密钥加密保存，换机恢复仍需原密码。系统省电可能延后执行。	自動備份包含啟用資料。密碼由本機密鑰加密保存，換機恢復仍需原密碼。系統省電可能延後執行。	Automatic backups include activation details. The password is encrypted on this device. Keep it for restores on other devices. Power saving can delay backups.
+自动备份密码	自動備份密碼	Automatic backup password
+自定义排序	自定義排序	Custom order
+自定义提前天数	自定義提前天數	Custom lead times in days
+至少 8 位，本机加密保存，请自行记住密码。	至少 8 位，本機加密保存，請自行記住密碼。	Use at least 8 characters. The password is encrypted locally. Keep a copy.
+设备与卡片总览	設備與卡片總覽	Devices and cards
+设备已变化，恢复后请重新选择。	設備已變化，恢復後請重新選擇。	Device links have changed. Select a device again after restoring.
+请先检查绑定服务：{0}	請先檢查綁定服務：{0}	Review linked services first · {0}
+请先设置系统锁屏密码	請先設定系統鎖屏密碼	Set up a screen lock first
+请填写 0 至 365 的整数	請填寫 0 至 365 的整數	Enter whole numbers from 0 to 365
+请检查地区、MCC / MNC 和名称	請檢查地區、MCC / MNC 和名稱	Check the region, MCC / MNC and name
+请输入正数金额	請輸入正數金額	Enter a positive amount
+资料完整性检查	資料完整性檢查	Check for missing details
+资料有差异	資料有差異	Changes found
+资料管理	資料管理	Manage records
+资料缺少可识别字段	資料缺少可識別字段	No identifiable SIM details
+起算日	起算日	Start date
+跟随首页	跟隨首頁	Match home screen
+过期后重复提醒	過期後重復提醒	Repeat overdue reminders
+运营商资料库	運營商資料庫	Carrier directory
+运营商预设	運營商預設	Carrier preset
+运行状态	運行狀態	Status
+选择全部未录入资料	選擇全部未錄入資料	Select all new records
+选择小组件	選擇小組件	Select widget
+部分卡片有关联账户，请先核对。	部分卡片有關聯帳戶，請先核對。	Some cards have linked accounts. Review them first.
+重复资料检查	重復資料檢查	Check for duplicates
+重置	重置	Reset
+金额 · {0}	金額 · {0}	Amount · {0}
+长按快捷操作	長按快捷操作	Long-press actions
+预计可维持至	預計可維持至	Estimated coverage until
+验证身份	驗證身份	Verify identity
+默认设置	預設設定	Default settings
+默认设置用于未单独配置的组件。多卡列表请拉高组件，点击列表行打开对应卡片。	預設設定用於未單獨配置的組件。多卡列表請拉高組件，點擊列表行打開對應卡片。	Defaults apply to widgets without individual settings. Make the widget taller to show more rows. Tap a row to open that card.
+消费	消費	Expense
+余额校准	餘額校准	Balance adjustment

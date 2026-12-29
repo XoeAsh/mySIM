@@ -100,10 +100,13 @@ private fun Ui.saveDevices(next: DeviceBook, done: () -> Unit = {}) {
 private fun SlotEditor(seed: Slot, close: () -> Unit) {
     val ui = LocalUi.current
     val book = Devices.book
+    var group by remember(seed) { mutableStateOf(seed.group) }
     var id by remember(seed) { mutableStateOf(seed.imei) }
     var name by remember(seed) { mutableStateOf(seed.name) }
     var deleting by remember { mutableStateOf(false) }
     Sheet(true, tr("设备卡槽"), close) {
+        Field(tr("所属设备 · 相同名称自动分组"),group,64) { group=it }
+        LinkedCards(seed.key, false, close)
         Field(tr("设备与卡槽名称"), name, 64) { name = it }
         Field(tr("IMEI · 可空"), id, 24, type = KeyboardType.Number) { id = it.filterNot(Char::isWhitespace) }
         ImeiImport { id = it }
@@ -114,7 +117,7 @@ private fun SlotEditor(seed: Slot, close: () -> Unit) {
                 id.isNotEmpty() && !validImei(id) -> ui.toast(tr("IMEI 需为 15 位数字"))
                 id.isEmpty() && name.isBlank() -> ui.toast(tr("请填写设备名"))
                 book.byImei[id]?.key?.let { it != seed.key } == true -> ui.toast(tr("此 IMEI 已保存，请编辑已有设备"))
-                else -> ui.saveDevices(book.put(seed.copy(imei = id, name = name.trim())), close)
+                else -> ui.saveDevices(book.put(seed.copy(imei = id, name = name.trim(), group=group.trim())), close)
             }
         }
     }
@@ -140,6 +143,8 @@ private fun CarrierEditor(seed: EsimCarrier, close: () -> Unit) {
         }
         if (displaced != null) Hint(tr("解除「{0}」与卡槽「{1}」的绑定", displaced.short, book.slots.getValue(target).short))
         Hint(tr("更改绑定只会更新未归档的 eSIM 资料。"))
+        LinkedCards(seed.key,true,close)
+        if(displaced!=null) LinkedCards(displaced.key,true,close)
         if (seed.key in book.carriers) TextButton(tr("删除载体"), { deleting = true }, Modifier.fillMaxWidth().padding(bottom = 12.dp))
         Buttons(tr("取消"), tr("保存"), close, !Repo.writing) {
             when {
@@ -220,13 +225,14 @@ fun DevicesPage(focusKey: String = "") {
     }
     ListPage(tr("设备管理"), ui::back) {
         item {
+            Group { ArrowPreference(title=tr("设备与卡片总览"), onClick={ui.open(Route.Panel("tree"))}) }
             Group(tr("设备卡槽")) {
                 ArrowPreference(title = tr("添加卡槽"), onClick = { editing = Slot() })
             }
         }
         items(book.slots.values.toList(), key = { it.key }) { slot ->
             Group {
-                ArrowPreference(title = slot.label, summary = slot.summary +
+                ArrowPreference(title = listOf(slot.group,slot.label).filter(String::isNotBlank).joinToString(" · "), summary = slot.summary +
                     book.bySlot[slot.key]?.let { "\neSIM · " + it.short }.orEmpty(), onClick = { editing = slot })
             }
         }

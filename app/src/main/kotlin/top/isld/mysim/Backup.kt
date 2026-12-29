@@ -35,10 +35,16 @@ private data class Sealed(val format: String, val version: Int, val iterations: 
 data class ImportPlan(val fresh: List<Card>, val sameId: Int, val sameIccid: Int)
 
 object Backup {
-    const val VERSION = 6
+    const val VERSION = 7
 
     // 没有充值保号流水时仍写第 5 版，方便与 2.2.0 互导。
-    fun versionFor(cards: List<Card>) = if (cards.any { card -> card.records.any { it.isRecharge } }) VERSION else 5
+    fun versionFor(cards: List<Card>) = when {
+        cards.any { c -> c.tags.isNotEmpty() || c.accounts.isNotEmpty() || c.storage.isNotEmpty() || c.planExpiry != null ||
+            !c.monitor || !c.remind || !c.planRemind || c.pinned || c.position != 0 || c.checkedOn != null ||
+            c.records.any { it.kind == Kind.ADJUST || it.kind == Kind.SPEND || (it.kind == Kind.TOPUP && it.debit != "0") } } -> VERSION
+        cards.any { card -> card.records.any { it.isRecharge } } -> 6
+        else -> 5
+    }
 
     const val MAX = 16 * 1024 * 1024
     private const val FORMAT = "mySIM"
@@ -52,6 +58,31 @@ object Backup {
         val text = if (password == null) plain else seal(plain, password)
         require(text.toByteArray().size <= MAX) { tr("备份超过 16 MiB") }
         return text
+    }
+
+    internal fun pack(data: Transfer, password: String?): String {
+        val root = JSON.parseToJsonElement(export(data.cards, null, data.secrets)).jsonObject.toMutableMap()
+        root["version"] = JsonPrimitive(VERSION)
+        root["includesActivation"] = JsonPrimitive(data.secrets)
+        data.devices?.let { root["devices"] = JSON.encodeToJsonElement(DeviceBook.serializer(), it) }
+        root["library"] = JSON.encodeToJsonElement(Library.serializer(), Library(data.operators))
+        data.prefs?.let { root["preferences"] = JSON.encodeToJsonElement(Preferences.serializer(), it) }
+        val plain = JsonObject(root).toString()
+        val result = if (password == null) plain else seal(plain, password)
+        require(result.toByteArray().size <= MAX) { tr("备份超过 16 MiB") }
+        return result
+    }
+
+    internal fun unpack(text: String, password: String? = null): Transfer {
+        val raw = JSON.parseToJsonElement(text).jsonObject
+        val plain = if (raw["format"]?.jsonPrimitive?.contentOrNull == SEALED)
+            open(JSON.decodeFromString(Sealed.serializer(), text), password ?: throw PasswordRequired()) else text
+        val root = JSON.parseToJsonElement(plain).jsonObject
+        val cards = parse(plain)
+        val book = root["devices"]?.let { JSON.decodeFromJsonElement(DeviceBook.serializer(), it) }
+        val library = root["library"]?.let { JSON.decodeFromJsonElement(Library.serializer(), it).also(Library::check) }
+        val prefs = root["preferences"]?.let { JSON.decodeFromJsonElement(Preferences.serializer(),it).checked() }
+        return Transfer(cards,book,library?.operators.orEmpty(),prefs,root["includesActivation"]?.jsonPrimitive?.booleanOrNull ?: false)
     }
 
     /** 加密意图独立于密码，在文件选择期间丢失密码必须中止。 */
@@ -134,7 +165,9 @@ object Backup {
             ok(listOfNotNull(it.before, it.after).all { date -> date.year in years })
             ok(canonical(it.amount) && it.note.length <= 500 && it.date.year in years && (!it.deposit || it.kind == Kind.TOPUP))
             ok(!it.initializedBalance || it.isRecharge)
-            ok(runCatching { Card.renewalAmount(it.debit) == it.debit }.getOrDefault(false) && (it.debit == "0" || it.kind == Kind.RENEW && it.amount == "0"))
+            if (it.kind == Kind.SPEND) ok(it.debit != "0" && !it.isRecharge)
+            if (it.kind == Kind.TOPUP) ok(it.debit == "0" || it.isRecharge)
+            ok(runCatching { Card.renewalAmount(it.debit) == it.debit }.getOrDefault(false) && (it.debit == "0" || it.kind in setOf(Kind.RENEW, Kind.TOPUP, Kind.SPEND) && it.amount == "0"))
         }
         val applied = c.records.filter { it.debitApplied }
         if (applied.isNotEmpty()) {
@@ -143,6 +176,8 @@ object Backup {
             ok(canonical(before.stripTrailingZeros().toPlainString()))
         }
         ok(c.records.distinctBy { it.id }.size == c.records.size)
+        ok(c.tags.length <= 400 && c.accounts.length <= 4000 && c.storage.length <= 120)
+        ok(c.planExpiry == null || c.planExpiry.year in years)
         ok(c.name.length <= 60 && c.carrier.length <= 80 && c.note.length <= 4000 && c.number.length <= 32 && c.data.length <= 40 && c.plan.length <= 500)
         ok(c.iccid.length <= 32 && c.eid.length <= 40 && c.emoji.length <= 64 && c.logo.length <= 80_000)
         ok(c.host.length <= 253 && c.token.length <= 255 && c.oid.length <= 128 && c.confirmation.length <= 64)

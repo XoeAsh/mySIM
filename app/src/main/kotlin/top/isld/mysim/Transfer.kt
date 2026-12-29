@@ -1,0 +1,123 @@
+package top.isld.mysim
+
+import android.content.SharedPreferences
+import androidx.compose.runtime.*
+import kotlinx.serialization.Serializable
+
+@Serializable
+internal data class Preferences(
+    val sort: Int = 0, val menu: List<Int> = (0..5).toList(),
+    val milestones: List<Int> = emptyList(), val repeatDays: Int = 0,
+    val language: Int = 0, val hour: Int = 9, val lead: Int = 7,
+    val appearance: Map<String,String> = emptyMap(),
+) {
+    fun checked(): Preferences {
+        require(sort in 0..5 && menu.isNotEmpty() && menu.distinct().size == menu.size && menu.all { it in 0..5 } && repeatDays in listOf(0,1,3,7))
+        require(milestones.size <= 20 && milestones.all { it in 0..365 })
+        require(language in 0..3 && hour in 0..23 && lead in Milestone.leads)
+        return this
+    }
+}
+
+internal object Options {
+    private val appearanceKeys = setOf("mode","accent","scale","pureBlack","blur","floating","monet","palette","spec")
+    var value by mutableStateOf(Preferences())
+        private set
+    fun init(prefs: SharedPreferences) {
+        value = runCatching { JSON.decodeFromString<Preferences>(prefs.getString("options","{}")!!).checked() }.getOrDefault(Preferences())
+    }
+    fun set(next: Preferences) {
+        value = next.checked()
+        Settings.prefs.edit().putString("options", JSON.encodeToString(Preferences.serializer(), next)).apply()
+        Settings.changed()
+        Repo.refresh()
+    }
+    fun snapshot() = value.copy(language = Language.option, hour = Settings.hour, lead = Settings.lead,
+        appearance = Settings.prefs.all.filterKeys { it in appearanceKeys }.mapValues { it.value.toString() })
+    fun restore(config: Preferences) {
+        val prefs = Settings.prefs
+        val edit = prefs.edit()
+        for (k in appearanceKeys) {
+            val s = config.appearance[k]
+            when {
+                s == null -> edit.remove(k)
+                k in listOf("mode","accent","scale") -> s.toIntOrNull()?.let { edit.putInt(k,it) }
+                k in listOf("palette","spec") -> edit.putString(k,s)
+                else -> edit.putBoolean(k,s.toBoolean())
+            }
+        }
+        edit.putInt("language",config.language).putInt("hour",config.hour).putInt("lead",config.lead)
+            .putString("options", JSON.encodeToString(Preferences.serializer(),config)).apply()
+        Settings.init(Repo.context)
+        Settings.migrateLead(Repo.cards)
+        Settings.changed()
+        Repo.refresh()
+    }
+}
+
+internal data class Transfer(val cards: List<Card>, val devices: DeviceBook? = null,
+    val operators: List<Operator> = emptyList(), val prefs: Preferences? = null, val secrets: Boolean = true)
+internal fun currentTransfer(secrets: Boolean) =
+    Transfer(Repo.cards, Repo.book, Repo.library.operators, Options.snapshot(), secrets)
+
+internal data class Changes(val state: WalletState, val added: Int, val updated: Int, val skipped: Int,
+    val removed: Int, val affected: List<Card>, val prefs: Preferences? = null)
+
+internal fun Transfer.compare(local: WalletState, mode: Int): Changes {
+    val saved = local.cards.associateBy { it.id }
+    val existing = saved.toMutableMap()
+    val used = local.cards.groupBy { simKey(it.iccid) }.filterKeys { it.isNotEmpty() }
+        .mapValues { (_,v) -> v.map { it.id }.toMutableSet() }.toMutableMap()
+    val affected = mutableListOf<Card>()
+    var updated = 0
+    var added = 0
+    var skipped = 0
+    for (card in cards) {
+        val key = simKey(card.iccid)
+        val old = saved[card.id]
+        if (mode != 2 && ((old != null && mode == 0) || used[key].orEmpty().any { it != card.id })) {
+            skipped++
+            continue
+        }
+        // 合并只使用稳定 ID 更新。不同 ID 共用 ICCID 时不猜测，不覆盖。
+        val candidate = if (!secrets && old != null && mode != 2)
+            card.copy(host=old.host, token=old.token, oid=old.oid, required=old.required, confirmation=old.confirmation)
+        else card
+        if (old == null) added++ else updated++
+        if (key.isNotEmpty()) used.getOrPut(key) { mutableSetOf() }.add(card.id)
+        affected += candidate
+    }
+    if (mode == 2) {
+        val book = devices ?: DeviceBook().register(cards)
+        val list = cards.map { if (devices == null) book.imported(it) else book.resolve(it) }
+        val ids = cards.map(Card::id).toSet()
+        val discarded = local.cards.filterNot { it.id in ids }
+        val trash = local.library.trash.filterNot { it.card.id in ids || it.card.id in saved }
+        return Changes(WalletState(list, book, Library(operators, trash + discarded.map { Removed(it, java.time.LocalDate.now()) })),
+            added, updated, skipped, discarded.size, affected, prefs)
+    }
+    var next = local.devices
+    val links = mutableMapOf<String,String>()
+    for (slot in devices?.slots?.values.orEmpty()) {
+        val hit = next.byImei[slot.imei] ?: next.slots[slot.key]
+        require(hit == null || slot.imei.isEmpty() || hit.imei == slot.imei)
+        if (hit == null) next = next.put(slot)
+        links[slot.key] = hit?.key ?: slot.key
+    }
+    val media = mutableMapOf<String,String>()
+    for (e in devices?.carriers?.values.orEmpty()) {
+        val hit = next.byEid[e.eid] ?: next.carriers[e.key]
+        require(hit == null || e.eid.isEmpty() || hit.eid == e.eid)
+        if (hit == null) {
+            val slot = links[e.slotKey].orEmpty().takeUnless { it in next.bySlot }.orEmpty()
+            next = next.put(e.copy(slotKey = slot))
+        }
+        media[e.key] = hit?.key ?: e.key
+    }
+    val incoming = affected.map { it.copy(deviceKey = links[it.deviceKey] ?: it.deviceKey, esimKey = media[it.esimKey] ?: it.esimKey) }
+    next = next.register(incoming)
+    incoming.forEach { existing[it.id] = next.imported(it) }
+    val presets = if (mode == 1) operators + local.library.operators else local.library.operators + operators
+    val lib = Library(presets.distinctBy { it.key },local.library.trash.filterNot { it.card.id in existing })
+    return Changes(WalletState(existing.values.toList(), next, lib), added, updated, skipped, 0, affected)
+}

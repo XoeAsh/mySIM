@@ -1,0 +1,1160 @@
+# Source: Android Open Source Project apns-conf.xml, Copyright 2006 AOSP, Apache-2.0. Extracted MCC/MNC and carrier labels only.
+00101	Test CBS
+001010	Test CBS
+20201	HOS
+20205	Vf Mobile LTE
+20210	Wind Internet
+20404	Vodafone Internet
+20407	Tata Move
+20408	UT-Interface
+20412	Telfort Mobiel Internet
+20416	HOS
+20417	Lebara NL
+20420	HOS
+20465	agms
+20469	UT-Interface
+20601	Proximus LTE
+20605	Telenet Internet
+20610	Orange Internet
+20620	BASE Internet
+20628	BICS Internet
+20630	Unleashed
+20801	Orange LTE
+20809	SFR LTE
+20810	SFR LTE
+20815	Free
+20817	Legos
+20820	Bouygues Telecom
+20822	mobiledata
+20823	Virgin mobile
+20828	DataPro
+20838	Lebara France
+21303	Mobiland
+21401	ut.es
+21402	ALTECOM
+21404	Internet
+21405	Movistar
+21407	Movistar
+21408	Euskaltel Internet
+21415	PTV Telecom
+21416	TeleCable Internet
+21418	ONO Internet
+21421	jazzinternet
+21422	DIGI Internet
+21434	INET Internet
+21601	Telenor Online
+21603	DIGI HU Ut
+21630	HOS
+21670	Vodafone Internet
+21803	HT Eronet WEB
+21805	mtel
+21890	BHMobileInternet
+21901	HOS
+21902	Tele2
+21910	A1 internet
+22001	Telenor internet
+22002	Telenor MNE internet
+22003	MTS MMS
+22004	T-Mobile Internet
+22005	Vip GPRS
+22101	Vala
+22102	IPKO Telekom
+22201	TIM UT
+22207	Kena Mobile Web
+22208	FW WEB
+22210	Vodafone LTE
+22236	DIGI Italy
+22253	WEB CoopVoce
+22288	INTERNET
+22299	INTERNET
+22601	Vodafone live!
+22603	Telekom Romania Mobil
+22605	Digi.Mobil
+22606	Telekom Romania Mobil
+22610	Orange LTE
+22802	Sunrise Ut
+22803	Salt Ut
+23001	HOS
+23002	O2 VoLTE
+23003	Internet
+23101	Orange UT
+23102	HOS
+23106	O2 internet
+23201	live!
+23203	HOS
+23204	HOS
+23205	Planet 3
+23207	HOS
+23210	Planet 3
+23211	data.bob
+23212	WEBAPN.AT
+23214	Planet 3
+23219	Tele2 Web
+23401	UBIQUISYS
+23402	O2 MOBILE WEB
+23405	Spitfire Data
+23410	o2 Pay Monthly
+23411	o2 Mobile Web
+23415	Vodafone UK UT
+23420	3
+23427	Tata Move UK
+23430	EE ut
+23433	EE ut
+23434	EE IMS
+23438	Virgin Ut
+23439	Gamma Data
+23450	Jersey Telecom
+23453	MobileUC
+23455	C&W Guernsey Internet
+23457	Sky Ut
+23458	3G HSDPA
+23486	EE Internet
+23487	Lebara UK
+23594	3
+23801	TDC Ut
+23802	Telenor Ut
+23806	3
+23820	Internet
+23830	Internet
+23877	Telenor Internet
+24002	3
+24004	3
+24006	Internet
+24007	Tele2 XCAP
+24008	Telenor Ut
+24009	Com4
+24010	Spring data
+24040	netmore
+24201	Telenor Ut
+24202	Telia
+24204	Tele2 Internet
+24205	Ut
+24209	Com4
+24213	IXT
+24214	ice.net
+24403	DNA Internet
+24405	Elisa Ut
+24410	TDC Internet
+24412	DNA ut
+24413	DNA Ut
+24414	Alcom
+24421	Saunalahti Internet
+24491	Telia Ut
+24601	Omnitel Ut
+24602	Bite Internet
+24603	Tele2 Internet LT
+24701	LMT Ut
+24702	Tele2 LV Internet
+24705	Bite LV Internet
+24710	LMT Ut
+24801	EMT Ut
+24802	Elisa Ut
+24803	Tele2 Internet
+25001	MTS Internet
+25002	Megafon Internet
+25011	YOTA Internet
+25020	HOS
+25026	VTB Mobile
+25027	Letai Internet
+25028	VODA internet
+25047	Next Mobile
+25062	Tinkoff Mobile
+25099	Beeline Internet
+25501	MTS-internet
+25502	Beeline-internet
+25503	Kyivstar Internet
+25506	Life:) internet
+25507	Utel Internet
+25701	Velcom Internet
+25702	MTS Internet
+25704	life:) Internet
+25901	Orange Internet
+25902	Moldcell Internet
+25905	Unite Internet PrePay
+25915	IDC Internet
+26001	Plus Internet
+26002	HOS
+26003	Orange PL Ut
+26006	Play UT
+26009	Lycamobile
+26044	Rebtel
+26201	HOS
+26202	VF DE Web
+26203	o2 ut
+26206	HOS
+26207	o2 ut
+26208	o2 DE IMS
+26209	Vodafone DE LTE
+26214	Lebara Germany
+26223	1and1 XCAP
+26601	Gibtel
+26801	Vodafone Net2
+26803	Internet
+26806	internet
+26889	Vodafone Net2
+27001	Post UT
+27002	MTXC
+27077	Tango Internet
+27099	Orange
+27201	ut
+27202	Three Internet
+27203	eir Mobile data
+27205	3
+27401	Siminn Internet
+27402	Vodafone Internet
+27403	Vodafone Internet
+27411	Net Nova
+27601	One Telecommunications
+27602	Vodafone
+27603	ALBTelecom
+27801	Vodafone MT
+27821	GO prepaid
+28001	Cyta
+28010	epic Internet
+28020	PrimeTel
+28310	Orange Armenia Internet
+28401	A1
+28403	VIVACOM hos
+28411	bulsatcom
+28413	MAX TELECOM
+28601	TURKCELL INTERNET
+28602	Vodafone Ut
+28603	Turk Telekom Internet
+28613	Netgsm Internet
+28801	FT
+28802	Hey
+28803	Tosa
+29001	Tele Internet
+29003	Tuullik Internet
+29340	Si.mobil GPRS
+29341	Mobilni Internet
+29364	T2
+29370	INTERNET
+29401	T-Mobile MK Internet
+29403	Internet
+29501	Swisscom Services
+29502	Internet
+29505	FL1
+29509	EMnify
+29701	Telenor Internet
+29702	T-Mobile Internet
+29703	m:tel
+302270	Eastlink Internet
+302320	Chatr Internet
+302370	Rogers IMS
+302490	Internet
+302500	Media
+302610	Bell Internet
+302660	MTS
+302720	Rogers LTE
+302780	SaskTel Internet
+310004	Verizon
+310020	Union Wireless Data
+310028	ALU Test-SIM CBS
+310040	Mta
+310066	U.S.Cellular
+310080	CorrMMS
+310100	PLATWEB
+310120	OTA
+310130	Carolina West Internet
+310180	WCW-INTERNET
+310320	Cellular One NEAZ ISP
+310360	Pioneer
+310390	Celloneet MMS
+310420	CBW Data
+310450	Viaero Connect
+310470	nTelos Ota
+310570	Cellular One Smartphone
+310580	Inland
+310600	Cellcom
+310610	EpicINT
+310690	Limitless
+310750	Appalachian
+310770	Web 1
+310840	Internet
+310880	DTC MMS
+310900	Midrivers
+310920	Jamesvalley
+310930	coppervalley
+311050	Thumb FOTA
+311080	PINE WAP
+311100	NexTech Wireless
+311190	ISP
+311220	U.S. Cellular
+311221	U.S. Cellular
+311222	U.S. Cellular
+311223	U.S. Cellular
+311224	U.S. Cellular
+311225	U.S. Cellular
+311226	U.S. Cellular
+311227	U.S. Cellular
+311228	U.S. Cellular
+311229	U.S. Cellular
+311230	CSpire
+311310	Leaco
+311340	Illinois FOTA
+311370	GCI WEB
+311390	Ericsson Test-SIM CBS
+311410	Chatmobrsa2
+311420	NW FOTA
+311440	Bluegrass
+311450	Ptci
+311480	LTE - Verizon CBS
+311500	24-7 WAP
+311530	Blaze
+311580	U.S. Cellular
+311581	U.S. Cellular
+311582	U.S. Cellular
+311583	U.S. Cellular
+311584	U.S. Cellular
+311585	U.S. Cellular
+311586	U.S. Cellular
+311587	U.S. Cellular
+311588	U.S. Cellular
+311589	U.S. Cellular
+311600	Cox
+311670	Pine Belt
+311740	TelAlaska Cellular
+311750	Cleartalk
+311882	Sprint
+311910	MobileNation
+311930	Syringa Wireless
+312420	NexTech Ota
+312630	NetGenuity Internet
+312870	GigSky
+313770	MobileUC
+314720	Internet USA
+330110	Puerto Rico:Claro:LTE
+334020	Internet
+334140	Altan
+334170	Internet Mexico
+33805	INTERNET Digicel
+338050	INTERNET Digicel
+338070	Claro Web
+33818	Lime Internet Prepaid
+338180	Lime Internet Prepaid
+34001	Orange CA Ut
+34002	Modem
+34020	Digicel
+342600	Barbados:Lime:Internet
+344920	Antigua:Lime:Internet
+346140	Cayman Islands:Lime:Internet
+34817	Lime Internet Postpaid
+348170	Bvi:Lime:Internet
+34877	Bvi:Digicel:Internet
+352110	Grenada:Lime:Internet
+354860	Monserrat:Lime:Internet
+356110	St Kitts And Nevis:Lime:Internet
+358110	St Lucia:Lime:Internet
+360110	St Vincent:Lime:Internet
+36269	Curacao:Digicel:Internet
+36301	SETAR Internet
+36302	INTERNET Aruba
+36449	Be Aliv
+365840	Anguilla:Lime:Internet
+366110	Dominica:Lime:Internet
+36801	Internet
+37001	Altice
+37002	Internet Móvil Claro
+37004	Viva Edge (GSM)
+37005	Wind Telecom
+37202	Haiti:Digicel:Internet
+37203	NATCOM INTERNET
+37412	Bmobile internet
+374120	Bmobile internet
+374121	Bmobile internet
+374122	Bmobile internet
+374123	Bmobile internet
+374124	Bmobile internet
+374125	Bmobile internet
+374126	Bmobile internet
+374127	Bmobile internet
+374128	Bmobile internet
+374129	Bmobile internet
+37413	INTERNET Trinidad
+374130	INTERNET Trinidad
+376350	Turks And Caicos:Lime:Internet
+40001	Azercell
+40002	Bakcell
+40003	FONEX
+40004	Nar Mobile
+40101	DOS Internet
+40102	Kcell Internet
+40107	ALTEL INTERNET
+40177	Tele2 Internet
+40211	B-Mobile
+40277	TashiCell
+40401	Vodafone live
+40402	AIRTEL LIVE
+40403	AIRTEL LIVE
+40404	IDEA GPRS
+40405	Vodafone live
+40407	IDEA GPRS
+40409	Reliance Net
+40410	AIRTEL LIVE
+40411	Vodafone live
+40412	IDEA GPRS
+40413	Vodafone live
+40414	IDEA GPRS
+40415	Vodafone live
+40416	AIRTEL LIVE
+40417	Aircel-GPRS-Prepaid
+40418	Reliance Net
+40419	IDEA GPRS
+40420	Vodafone live
+40422	IDEA GPRS
+40424	IDEA GPRS
+40425	Aircel-GPRS-Prepaid
+40427	Vodafone live
+40428	Aircel-GPRS-Prepaid
+40429	Aircel-GPRS-Prepaid
+40430	Vodafone live
+40431	AIRTEL LIVE
+40433	Aircel-GPRS-Prepaid
+40434	bsnlnet
+40435	Aircel-GPRS-Prepaid
+40436	Reliance Net
+40437	Aircel-GPRS-Prepaid
+40438	bsnlnet
+40440	AIRTEL LIVE
+40441	Aircel-GPRS-Prepaid
+40442	Aircel-GPRS-Prepaid
+40443	Vodafone live
+40444	IDEA GPRS
+40445	AIRTEL LIVE
+40446	Vodafone live
+40449	AIRTEL LIVE
+40450	Reliance Net
+40451	bsnlnet
+40452	Reliance Net
+40453	bsnlnet
+40454	bsnlnet
+40455	bsnlnet
+40456	IDEA GPRS
+40457	bsnlnet
+40458	bsnlnet
+40459	bsnlnet
+40460	Vodafone live
+40462	bsnlnet
+40464	bsnlnet
+40466	bsnlnet
+40467	Reliance Net
+40468	MTNL
+40469	MTNL
+40470	AIRTEL LIVE
+40471	bsnlnet
+40472	bsnlnet
+40473	bsnlnet
+40474	bsnlnet
+40475	bsnlnet
+40476	bsnlnet
+40477	bsnlnet
+40478	IDEA GPRS
+40479	bsnlnet
+40480	bsnlnet
+40481	bsnlnet
+40482	IDEA GPRS
+40483	Reliance Net
+40484	Vodafone live
+40485	Reliance Net
+40486	Vodafone live
+40487	IDEA GPRS
+40488	Vodafone live
+40489	IDEA GPRS
+40490	AIRTEL LIVE
+40491	Aircel-GPRS-Prepaid
+40492	AIRTEL LIVE
+40493	AIRTEL LIVE
+40494	AIRTEL LIVE
+40495	AIRTEL LIVE
+40496	AIRTEL LIVE
+40497	AIRTEL LIVE
+40498	AIRTEL LIVE
+40501	Netconnect
+405025	TATA DOCOMO DIVE-IN
+405026	TATA DOCOMO DIVE-IN
+405027	TATA DOCOMO DIVE-IN
+405028	TATA DOCOMO DIVE-IN
+405029	TATA DOCOMO DIVE-IN
+40503	Netconnect
+405030	TATA DOCOMO DIVE-IN
+405031	TATA DOCOMO DIVE-IN
+405032	TATA DOCOMO DIVE-IN
+405033	TATA DOCOMO DIVE-IN
+405034	TATA DOCOMO DIVE-IN
+405035	TATA DOCOMO DIVE-IN
+405036	TATA DOCOMO DIVE-IN
+405037	TATA DOCOMO DIVE-IN
+405038	TATA DOCOMO DIVE-IN
+405039	TATA DOCOMO DIVE-IN
+40504	Netconnect
+405040	TATA DOCOMO DIVE-IN
+405041	TATA DOCOMO DIVE-IN
+405042	TATA DOCOMO DIVE-IN
+405043	TATA DOCOMO DIVE-IN
+405044	TATA DOCOMO DIVE-IN
+405045	TATA DOCOMO DIVE-IN
+405046	TATA DOCOMO DIVE-IN
+405047	TATA DOCOMO DIVE-IN
+40505	Netconnect
+40506	Netconnect
+40507	Netconnect
+40508	Netconnect
+40509	Netconnect
+40510	Netconnect
+40511	Netconnect
+40512	Netconnect
+40513	Netconnect
+40514	Netconnect
+40515	Netconnect
+40517	Netconnect
+40518	Netconnect
+40519	Netconnect
+40520	Netconnect
+40521	Netconnect
+40522	Netconnect
+40523	Netconnect
+40551	AIRTEL LIVE
+40552	AIRTEL LIVE
+40553	AIRTEL LIVE
+40554	AIRTEL LIVE
+40555	AIRTEL LIVE
+40556	AIRTEL LIVE
+40566	Vodafone live
+40567	Vodafone live
+40570	IDEA GPRS
+405750	Vodafone live
+405751	Vodafone live
+405752	Vodafone live
+405753	Vodafone live
+405754	Vodafone live
+405755	Vodafone live
+405756	Vodafone live
+405799	IDEA GPRS
+405800	Aircel-GPRS
+405801	Aircel-GPRS
+405802	Aircel-GPRS
+405803	Aircel-GPRS
+405804	Aircel-GPRS
+405805	Aircel-GPRS
+405806	Aircel-GPRS
+405807	Aircel-GPRS
+405808	Aircel-GPRS
+405809	Aircel-GPRS
+405810	Aircel-GPRS
+405811	Aircel-GPRS
+405812	Aircel-GPRS
+405813	Uninor Internet
+405814	Uninor Internet
+405815	Uninor Internet
+405816	Uninor Internet
+405817	Uninor Internet
+405818	Uninor Internet
+405819	Uninor Internet
+405820	Uninor Internet
+405821	Uninor Internet
+405822	Uninor Internet
+405823	Videocon
+405824	Videocon
+405825	Videocon
+405826	Videocon
+405827	Videocon
+405828	Videocon
+405829	Videocon
+405830	Videocon
+405831	Videocon
+405832	Videocon
+405833	Videocon
+405834	Videocon
+405835	Videocon
+405836	Videocon
+405837	Videocon
+405838	Videocon
+405839	Videocon
+405840	Reliance Jio
+405841	Videocon
+405842	Videocon
+405843	Videocon
+405844	Uninor Internet
+405845	IDEA GPRS
+405846	IDEA GPRS
+405847	IDEA GPRS
+405848	IDEA GPRS
+405849	IDEA GPRS
+405850	IDEA GPRS
+405851	IDEA GPRS
+405852	IDEA GPRS
+405853	IDEA GPRS
+405854	Reliance Jio
+405855	Reliance Jio
+405856	Reliance Jio
+405857	Reliance Jio
+405858	Reliance Jio
+405859	Reliance Jio
+405860	Reliance Jio
+405861	Reliance Jio
+405862	Reliance Jio
+405863	Reliance Jio
+405864	Reliance Jio
+405865	Reliance Jio
+405866	Reliance Jio
+405867	Reliance Jio
+405868	Reliance Jio
+405869	Reliance Jio
+405870	Reliance Jio
+405871	Reliance Jio
+405872	Reliance Jio
+405873	Reliance Jio
+405874	Reliance Jio
+405875	Uninor Internet
+405876	Uninor Internet
+405877	Uninor Internet
+405878	Uninor Internet
+405879	Uninor Internet
+405880	Uninor Internet
+405881	STEL
+405882	STEL
+405883	STEL
+405884	STEL
+405885	STEL
+405886	STEL
+405908	IDEA
+405909	IDEA
+405910	IDEA
+405911	IDEA
+405912	Cheers
+405913	Cheers
+405914	Cheers
+405915	Cheers
+405916	Cheers
+405917	Cheers
+405918	Cheers
+405919	Cheers
+405920	Cheers
+405921	Cheers
+405922	Cheers
+405923	Cheers
+405924	Cheers
+405925	Uninor Internet
+405926	Uninor Internet
+405927	Uninor Internet
+405928	Uninor Internet
+405929	Uninor Internet
+405930	Cheers
+405931	Cheers
+405932	Videocon
+41001	Mobilink MMS
+41003	Ufone MMS
+41004	ZONG MMS
+41006	Telenor MMS
+41007	Warid MMS
+41201	AWCC
+41220	Roshan
+41240	MTN
+41250	Etisalat
+41301	Mobitel
+41302	Dialog
+41303	Etisalat
+41305	Airtel
+41308	Hutch
+41401	MPT
+41405	Ooredoo Internet
+41406	Telenor INTERNET
+41501	Alfa Internet
+41503	touch
+41601	Zain JO Internet
+41603	Umniah internet
+41677	Orange Internet
+41701	Syriatel Net
+41702	MTN MMS
+41750	Rcell Internet
+41805	Asiacell Internet
+41808	SanaTel
+41820	ZAIN-GPRS
+41830	ZAIN-GPRS
+41840	Korek 9191
+41845	Mobitel
+41862	Itisaluna
+41892	Omnnea
+41902	MI
+41903	Ooredoo Action
+41904	VIVA - KW
+42001	STC
+42003	Mobily WEB
+42004	Zain Internet
+42101	SabaFon
+42102	MTN
+42104	HiTS-UNITEL
+42111	YemenMobile
+42202	Oman Mobile Internet
+42203	Nawras Internet
+42402	Etisalat Ut
+42403	du LTE
+42501	3G Portal
+42502	Cellcom Internet
+42503	Sphone Pelephone
+42505	Jawwal internet
+42506	Internet
+42507	PC HOT mobile
+42508	GolanTelecom Internet
+42509	we
+42510	3G Portal
+42514	YouPhone
+42515	Home Cellular Internet
+42516	Rami Levi 3G
+42519	019
+42526	Annatel
+42601	Batelco Internet
+42602	Zain BH Internet
+42604	VIVAGPRS
+42701	Internet
+42702	Voda internet
+42888	Unitel
+42891	Skytel
+42898	G.Mobile
+42899	MobiCom
+42901	Namaste / NT Mobile
+42902	Ncell
+42903	Sky/C-Phone
+42904	SmartCell
+43208	shatelmobile
+43211	MCI-GPRS
+43214	MCI-GPRS
+43219	MCI-GPRS
+43220	rightel
+43235	Irancell-GPRS
+43270	MCI-GPRS
+43293	MCI-GPRS
+43404	Beeline-UZB Internet
+43405	UCELL Internet
+43406	Perfectum Mobile
+43407	MTS-UZB Internet
+43601	Tcell
+43602	Tcell
+43603	Megafon
+43604	Babilon-M
+43605	Tacom
+43612	Tcell
+43701	Beeline
+43703	Fonex
+43705	MegaCom
+43709	O!
+43801	MTS (BARASH Communication)
+43802	TM-Cell
+44003	vmobile.jp
+44010	docomo
+44011	楽天(rakuten.jp)
+44013	OCN モバイル ONE
+44020	SBM
+44051	Rakuten
+45005	SKT LTE INTERNET
+45006	LG uplus
+45008	KT
+45201	Mobi-gprs-mms
+45202	Vina-gprs-mms
+45204	Viettel
+45205	Vietnamobile_GPRS1
+45207	Gmobile MMS
+45208	e-internet
+45400	csl
+45402	csl
+45403	3 HOS
+45404	3 HOS
+45405	3 HOS
+45406	SmarTone
+45410	csl
+45412	CMHK UT
+45413	CMHK UT
+45414	3 HOS
+45415	SmarTone
+45416	csl
+45417	SmarTone
+45418	csl
+45419	csl
+45420	csl UT
+45429	csl UT
+45430	HKIA-5G Data
+45500	SmarTone Macau
+45501	CTM Data
+45502	CTNET
+45503	3 Macau
+45504	CTM Data
+45505	3 Macau
+45507	CTNET
+45601	Cellcard
+45602	Smart
+45604	qb
+45605	Star-Cell
+45606	Smart
+45608	Metfone
+45609	Beeline
+45611	Excell
+45618	Cellcard
+45701	LTC
+45702	ETL
+45703	Unitel
+45708	Beeline
+46000	中国移动 (China Mobile) NET
+46001	中国联通 (China Unicom) NET
+46002	中国移动 (China Mobile) NET
+46003	中国电信 (China Telecom) NET
+46004	中国移动 (China Mobile) NET
+46007	中国移动 (China Mobile) NET
+46008	中国移动 (China Mobile) NET
+46009	中国联通 (China Unicom) NET
+46011	中国电信 (China Telecom) NET
+46013	中国移动 (China Mobile) NET
+46015	中国广电 (CBN) NET
+46060	中国广电 (CBN) NET
+46601	遠傳電信(Far EasTone) (XCAP)
+46602	遠傳電信(Far EasTone) (XCAP)
+46605	亞太電信(APT) (UT)
+46689	台灣大哥大TS (Internet)
+46692	中華電信(Chunghwa) (UT)
+46697	台灣大哥大(TW Mobile) (UT)
+46699	台灣大哥大(TW Mobile) (UT)
+47001	GP-INTERNET
+47201	Dhiraagu
+47202	OoredooData
+50210	DiGi Internet
+50211	Unifi
+50212	Maxis UT
+50213	Celcom Internet & MMS
+502142	Maxis Internet & MMS
+502143	DiGi Internet
+502145	Celcom Internet & MMS
+502146	DiGi Internet
+502147	Maxis Internet & MMS
+502148	Celcom Internet & MMS
+502152	Yes Internet
+502153	Unifi
+50216	DiGi Internet
+50217	Maxis Internet & MMS
+50218	U Mobile Internet & MMS
+50219	Celcom Internet & MMS
+50501	Telstra HOS
+50502	Optus Yes Internet
+50503	Vodafone live!
+50507	VF AU PXT
+50512	3
+50552	OptiTel
+50571	Telstra HOS
+50572	Telstra HOS
+50588	Pivotel Internet
+50590	Optus Internet
+51001	Internet
+51008	AXIS
+51009	Smartfren4G
+51010	Internet
+51011	Internet
+51021	Internet
+51028	Smartfren4G
+51089	3GPRS
+51401	Telin
+51402	Timor Telecom
+51403	Viettel Timor-Leste
+51502	myGlobe INET
+51503	SMART INTERNET
+51505	Sun Internet
+51518	Redinternet
+52000	TRUE UT
+52001	AIS UT
+52003	AIS UT
+52004	TRUE UT
+52005	dtac UT
+52015	TOT UT
+52018	dtac UT
+52047	dtac UT
+52099	TRUE INTERNET
+52501	Singtel Ut
+52503	M1 hos
+52505	SH XCAP
+52510	SIMBA
+52802	B-Mobile
+52811	DSTCom
+53001	VFNZ Gateway
+53005	Spark Internet
+53024	2Degrees Internet
+53602	Digicel
+53701	BeMobile
+53703	PNG WEB
+53901	U-Call
+53943	Shoreline Communication
+53988	Digicel
+54001	BREEZE
+54002	BeMobile
+54100	AIL
+54101	SMILE
+54105	Digicel
+54201	Vodafone
+54202	Digicel
+54411	Bluesky
+54501	Kiribati - TSKL
+54509	Kiribati - Frigate Net
+54601	Mobilis
+54720	Vini
+54801	Telecom Cook
+54901	Digicel
+54927	Bluesky
+55001	FSMTC
+55101	MINTA
+55201	PNCC
+55280	Palau Mobile
+60201	Mobinil Web
+60202	vodafone internet
+60203	Etisalat Internet
+60301	Mobilis internet
+60302	djezzy.internet
+60303	Ooredoo internet
+60400	Internet
+60401	MobileZone
+60402	WEB
+60501	weborange
+60502	Internet
+60503	Ooredoo TN Internet
+60600	Libyana
+60601	Madar
+60602	Al-Jeel Phone
+60603	Libya Phone
+60606	Hatef Libya
+60701	Gamcel
+60702	Africel
+60703	Comium
+60704	QCell
+60801	Orange Web SN
+60802	Tigo Internet SN
+60803	Expresso Internet SN
+60901	Mattel
+60902	Chinguitel
+60910	Mauritel
+61002	Orange 3G/4G
+61101	Orange S.A.
+61102	Sotelgui
+61103	Telecel Guinee
+61104	MTN
+61105	Cellcom
+61202	Moov Internet CI
+61203	Oweb
+61204	Koz Internet CI
+61205	MTN Internet CI
+61301	Telmob
+61302	Airtel
+61303	Telecel Faso
+61404	Orange Internet
+61501	Togo Cell
+61503	Moov
+61601	Libercom
+61602	Moov
+61603	MTN
+61604	BBCOM
+61605	Glo
+61701	Orange Internet
+61801	Lonestar Cell
+61802	Libercell
+61804	Comium
+61807	Orange
+61820	LIBTELCO
+61901	Airtel
+61902	Tigo
+61903	Africell
+61904	Comium
+61905	Africell
+61925	Mobitel
+62001	MTN Internet GH
+62002	Vodafone Internet GH
+62003	Tigo Internet GH
+62006	Airtel Internet GH
+62007	Glo Internet GH
+62120	Airtel Internet
+62130	MTN-WEB
+62150	Glo Direct
+62160	etisalat MMS
+62201	Airtel
+62202	Tawali
+62203	Tigo
+62204	Salam
+62301	CTP
+62302	TC
+62303	Internet browsing
+62304	Nationlink
+62402	Orange CM
+62501	CVMOVEL
+62502	T+
+62601	CSTmovel
+62701	Orange GQ
+62703	Hits GQ
+62801	Libertis
+62802	Moov
+62803	Airtel
+62804	Azur
+62901	Airtel
+62910	Libertis Telecom
+63001	Vodacom Internet CD
+63089	Tigo Internet CD
+63102	UNITEL
+63104	MOVICEL
+63202	Areeba
+63203	Orange Bissau
+63207	Guinetel
+63301	Cable & Wireless
+63302	Mediatech International
+63310	Airtel
+63401	Zain SD
+63402	MTN
+63407	Sudani One
+63409	Privet Network
+63510	MTN
+63512	Rwandatel
+63513	Tigo
+63514	Airtel
+63601	ETH-MTN
+63701	Telesom
+63704	Somafone
+63710	Nationlink
+63725	Hormuud
+63730	Golis
+63757	Unittel
+63760	Nationlink Telecom
+63771	Somtel
+63782	Telcom
+63801	Evatis
+63902	safaricom GPRS
+63903	Airtel
+63905	Yu Internet
+63907	Orange net KE
+64101	Airtel Internet UG
+64110	MTN-WEB
+64111	UTL Internet UG
+64114	Orange Internet UG
+64122	Warid Telecom Internet UG
+64201	Spacetel
+64202	Tempo
+64203	Onatel
+64207	Smart Mobile
+64208	HiTs Telecom
+64282	Leo
+64301	mCel
+64303	Movitel
+64304	Vodacom
+64501	Airtel
+64502	MTN
+64503	ZAMTEL
+64602	Orange World MG
+64700	Orange RE
+64703	Free Re
+64710	SFR LTE
+64803	Telecel
+64804	Econet
+64901	MTC
+64902	switch
+64903	Leo
+65001	TNM
+65010	Airtel
+65101	VCL Internet GPRS
+65202	Orange BW MMS
+65310	Swazi MTN
+65401	HURI - SNPT
+65501	Vodacom
+65502	Telkom Mobile Internet
+65507	Cell C GPRS
+65510	myMTN
+65701	Eritel
+70267	DigiCell
+70299	Smart
+70401	Internet CLARO
+70402	Broadband TIGO
+70403	Movistar INTERNET
+70601	Internet CLARO
+70602	Digicel Internet
+70603	Internet Tigo
+70604	Movistar INTERNET
+708001	Internet Claro
+70802	INTERNET TIGO
+708020	INTERNET TIGO
+70804	Honduras:Digicel:Internet
+708040	Honduras:Digicel:Internet:2
+71021	Internet CLARO
+71030	Movistar INTERNET
+71070	Yota Nicaragua Internet
+71073	Internet CLARO
+71201	KOLBI 3G
+71202	Kolbi Internet
+71203	Internet CLARO
+71204	Movistar INTERNET
+71401	Internet
+71402	Movistar INTERNET
+71403	WEB Claro
+71404	Digicel Internet
+71606	Movistar INTERNET
+71610	CLARO DATOS
+71615	Bitel - Internet
+71617	Entel PE
+72207	Movistar INTERNET
+722310	Claro AR
+72234	Personal Datos
+722341	Personal Datos
+72402	TIM Connect
+72403	TIM Connect
+72404	TIM Connect
+72405	Claro Foto
+72406	Vivo Xcap
+72407	SCTL GPRS
+72410	Vivo Xcap
+72411	Vivo Xcap
+72415	Sercomtel:Dados
+72416	Oi Internet
+72419	TelemigC GPRS
+72421	LIGUE Internet
+72423	Vivo Xcap
+72424	Oi Internet
+72429	Unifique
+72431	Oi Internet
+72432	Algar Telecom Internet
+72433	Algar Telecom Internet
+72434	Algar Telecom Internet
+72454	TIM Connect
+73001	Internet Movil
+73002	Movistar INTERNET
+73003	Claro Chile
+73007	Virgin Internet Movil
+73008	Internet
+73009	Internet WOM
+73010	Internet Movil
+732101	Web Claro CO
+732103	Tigo Web
+732111	Tigo Web
+73212	Movistar INTERNET
+732123	Movistar CO Ut
+732130	Avantel
+732187	ETB 4G
+732360	Ut
+73401	Digitel 412
+73402	Digitel 412
+73403	Digitel 412
+73404	Movistar INTERNET
+73406	MODEM
+73601	VIVA3G
+73602	Entel Bolivia 4G
+73603	Tigo Internet
+73801	Digicel
+73802	GT&T Cellink Plus
+74000	Movistar INTERNET
+74001	Internet Claro
+74002	CNT Internet
+74401	VOX INTERNET
+74402	Claro PY
+74404	TIGO PY
+74405	Personal Datos Py
+74602	Telesur
+74603	Suriname:Digicel:Internet
+74801	Vera 1
+74807	Movistar INTERNET
+74810	Claro UY
+90128	CIOT Vodafone
+90137	mobiledata
+90140	Telekom
+90143	EMnify
+90154	Tata Move IOT
+90158	BICS Internet
+90178	Sparkle
+999480	Verizon IA

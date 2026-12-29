@@ -37,6 +37,7 @@ const val EXTRA_CARD = "card"
 
 @Serializable
 sealed interface Route : NavKey {
+    @Serializable data class Panel(val name: String, val key: String = "") : Route
     @Serializable data object Main : Route
     @Serializable data class Detail(val id: String) : Route
     @Serializable data class Records(val id: String) : Route
@@ -58,11 +59,16 @@ sealed interface Route : NavKey {
 class Ui(private val stack: NavBackStack, private val scope: CoroutineScope, val snackbar: SnackbarHostState) {
     /** 扫码页的结果，由编辑页取走。 */
     var scanned by mutableStateOf<Activation?>(null)
+    var toolActivation by mutableStateOf<Activation?>(null)
     var pickedLogo by mutableStateOf<String?>(null)
+    internal var pendingExport: ExportRequest? = null
 
     fun open(route: Route) { if (route !in stack) stack.add(route) }
-    fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
-    fun home() { while (stack.size > 1) stack.removeAt(stack.lastIndex) }
+    fun back() {
+        if (stack.lastOrNull() == Route.Backup) pendingExport = null
+        if (stack.size > 1) stack.removeAt(stack.lastIndex)
+    }
+    fun home() { while (stack.size > 1) back() }
     fun toast(text: String) { scope.launch { snackbar.newestSnackbarData()?.dismiss(); snackbar.showSnackbar(text) } }
 }
 
@@ -71,6 +77,14 @@ val LocalUi = staticCompositionLocalOf<Ui> { error("no Ui") }
 class MainActivity : ComponentActivity() {
     private var requested by mutableStateOf<String?>(null)
     private var secured = 0
+    internal val verification = Verification(this)
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) Protection.passed = emptySet()
+    }
+
+    override fun onDestroy() { verification.cancel(); super.onDestroy() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -101,7 +115,7 @@ class MainActivity : ComponentActivity() {
             val stack = rememberNavBackStack<Route>(Route.Main)
             val scope = rememberCoroutineScope()
             val ui = remember { Ui(stack, scope, SnackbarHostState()) }
-            Secure(Settings.secure)
+            Secure(Settings.secure || "app" in Protection.rules)
             if (!Repo.ready) return@MiuixTheme
             LaunchedEffect(requested) {
                 val id = requested ?: return@LaunchedEffect
@@ -111,11 +125,13 @@ class MainActivity : ComponentActivity() {
             }
             CompositionLocalProvider(LocalUi provides ui, LocalDensity provides scaled) {
                 Scaffold(snackbarHost = { SnackbarHost(ui.snackbar) }) {
+                    RequireAccess("app") {
                     NavDisplay(backStack = stack, onBack = ui::back) {
+                        entry<Route.Panel> { WalletPanel(it) }
                         entry<Route.Main> { MainPage() }
-                        entry<Route.Detail> { DetailPage(it.id) }
+                        entry<Route.Detail> { RequireAccess("numbers") { DetailPage(it.id) } }
                         entry<Route.Records> { RecordsPage(it.id) }
-                        entry<Route.Edit> { EditPage(it.id) }
+                        entry<Route.Edit> { RequireAccess("numbers", "activation") { EditPage(it.id) } }
                         entry<Route.Scan> { ScanPage() }
                         entry<Route.Logos> { LogoPage(it.iso, it.carrier) }
                         entry<Route.Theme> { ThemePage() }
@@ -123,10 +139,11 @@ class MainActivity : ComponentActivity() {
                         entry<Route.License> { LicensePage(it.thirdParty) }
                         entry<Route.Costs> { CostPage() }
                         entry<Route.Archive> { ArchivePage() }
-                        entry<Route.Backup> { BackupPage() }
+                        entry<Route.Backup> { RequireAccess("export", "activation", "numbers") { BackupPage() } }
                         entry<Route.Devices> { DevicesPage() }
                         entry<Route.DeviceSettings> { DevicesPage(it.key) }
                         entry<Route.Batch> { BatchPage(it.first) }
+                    }
                     }
                 }
             }

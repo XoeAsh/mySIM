@@ -57,7 +57,7 @@ enum class RateUnit(private val key: String, val perYear: Long) {
 }
 
 @Serializable
-enum class Kind(private val key: String) { RENEW("续期"), KEEP("保号（历史）"), DELAY("续期（历史）"), TOPUP("充值"), OTHER("其他支出");
+enum class Kind(private val key: String) { RENEW("续期"), KEEP("保号（历史）"), DELAY("续期（历史）"), TOPUP("充值"), OTHER("其他支出"), SPEND("消费"), ADJUST("余额校准");
     val label get() = tr(key)
 }
 
@@ -80,7 +80,7 @@ data class Record(
     val initializedBalance: Boolean = false,
 ) {
     val isRecharge get() = debit.startsWith('-')
-    val title get() = if (isRecharge) tr("充值保号") else kind.label
+    val title get() = if (kind == Kind.RENEW && isRecharge) tr("充值保号") else kind.label
     val balanceChange get() = when {
         isRecharge -> "+" + debit.drop(1)
         debit != "0" -> "−$debit"
@@ -131,6 +131,18 @@ data class Card(
     val records: List<Record> = emptyList(),
     val keepMethod: String = "",
     val archived: Day? = null,
+    val tags: String = "",
+    val accounts: String = "",
+    val storage: String = "",
+    val planExpiry: Day? = null,
+    val remind: Boolean = true,
+    val planRemind: Boolean = true,
+    val monitor: Boolean = true,
+    val pinned: Boolean = false,
+    val position: Int = 0,
+    val modified: Long = 0L,
+    val profileActive: Boolean? = null,
+    val checkedOn: Day? = null,
 ) {
     val title: String
         get() = carrier.ifEmpty { tr("未知运营商") }.let { if (name.isEmpty()) it else "$it（$name）" }
@@ -141,6 +153,8 @@ data class Card(
         mcc.isBlank() && mnc.isBlank() -> ""
         else -> "${mcc.ifBlank { "—" }} / ${mnc.ifBlank { "—" }}"
     }
+    fun lastRead() = checkedOn?.let { (if (profileActive==true) tr("已启用") else tr("未启用"))+" · "+it }.orEmpty()
+
     fun validNetworkIds() = (carrierId.isEmpty() || (carrierId.all { it in '0'..'9' } && carrierId.toIntOrNull() != null)) &&
         (mcc.isEmpty() || mcc.matches(Regex("[0-9]{3}"))) &&
         (mnc.isEmpty() || mnc.matches(Regex("[0-9]{2,3}")))
@@ -243,7 +257,7 @@ data class Card(
         val q = query.trim()
         if (q.isEmpty()) return true
         val digits = q.filter { it.isDigit() }
-        return listOf(name, carrier, note, keepMethod, "$dial$number", "$dial $number", Dial.country(iso), iccid, eid, imei, carrierId, mcc, mnc, mcc + mnc, plan)
+        return listOf(name, carrier, note, tags, accounts, storage, keepMethod, "$dial$number", "$dial $number", Dial.country(iso), iccid, eid, imei, carrierId, mcc, mnc, mcc + mnc, plan)
             .plus(records.map { it.note }).any { it.contains(q, true) } ||
             (digits.length >= 3 && q.all { it.isDigit() || it in "+ -()" } && (dial + number).filter { it.isDigit() }.contains(digits))
     }

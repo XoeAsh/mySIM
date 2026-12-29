@@ -56,7 +56,12 @@ object Images {
         return Base64.encodeToString(data, Base64.NO_WRAP)
     }
 
-    fun logo(data: String): Bitmap? = if (data.isEmpty()) null else runCatching { decode(Base64.decode(data, Base64.NO_WRAP), 512) }.getOrNull()
+    private val logos = object : android.util.LruCache<String, Bitmap>(4 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap) = value.byteCount + key.length * 2
+    }
+    fun logo(data: String): Bitmap? = if (data.isEmpty()) null else logos.get(data) ?: runCatching {
+        decode(Base64.decode(data, Base64.NO_WRAP), 512).also { logos.put(data, it) }
+    }.getOrNull()
 
     fun qr(text: String): Bitmap {
         val bits = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 768, 768)
@@ -80,6 +85,21 @@ object Images {
             val px = IntArray(img.width * img.height).also { img.getPixels(it, 0, img.width, 0, 0, img.width, img.height) }
             return requireNotNull(imei(RGBLuminanceSource(img.width, img.height, px))) { tr("未识别到有效 IMEI") }
         } finally { img.recycle() }
+    }
+
+    fun activationList(bytes: ByteArray): List<Activation> {
+        val image = decode(bytes, 2560)
+        return try {
+            val w=image.width
+            val h=image.height
+            val pixels=IntArray(w*h)
+            image.getPixels(pixels,0,w,0,0,w,h)
+            val source=RGBLuminanceSource(w,h,pixels)
+            val input=BinaryBitmap(HybridBinarizer(source))
+            val codes=runCatching { com.google.zxing.multi.qrcode.QRCodeMultiReader().decodeMultiple(input,
+                mapOf(DecodeHintType.TRY_HARDER to true)).map { it.text } }.getOrDefault(emptyList())
+            (codes+listOfNotNull(scan(source))).mapNotNull { runCatching { Activation.parse(it) }.getOrNull() }.distinct()
+        } finally { image.recycle() }
     }
 
     fun activation(bytes: ByteArray): Activation {

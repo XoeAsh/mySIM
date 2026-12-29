@@ -105,7 +105,17 @@ fun DetailPage(id: String) {
             }
             Group(tr("卡片资料")) {
                 Info(tr("当前余额"), c.balanceLabel)
+                c.availableCycles?.takeIf { c.archived==null }?.let { count ->
+                    Info(tr("可续期次数"), if (count == 0L) tr("余额不足") else tr("{0} 次",count))
+                    if (count>0) Info(tr("预计可维持至"),remember(c,today){c.forecast(today)}?.toString())
+                }
                 Info(tr("套餐信息"), c.plan)
+                Info(tr("套餐到期日"), c.planExpiry?.toString())
+                Info(tr("标签"), c.tags.tokens().joinToString(" · "))
+                Info(tr("绑定服务"), c.accounts)
+                if (c.type == PHYSICAL) Info(tr("存放位置"),c.storage)
+                if (c.archived == null) Info(tr("最近读卡状态"),c.lastRead())
+                if (c.archived == null) Info(tr("下次提醒"),c.nextNotice(Repo.today)?.toString())
                 Info(tr("持有日期"), tr("{0} · 已持有 {1} 天", c.start, c.held(today)))
                 Info(tr("国家或地区"), Dial.country(c.iso))
                 if (c.archived == null) {
@@ -130,7 +140,19 @@ fun DetailPage(id: String) {
                 Info(tr("每期费用"), "${c.fee} ${c.currency}")
                 if (c.archived != null) Info(tr("归档日期"), c.archived.toString())
             }
+            Repo.library.operators.singleOrNull { op ->
+                (op.name.equals(c.carrier, true) || op.alias.tokens().any { it.equals(c.carrier, true) }) &&
+                    (op.region.isBlank() || c.iso.isBlank() || op.region == c.iso)
+            }?.let { op ->
+                val fields = listOf(tr("官方网站") to op.website, tr("查询余额方式") to op.query,
+                    tr("充值地址") to op.recharge, tr("客服电话") to op.support, tr("官方应用包名") to op.appId)
+                    .filter { it.second.isNotBlank() }
+                if (fields.isNotEmpty()) Group(tr("运营商预设")) {
+                    fields.forEach { (label, text) -> CopyInfo(label, text) }
+                }
+            }
             Group(tr("高级信息")) {
+                if (c.archived == null) CodesEntry(c)
                 CopyInfo("Carrier ID", c.carrierId)
                 CopyInfo("MCC / MNC", c.networkCode)
                 CopyInfo("ICCID", c.iccid)
@@ -141,7 +163,12 @@ fun DetailPage(id: String) {
                 ArrowPreference(title = tr("流水记录"), summary = tr("共 {0} 条", c.records.size),
                     onClick = { ui.open(Route.Records(c.id)) })
             }
-            if (c.type == ESIM && c.hasActivation) Group(tr("eSIM 激活信息")) {
+            if (c.type == ESIM && c.hasActivation && !Protection.allowed("activation")) {
+                val host = androidx.activity.compose.LocalActivity.current as MainActivity
+                Group { ArrowPreference(title = tr("查看激活信息"), onClick = {
+                    host.verification.ask { Protection.passed = Protection.passed + "activation" }
+                }) }
+            } else if (c.type == ESIM && c.hasActivation) Group(tr("eSIM 激活信息")) {
                 Info(tr("SM-DP+ 地址"), c.host)
                 if (reveal) { Info(tr("激活码"), c.token); Info("OID", c.oid); Info(tr("确认码"), c.confirmation) }
                 SwitchPreference(checked = reveal, onCheckedChange = { reveal = it }, title = tr("显示激活码和确认码"))
@@ -155,7 +182,7 @@ fun DetailPage(id: String) {
     val restore = if (archive && c.archived != null) Devices.book.restore(c) else null
     Confirm(archive, if (restore != null) tr("恢复卡片？") else tr("归档卡片？"),
         when {
-            restore == null -> tr("保留卡片和流水，暂停提醒。归档时的 EID 和 IMEI 将固定保存，不再跟随设备变更。")
+            restore == null -> c.serviceWarning + tr("保留卡片和流水，暂停提醒。归档时的 EID 和 IMEI 将固定保存，不再跟随设备变更。")
             restore.needsSetup -> tr("原设备不存在或绑定已变更。恢复时将清空本卡的设备编号，请重新选择设备。卡片和流水会保留。")
             else -> tr("恢复后将按全局设置提醒到期，有效卡片将纳入持有成本统计。")
         },
@@ -171,7 +198,7 @@ fun DetailPage(id: String) {
         save(it, tr("已续期至 {0}", it.expiry)) { renew = false }
     }
     UsageSheet(usage, c, { usage = false }) { save(it, tr("已更新")) { usage = false } }
-    Confirm(delete, tr("删除卡片？"), tr("本机记录、流水和对应提醒都会被移除，无法恢复。"), tr("删除"), { delete = false }) {
+    Confirm(delete, tr("删除卡片？"), c.serviceWarning + tr("卡片及流水将移入回收站，保留 30 天。"), tr("删除"), { delete = false }) {
         Repo.remove(c.id) { ok -> if (ok) { ui.home(); ui.toast(tr("已删除")) } else ui.toast(tr("删除失败")) }
     }
     OverlayDialog(show = qr, title = tr("eSIM 激活二维码"),
@@ -187,7 +214,7 @@ fun DetailPage(id: String) {
 }
 
 @Composable
-private fun CopyInfo(label: String, value: String, missing: String = tr("未填写")) {
+internal fun CopyInfo(label: String, value: String, missing: String = tr("未填写")) {
     val ui = LocalUi.current
     val context = LocalContext.current
     if (value.isBlank()) {
@@ -232,7 +259,7 @@ private fun NumberCard(c: Card, today: LocalDate) {
 
 /** 先展示本次变动，4 秒内再次点按才保存。 */
 @Composable
-private fun QuickRenew(c: Card, expiry: LocalDate, onSave: (Card) -> Unit) {
+internal fun QuickRenew(c: Card, expiry: LocalDate, onSave: (Card) -> Unit) {
     val ui = LocalUi.current
     val haptic = LocalHapticFeedback.current
     var pending by remember(c) { mutableStateOf<Card?>(null) }
@@ -338,15 +365,26 @@ private fun RenewSheet(show: Boolean, c: Card, expiry: LocalDate, onDismiss: () 
     }
 
 @Composable
-private fun UsageSheet(show: Boolean, c: Card, onDismiss: () -> Unit, onSave: (Card) -> Unit) = Sheet(show, tr("更新余额"), onDismiss) {
-    val ui = LocalUi.current
-    var balance by remember { mutableStateOf(c.balance) }
-    Field(tr("余额 · {0}", c.currency), balance, 14, sheetField, KeyboardType.Decimal) { balance = it }
-    if (c.expiry != null) Hint(tr("快速续期自动扣除每期费用，普通续期可填写正数扣款或负数充值保号。"))
-    if (c.records.any { it.debitApplied }) Hint(tr("保存后以此余额为准，删除之前的流水将不再改变余额。"))
-    Buttons(tr("取消"), tr("保存"), onDismiss) {
-        try {
-            onSave(c.updateBalance(balance, Repo.today))
-        } catch (e: IllegalArgumentException) { ui.toast(e.message ?: tr("请检查输入")) }
+internal fun UsageSheet(show: Boolean, c: Card, onDismiss: () -> Unit, onSave: (Card) -> Unit) {
+    if (!show) return
+    Sheet(true, tr("更新余额"), onDismiss) {
+        val ui = LocalUi.current
+        val kinds=listOf(Kind.TOPUP,Kind.SPEND,Kind.ADJUST)
+        var kind by remember { mutableStateOf(Kind.TOPUP) }
+        var value by remember { mutableStateOf("") }
+        var date by remember { mutableStateOf(Repo.today) }
+        var memo by remember { mutableStateOf("") }
+        Choice(tr("操作"),kinds.map { it.label },kinds.indexOf(kind)) {
+            kind=kinds[it]; value=if(kind==Kind.ADJUST) c.balance else ""
+        }
+        DateRow(tr("流水日期"),date) { date=it }
+        Field(tr("金额 · {0}",c.currency),value,14,sheetField,KeyboardType.Decimal) { value=it }
+        Field(tr("备注 · 可空"),memo,400,sheetField) { memo=it }
+        val preview=runCatching { c.transact(kind,value,date,memo) }
+        Hint(c.balanceLabel+" → "+(preview.getOrNull()?.balanceLabel ?: "—"))
+        if(kind==Kind.ADJUST) Hint(tr("保存后以此余额为准，删除之前的流水将不再改变余额。"))
+        Buttons(tr("取消"),tr("保存"),onDismiss,!Repo.writing && date<=Repo.today) {
+            preview.onSuccess(onSave).onFailure { ui.toast(it.message ?: tr("请检查输入")) }
+        }
     }
 }

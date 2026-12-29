@@ -1,0 +1,5 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/summary_row" style="@style/WidgetRow">
+    <TextView android:id="@+id/summary_name" style="@style/WidgetLeft"/>
+    <TextView android:id="@+id/summary_status" style="@style/WidgetRight"/>
+</LinearLayout>

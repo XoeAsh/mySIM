@@ -136,29 +136,32 @@ private val filters get() = listOf(tr("全部"), tr("待办"), tr("已过期"), 
 @Composable
 private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
     val ui = LocalUi.current
+    val activity = androidx.activity.compose.LocalActivity.current as MainActivity
+    var custom by remember { mutableStateOf(HomeFilter()) }
+    var filtering by remember { mutableStateOf(false) }
+    if (filtering) FilterSheet(custom,{ filtering=false }) { custom=it; filtering=false }
     var menu by remember { mutableStateOf<Card?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableIntStateOf(0) }
-    val cards = remember(Repo.cards) { Repo.cards.filter { it.archived == null } }; val today = Repo.today; val show = Settings.showNumbers
-    val shown = remember(cards, today, query, filter, Language.option, Devices.book) { cards.filter {
+    val cards = remember(Repo.cards) { Repo.cards.filter { it.archived == null } }; val today = Repo.today; val show = Settings.showNumbers && Protection.allowed("numbers")
+    val shown = remember(cards, today, query, filter, Language.option, Devices.book, custom, Options.value.sort) { cards.filter {
+        custom.accept(it, Devices.book) &&
         (it.matches(query) || Devices.book.name(it).contains(query.trim(), true) ||
             Devices.book.carrier(it)?.label?.contains(query.trim(), true) == true) && when (filter) { 1 -> it.dueWithin(today, 30); 2 -> it.expired(today); 3 -> it.type == ESIM; 4 -> it.type == PHYSICAL; else -> true }
-    }.sortedWith(Card.displayOrder) }
+    }.sortedWith(homeOrder(Options.value.sort)) }
 
-    val target = menu
-    Sheet(target != null, target?.listTitle().orEmpty(), { menu = null }) {
-        if (target != null) {
-            ArrowPreference(title = tr("编辑"), onClick = { menu = null; ui.open(Route.Edit(target.id)) })
-            ArrowPreference(title = tr("批量管理"), onClick = { menu = null; ui.open(Route.Batch(target.id)) })
-        }
-    }
+    menu?.let { target -> CardMenu(target) { menu=null } }
 
     ListPage(tr("我的卡包"), outer = padding, actions = { behavior ->
         // 展开时与大标题齐平，折叠时随标题移到顶栏一行
         BarButton(
             if (show) MiuixIcons.Symbol.Show else MiuixIcons.Symbol.Hide, if (show) tr("隐藏号码") else tr("显示号码"),
             Modifier.offset { IntOffset(0, ((27.dp.toPx() + 24.sp.toPx()) * (1f - behavior.state.collapsedFraction)).roundToInt()) },
-        ) { Settings.showNumbers(!show) }
+        ) {
+            if (!show && !Protection.allowed("numbers")) activity.verification.ask {
+                Protection.passed = Protection.passed + "numbers"; Settings.showNumbers(true)
+            } else Settings.showNumbers(!show)
+        }
     }) {
         item("search") {
             val focus = LocalFocusManager.current
@@ -167,10 +170,11 @@ private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
         item("summary") {
             Group {
                 Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp)) {
-                    Metric(tr("持有"), cards.size) { query = ""; filter = 0 }
-                    Metric(tr("30 天内待办"), cards.count { it.dueWithin(today, 30) }) { query = ""; filter = 1 }
-                    Metric(tr("已过期"), cards.count { it.expired(today) }) { query = ""; filter = 2 }
+                    Metric(tr("持有"), cards.size) { query = ""; custom = HomeFilter(); filter = 0 }
+                    Metric(tr("30 天内待办"), cards.count { it.dueWithin(today, 30) }) { query = ""; custom = HomeFilter(); filter = 1 }
+                    Metric(tr("已过期"), cards.count { it.expired(today) }) { query = ""; custom = HomeFilter(); filter = 2 }
                 }
+                ValuePreference(tr("筛选与排序"),sorts[Options.value.sort]+if(custom!=HomeFilter()) " · "+tr("筛选中") else "") { filtering=true }
                 ArrowPreference(title = tr("持有成本"), onClick = onCost)
             }
             if (cards.any { it.isDemo }) Hint(tr("含预览示例，可在设置中移除"))
@@ -185,7 +189,7 @@ private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
         items(shown, key = { it.id }) { c ->
             MiuixCard(Modifier.animateItem().fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), pressFeedbackType = PressFeedbackType.Sink, showIndication = true, onClick = { ui.open(Route.Detail(c.id)) }, onLongPress = { menu = c }) {
                 BasicComponent(
-                    title = remember(c.carrier, c.name) { c.listTitle() },
+                    title = (if (c.pinned) "↑ " else "") + c.listTitle(),
                     insideMargin = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 12.dp),
                     startAction = { Logo(c.logo) },
                     endActions = {
@@ -193,6 +197,10 @@ private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
                             color = if (c.expired(today)) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary)
                     },
                 )
+                if (c.lowBalance || c.planExpiry?.let { it<=today.plusDays(7) }==true) {
+                    Text(listOfNotNull(tr("余额不足").takeIf { c.lowBalance }, c.planExpiry?.takeIf { it <= today.plusDays(7) }?.let { tr("套餐到期 {0}",it) }).joinToString(" · "),
+                        Modifier.padding(horizontal=16.dp).padding(bottom=6.dp),style=MiuixTheme.textStyles.footnote1,color=MiuixTheme.colorScheme.error)
+                }
                 val number = c.phone(show)
                 val device = Devices.book.name(c)
                 if (number.isNotEmpty() || device.isNotEmpty()) {

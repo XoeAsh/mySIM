@@ -105,7 +105,7 @@ internal fun matchSlots(rows: List<SimDetails>, imeis: Map<Int, String>) = rows.
 
 internal data class ProfileMatch(val card: Card, val samePhone: Boolean, val sameIccid: Boolean)
 
-private fun Card.phoneKey(): Pair<String, String>? {
+internal fun Card.phoneKey(): Pair<String, String>? {
     val raw = number.trim().replace(Regex("[ ()-]"), "")
     if (raw.isEmpty()) return null
     val international = when {

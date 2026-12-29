@@ -16,12 +16,18 @@ import java.time.ZonedDateTime
 /** 每天按设定时间检查一次最近的节点；使用非精确闹钟，不申请精确闹钟权限。 */
 class Reminder : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action !in ACTIONS) return
+        if (intent.action == SNOOZE) {
+            val tag = intent.getStringExtra("tag") ?: return
+            val mark = sent(context).getString(tag,null) ?: return
+            sent(context).edit().putString(tag,mark.substringBefore("|")+"|"+LocalDate.now().plusDays(1)).apply()
+            manager(context).cancel(tag,1)
+        } else if (intent.action !in ACTIONS) return
         val result = goAsync()
         Repo.refreshWhenReady { result.finish() }
     }
 
     companion object {
+        private const val SNOOZE = "mysim.SNOOZE"
         private const val CHANNEL = "due"
         private const val CHECK = "top.isld.mysim.CHECK"
         private val ACTIONS = setOf(CHECK, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
@@ -40,14 +46,23 @@ class Reminder : BroadcastReceiver() {
             return m.areNotificationsEnabled() && m.getNotificationChannel(CHANNEL).importance != NotificationManager.IMPORTANCE_NONE
         }
 
+        fun scheduled(c:Context) = sent(c).getString("!next",null)
+
         fun test(c: Context) = post(c, "test", null, tr("mySIM · 测试提醒"), tr("这是一条测试通知"))
 
         private fun post(c: Context, tag: String, card: String?, title: String, text: String) {
             val open = Intent(c, MainActivity::class.java).setData(Uri.parse("mysim:card/$tag")).putExtra(EXTRA_CARD, card)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            manager(c).notify(tag, 1, Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.notice).setContentTitle(title).setContentText(text)
-                .setVisibility(Notification.VISIBILITY_SECRET).setAutoCancel(true)
-                .setContentIntent(PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build())
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            val view = PendingIntent.getActivity(c, 0, open, flags)
+            val builder = Notification.Builder(c,CHANNEL).setSmallIcon(R.drawable.notice).setContentTitle(title).setContentText(text)
+                .setVisibility(Notification.VISIBILITY_SECRET).setAutoCancel(true).setContentIntent(view)
+            if (card != null) {
+                val later = Intent(c,Reminder::class.java).setAction(SNOOZE).setData(Uri.fromParts("mysim",tag,null)).putExtra("tag",tag)
+                builder.addAction(Notification.Action.Builder(null,tr("明天提醒"),PendingIntent.getBroadcast(c,0,later,flags)).build())
+                builder.addAction(Notification.Action.Builder(null,tr("查看详情"),view).build())
+            }
+            manager(c).notify(tag,1,builder.build())
         }
 
         fun refresh(c: Context) {
@@ -57,26 +72,26 @@ class Reminder : BroadcastReceiver() {
             val lead = Settings.lead
             val hour = Settings.hour
             val before = now.hour < hour
-            val check = if (before) today.minusDays(1) else today
             val prefs = sent(c)
-            val stale = prefs.all.keys.toMutableSet()
+            val stale = prefs.all.keys.filterNot { it=="!next" }.toMutableSet()
             var next: LocalDate? = null
             fun schedule(date: LocalDate) { if (next == null || date < next!!) next = date }
             if (allowed && lead >= 0) for (card in Repo.cards) {
-                val due = card.due ?: continue
-                if (due.date < today.minusDays(1)) continue
-                val tag = "${card.id}:${due.label}"
-                val mark = prefs.getString(tag, null)
-                val at = Milestone.of(due.date, lead, today)
-                if (at >= 0 && mark?.startsWith("${due.date}:") == true) stale.remove(tag)
-                if (at >= 0 && mark != "${due.date}:$at") {
-                    if (before) schedule(today) else {
-                        post(c, tag, card.id, tr("有卡片需要处理"), tr("{0} · 点按查看", Card.describe(due, today)))
-                        prefs.edit().putString(tag, "${due.date}:$at").apply()
-                        stale.remove(tag)
-                    }
+                for (notice in card.notices(today)) {
+                    val tag = "${card.id}:${notice.key}"
+                    val saved = prefs.getString(tag,null)
+                    val same = saved?.substringBefore(":")==notice.identity
+                    val snooze = if (same) saved?.substringAfter("|","")?.takeIf(String::isNotBlank)?.let(LocalDate::parse) else null
+                    val mark = notice.identity+":"+notice.current
+                    notice.next?.let(::schedule)
+                    if (same && (notice.current!=null || snooze!=null)) stale.remove(tag)
+                    if (snooze!=null && snooze>today) { schedule(snooze); continue }
+                    if ((notice.current==null || mark==saved) && snooze==null) continue
+                    if (before) { schedule(today); continue }
+                    post(c,tag,card.id,tr("有卡片需要处理"),notice.text)
+                    prefs.edit().putString(tag,mark).apply()
+                    stale.remove(tag)
                 }
-                Milestone.next(due.date, lead, check)?.let(::schedule)
             }
             for (tag in stale) {
                 manager(c).cancel(tag, 1)
@@ -85,6 +100,7 @@ class Reminder : BroadcastReceiver() {
             val alarms = c.getSystemService(AlarmManager::class.java)
             val pending = PendingIntent.getBroadcast(c, 0, Intent(c, Reminder::class.java).setAction(CHECK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val day = next
+            if (prefs.getString("!next",null)!=day?.toString()) prefs.edit().putString("!next",day?.toString()).apply()
             if (day == null) alarms.cancel(pending)
             else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, day.atTime(hour, 0).atZone(now.zone).toInstant().toEpochMilli(), pending)
         }

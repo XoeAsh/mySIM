@@ -99,7 +99,10 @@ private fun Draft.checked(book: DeviceBook): Card {
     require(c.records.none { it.date < c.start }) { tr("持有日期不能晚于已有流水") }
     if (c.host.isNotEmpty()) c.activation().code()
     require(c.imei.isEmpty() || validImei(c.imei)) { tr("IMEI 需为 15 位数字") }
-    return book.resolve(c).withEditedBalance(balance, Repo.today)
+    val resolved = book.resolve(c)
+    val changed = resolved.withEditedBalance(balance, Repo.today)
+    return if (Repo.find(c.id) != null && changed.balance != resolved.balance)
+        resolved.transact(Kind.ADJUST,balance,Repo.today,"") else changed
 }
 
 @Composable
@@ -116,6 +119,12 @@ fun EditPage(id: String) {
     val newId = rememberSaveable { java.util.UUID.randomUUID().toString() }
     val initial = remember { draftOf(original ?: Card(id = newId, type = PHYSICAL, start = Repo.today)) }
     var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf(initial) }
+    LaunchedEffect(ui.toolActivation) {
+        if (id.isBlank()) ui.toolActivation?.let { a ->
+            draft=draft.copy(card=draft.card.copy(type=ESIM,host=a.host,token=a.token,oid=a.oid,required=a.required))
+            ui.toolActivation=null
+        }
+    }
     val saved = Devices.book
     val book = remember(saved, draft.patch) { draft.patch?.apply(saved) ?: saved }
     val c = book.resolve(draft.card)
@@ -245,6 +254,10 @@ fun EditPage(id: String) {
         }
         item("basic") {
             Group(tr("卡片资料")) {
+                val presets = Repo.library.operators
+                if (presets.isNotEmpty()) Choice(tr("应用运营商预设"),listOf(tr("未选择"))+presets.map { it.name },0) { at ->
+                    presets.getOrNull(at-1)?.let { op -> edit { op.applyTo(this) }; autoLogo=false }
+                }
                 ArrowPreference(title = tr("运营商 Logo"), summary = if (c.logo.isEmpty()) tr("自动匹配；未匹配时显示应用图标") else tr("从预设库更换"), startAction = { Logo(c.logo) }, onClick = { ui.open(Route.Logos(c.iso, c.carrier)) })
                 if (c.logo.isNotEmpty()) ArrowPreference(title = tr("移除 Logo"), onClick = { autoLogo = false; edit { copy(logo = "") } })
                 DateRow(tr("持有日期"), c.start) { edit { copy(start = it) } }
@@ -266,6 +279,25 @@ fun EditPage(id: String) {
                 else tr("设备变更将在保存卡片时生效。重新选设备将取消本次设备变更。"))
             Field(tr("套餐信息 · 可空"), c.plan, 500, multiline = true) { edit { copy(plan = it) } }
             Field(tr("详细说明 · 可空"), c.note, 4000, multiline = true) { edit { copy(note = it) } }
+        }
+        item("organize") {
+            Group(tr("管理与提醒")) {
+                SwitchPreference(title=tr("此卡到期提醒"),checked=c.remind,onCheckedChange={ on -> edit { copy(remind=on) } })
+                SwitchPreference(title=tr("余额预警与续期预测"),checked=c.monitor,onCheckedChange={ on -> edit { copy(monitor=on) } })
+                SwitchPreference(title=tr("套餐单独到期"),checked=c.planExpiry!=null,onCheckedChange={ on ->
+                    edit { copy(planExpiry=if (on) Repo.today.plusMonths(1) else null) }
+                })
+                c.planExpiry?.let { day ->
+                    DateRow(tr("套餐到期日"),day) { date -> edit { copy(planExpiry=date) } }
+                    SwitchPreference(title=tr("套餐提醒"),checked=c.planRemind,onCheckedChange={ on -> edit { copy(planRemind=on) } })
+                }
+            }
+            Field(tr("标签 · 用逗号分隔"),c.tags,400) { edit { copy(tags=it) } }
+            Field(tr("绑定服务与账户别名 · 每行一项"),c.accounts,4000,multiline=true) { edit { copy(accounts=it) } }
+            if (c.type==PHYSICAL) Field(tr("存放位置"),c.storage,120) { edit { copy(storage=it) } }
+            if (Options.value.sort==5) Field(tr("排序编号 · 小的在前"),if(c.position==0) "" else c.position.toString(),8,type=KeyboardType.Number) {
+                edit { copy(position=it.filter(Char::isDigit).toIntOrNull() ?: 0) }
+            }
         }
         item("advanced") {
             Group {
