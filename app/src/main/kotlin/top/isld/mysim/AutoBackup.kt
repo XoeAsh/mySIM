@@ -25,28 +25,52 @@ class ScheduledBackup : BroadcastReceiver() {
     }
 }
 
+internal fun nextBackup(now:LocalDateTime, period:Int):LocalDateTime = when(period) {
+    1 -> now.plusDays(1)
+    2 -> now.plusWeeks(1)
+    3 -> now.plusMonths(1)
+    else -> error("Unknown backup period")
+}
+
 internal object AutoBackup {
     private val lock = Mutex()
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private val prefs get() = Settings.prefs
     var busy by mutableStateOf(false)
     var status by mutableStateOf("")
+    var nextAt by mutableLongStateOf(0L)
+        private set
+    var lastSuccess by mutableStateOf("")
+        private set
     private const val secret = "auto-secret"
     val directory get() = prefs.getString("auto-dir",null)
     fun interval() = prefs.getInt("auto-period",0)
     fun password(value: String) {
         prefs.edit().putString(secret,LocalSecrets.seal(secret,value)).apply()
     }
-    fun schedule(restart: Boolean = false) {
+    fun schedule(restart: Boolean = false, retry: Boolean = false) {
+        if (lastSuccess.isBlank()) {
+            val previous = prefs.getString("auto-status","").orEmpty()
+            lastSuccess = prefs.getString("auto-success",null) ?: previous.takeIf {
+                runCatching { LocalDateTime.parse(it) }.isSuccess
+            }.orEmpty()
+            if (lastSuccess.isNotBlank()) prefs.edit().putString("auto-success",lastSuccess).apply()
+        }
         val c = Repo.context
         val am = c.getSystemService(AlarmManager::class.java)
         val pi = PendingIntent.getBroadcast(c,600,Intent(c,ScheduledBackup::class.java),PendingIntent.FLAG_IMMUTABLE)
         val period = interval()
-        if (period == 0 || directory == null) { am.cancel(pi); return }
+        if (period == 0 || directory == null) {
+            am.cancel(pi)
+            nextAt = 0
+            prefs.edit().remove("auto-next").apply()
+            return
+        }
         val now = LocalDateTime.now()
-        val next = when(period) { 1 -> now.plusDays(1); 2 -> now.plusWeeks(1); else -> now.plusMonths(1) }
+        val next = (if (retry) now.plusHours(1) else nextBackup(now,period))
             .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val due = if (restart) next else prefs.getLong("auto-next",next)
+        nextAt = due
         prefs.edit().putLong("auto-next",due).apply()
         am.set(AlarmManager.RTC,due,pi)
     }
@@ -91,6 +115,8 @@ internal object AutoBackup {
                     prefs.getString(secret, null) != sealed
                 prefs.edit().putBoolean("auto-dirty", changed).apply()
                 Settings.backedUp("$time · " + tr("自动加密备份"), changed)
+                lastSuccess = time
+                prefs.edit().putString("auto-success",time).apply()
                 status = time
                 ok = true
             } catch (_: Exception) {
@@ -99,10 +125,23 @@ internal object AutoBackup {
                 if (status.isNotEmpty()) prefs.edit().putString("auto-status",status).apply()
                 busy=false
                 lock.unlock()
-                runCatching { schedule(true) }
+                runCatching { schedule(true,retry=!ok) }
                 done(ok)
             }
         }
+    }
+}
+
+@Composable
+internal fun RequireBackupAccess(content: @Composable () -> Unit) {
+    val activity = androidx.activity.compose.LocalActivity.current as MainActivity
+    val missing = listOf("activation","numbers").filterNot(Protection::allowed)
+    val state = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    if (missing.isEmpty()) state.SaveableStateProvider("auto") { content() }
+    else Group {
+        ArrowPreference(title=tr("自动加密备份"),summary=tr("验证身份"),onClick={
+            activity.verification.ask { Protection.passed = Protection.passed + missing }
+        })
     }
 }
 
@@ -120,6 +159,10 @@ internal fun AutoBackupSettings() {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri!=null) runCatching {
             context.contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            if (dir != uri.toString()) {
+                AutoBackup.status = ""
+                prefs.edit().remove("auto-status").apply()
+            }
             prefs.edit().putString("auto-dir",uri.toString()).apply()
             dir=uri.toString()
             Settings.changed()
@@ -138,8 +181,14 @@ internal fun AutoBackupSettings() {
             keep=counts[it]; prefs.edit().putInt("auto-keep",keep).apply()
         }
         SwitchPreference(checked=changes,onCheckedChange={ changes=it; prefs.edit().putBoolean("auto-changes",it).apply() },title=tr("仅在资料变更后备份"))
+        Info(tr("上次自动备份成功"),AutoBackup.lastSuccess.replace('T',' ').ifBlank { tr("暂无") })
+        if (period!=0 && AutoBackup.nextAt>0L) {
+            val next=java.time.Instant.ofEpochMilli(AutoBackup.nextAt).atZone(ZoneId.systemDefault())
+            Info(tr("下次计划检查"),next.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")))
+        }
         ArrowPreference(title=tr("立即备份"),enabled=dir!=null && configured && !AutoBackup.busy,
-            summary=if (AutoBackup.busy) tr("处理中…") else AutoBackup.status.ifBlank { prefs.getString("auto-status","").orEmpty() },
+            summary=if (AutoBackup.busy) tr("处理中…") else AutoBackup.status.ifBlank { prefs.getString("auto-status","").orEmpty() }
+                .takeUnless { it == AutoBackup.lastSuccess },
             onClick={ AutoBackup.run(true) { ui.toast(if(it) tr("备份已校验") else tr("备份失败")) } })
     }
     Hint(tr("自动备份包含激活资料。密码由本机密钥加密保存，换机恢复仍需原密码。系统省电可能延后执行。"))

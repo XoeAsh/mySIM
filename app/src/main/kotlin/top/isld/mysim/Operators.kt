@@ -31,7 +31,7 @@ internal fun OperatorPage() {
             Group { ArrowPreference(title=tr("新建运营商预设"),onClick={editor=Operator(name=query.take(80))}) }
         }
         items(presets.filter { listOf(it.name,it.alias,it.network,it.region).any { s->s.contains(query,true) } }) { op ->
-            Group { ArrowPreference(title=op.name,summary=listOf(op.network,op.method,op.updated).filter(String::isNotBlank).joinToString(" · "),
+            Group { ArrowPreference(title=op.name,summary=listOf(Dial.country(op.region),op.network,op.method,op.updated).filter(String::isNotBlank).joinToString(" · "),
                 startAction={Logo(op.logo)},onClick={editor=op}) }
         }
         item { Hint(tr("内置图标库 · 点按创建可编辑预设")) }
@@ -57,6 +57,7 @@ internal fun OperatorPage() {
     }
     Sheet(true,tr("运营商预设"),{editor=null}) {
         ArrowPreference(title=tr("从相册选择 Logo"),startAction={Logo(seed.logo)},onClick={image.launch(arrayOf("image/*"))})
+        Info(tr("资料更新时间"),seed.updated)
         Field(tr("运营商"),seed.name,80) {editor=seed.copy(name=it)}
         Field(tr("别名"),seed.alias,160) {editor=seed.copy(alias=it)}
         Field(tr("地区代码 · 如 HK"),seed.region,2) {editor=seed.copy(region=it.uppercase())}

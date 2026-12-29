@@ -46,6 +46,7 @@ class Reminder : BroadcastReceiver() {
             return m.areNotificationsEnabled() && m.getNotificationChannel(CHANNEL).importance != NotificationManager.IMPORTANCE_NONE
         }
 
+        internal fun last(c:Context, tag:String) = sent(c).getString(tag,null)
         fun scheduled(c:Context) = sent(c).getString("!next",null)
 
         fun test(c: Context) = post(c, "test", null, tr("mySIM · 测试提醒"), tr("这是一条测试通知"))
@@ -79,17 +80,13 @@ class Reminder : BroadcastReceiver() {
             if (allowed && lead >= 0) for (card in Repo.cards) {
                 for (notice in card.notices(today)) {
                     val tag = "${card.id}:${notice.key}"
-                    val saved = prefs.getString(tag,null)
-                    val same = saved?.substringBefore(":")==notice.identity
-                    val snooze = if (same) saved?.substringAfter("|","")?.takeIf(String::isNotBlank)?.let(LocalDate::parse) else null
-                    val mark = notice.identity+":"+notice.current
-                    notice.next?.let(::schedule)
-                    if (same && (notice.current!=null || snooze!=null)) stale.remove(tag)
-                    if (snooze!=null && snooze>today) { schedule(snooze); continue }
-                    if ((notice.current==null || mark==saved) && snooze==null) continue
-                    if (before) { schedule(today); continue }
-                    post(c,tag,card.id,tr("有卡片需要处理"),notice.text)
-                    prefs.edit().putString(tag,mark).apply()
+                    val action = notice.dispatch(today, before, last(c,tag))
+                    action.date?.let(::schedule)
+                    if (action.keep) stale.remove(tag)
+                    if (!action.send) continue
+                    val title = if ("app" in Protection.rules) tr("有卡片需要处理") else card.listTitle()
+                    post(c,tag,card.id,title,notice.text)
+                    prefs.edit().putString(tag,action.mark).apply()
                     stale.remove(tag)
                 }
             }
@@ -101,8 +98,12 @@ class Reminder : BroadcastReceiver() {
             val pending = PendingIntent.getBroadcast(c, 0, Intent(c, Reminder::class.java).setAction(CHECK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val day = next
             if (prefs.getString("!next",null)!=day?.toString()) prefs.edit().putString("!next",day?.toString()).apply()
-            if (day == null) alarms.cancel(pending)
-            else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, day.atTime(hour, 0).atZone(now.zone).toInstant().toEpochMilli(), pending)
+            val cleanup = Repo.library.trash.minOfOrNull { it.day.plusDays(30) }?.takeIf { it > today }
+            val wake = listOfNotNull(day,cleanup).minOrNull()
+            if (wake == null) alarms.cancel(pending)
+            else if (wake == day) alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,
+                wake.atTime(hour, 0).atZone(now.zone).toInstant().toEpochMilli(), pending)
+            else alarms.set(AlarmManager.RTC,wake.atStartOfDay(now.zone).toInstant().toEpochMilli(),pending)
         }
     }
 }

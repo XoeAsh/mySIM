@@ -37,6 +37,9 @@ internal data class Library(val operators: List<Operator> = emptyList(), val tra
 }
 
 internal fun String.tokens() = split(',', '，', '、', '\n', ';', '；').map { it.trim() }.filter { it.isNotBlank() }.distinct()
+// 兼容早期每行一条自由文本。只在第一个竖线处区分服务与备注。
+internal val Card.services get() = accounts.lineSequence().map(String::trim).filter(String::isNotBlank)
+    .map { it.substringBefore('|').trim() to it.substringAfter('|', "").trim() }.toList()
 internal val Card.serviceWarning get() = if (accounts.isBlank()) "" else tr("请先检查绑定服务：{0}", accounts.take(180)) + "\n"
 internal val Card.availableCycles: Long? get() =
     if (!monitor || expiry == null || balance.isBlank() || fee.toBigDecimal().signum() == 0) null
@@ -64,7 +67,7 @@ internal fun Card.transact(kind: Kind, raw: String, date: Day, memo: String): Ca
         val next = updateBalance(raw, date)
         require(next.balance != balance) { tr("余额没有变化") }
         val change = "${balance.ifBlank { "—" }} → ${next.balance.ifBlank { "—" }} $currency"
-        return next.copy(records = next.records + Record(kind = kind, date = date, note = listOf(change, note).filter { it.isNotEmpty() }.joinToString(" · ")))
+        return next.copy(records = next.records + Record(kind = kind, date = date, note = note, adjustment = change))
     }
     require(kind == Kind.TOPUP || kind == Kind.SPEND)
     val value = Card.amount(raw)
@@ -74,12 +77,15 @@ internal fun Card.transact(kind: Kind, raw: String, date: Day, memo: String): Ca
     return copy(balance = balanceAfter(debit), records = records + entry, usageDate = maxOf(usageDate ?: date, date))
 }
 
+@Serializable
 internal data class HomeFilter(
     val region: String = "", val carrier: String = "", val device: String = "", val medium: String = "",
-    val tag: String = "", val unbound: Boolean = false, val insufficient: Boolean = false,
+    val group: String = "", val service: String = "", val tag: String = "", val unbound: Boolean = false, val insufficient: Boolean = false,
 ) {
     fun accept(c: Card, book: DeviceBook) =
         (region.isEmpty() || region == c.iso) && (carrier.isEmpty() || carrier == c.carrier) &&
+        (group.isEmpty() || group == book.device(c)?.group) &&
+        (service.isEmpty() || c.services.any { it.first == service }) &&
         (device.isEmpty() || device == book.device(c)?.key) && (medium.isEmpty() || medium == book.carrier(c)?.key) &&
         (tag.isEmpty() || tag in c.tags.tokens()) && (!unbound || book.device(c) == null) && (!insufficient || c.lowBalance)
 }

@@ -37,7 +37,7 @@ fun RecordsPage(id: String) {
                 BasicComponent(
                     title = r.title + if (r.deposit) tr(" · 存入余额") else "",
                     summary = listOfNotNull(r.date.toString(), r.after?.let { tr("续至 {0}", it) },
-                        r.note.ifBlank { null }).joinToString(" · "),
+                        r.adjustment.ifBlank { null }, r.note.ifBlank { null }).joinToString(" · "),
                     endActions = {
                         val amount = r.balanceChange ?: r.amount.takeUnless { it == "0" }
                         if (amount != null) Text("$amount ${card.currency}", style = MiuixTheme.textStyles.body2,
@@ -86,6 +86,7 @@ fun RecordsPage(id: String) {
             if (record.amount != "0") Info(tr("历史金额"), "${record.amount} ${card.currency}")
             Info(tr("原到期日"), record.before?.toString())
             Info(tr("续期后到期日"), record.after?.toString())
+            Info(tr("余额校准"),record.adjustment)
             record.balanceChange?.let { Info(tr("余额变动"), "$it ${card.currency}") }
         }
         Field(tr("备注"), note, 500, sheetField) { note = it }

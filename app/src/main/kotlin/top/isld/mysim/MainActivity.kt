@@ -132,14 +132,14 @@ class MainActivity : ComponentActivity() {
                         entry<Route.Detail> { RequireAccess("numbers") { DetailPage(it.id) } }
                         entry<Route.Records> { RecordsPage(it.id) }
                         entry<Route.Edit> { RequireAccess("numbers", "activation") { EditPage(it.id) } }
-                        entry<Route.Scan> { ScanPage() }
+                        entry<Route.Scan> { RequireAccess("activation") { ScanPage() } }
                         entry<Route.Logos> { LogoPage(it.iso, it.carrier) }
                         entry<Route.Theme> { ThemePage() }
                         entry<Route.About> { AboutPage() }
                         entry<Route.License> { LicensePage(it.thirdParty) }
                         entry<Route.Costs> { CostPage() }
                         entry<Route.Archive> { ArchivePage() }
-                        entry<Route.Backup> { RequireAccess("export", "activation", "numbers") { BackupPage() } }
+                        entry<Route.Backup> { RequireAccess("export") { BackupPage() } }
                         entry<Route.Devices> { DevicesPage() }
                         entry<Route.DeviceSettings> { DevicesPage(it.key) }
                         entry<Route.Batch> { BatchPage(it.first) }

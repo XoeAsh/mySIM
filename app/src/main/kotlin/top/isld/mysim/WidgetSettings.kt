@@ -19,10 +19,12 @@ import kotlinx.serialization.Serializable
 @Serializable
 internal data class WidgetConfig(val mode:Int=0,val cardId:String="",val count:Int=3,val theme:Int=0,
     val visibility:Int=0,val size:Int=100,val opacity:Int=100,val radius:Int=18) {
+    fun valid() = mode in 0..3 && count in 3..5 && theme in 0..2 && visibility in 0..2 &&
+        size in listOf(85,100,115,130) && opacity in listOf(0,30,60,80,100) && radius in listOf(0,10,18,26,36)
     companion object {
         fun get(id:Int) = runCatching {
             JSON.decodeFromString<WidgetConfig>(Settings.prefs.getString("widget.$id",null) ?: Settings.prefs.getString("widget.0","{}")!!)
-        }.getOrDefault(WidgetConfig())
+        }.getOrNull()?.takeIf { it.valid() } ?: WidgetConfig()
     }
 }
 
@@ -55,8 +57,13 @@ internal fun WidgetSettings() {
                 Choice(tr("圆角"),corners.map { "$it dp" },corners.indexOf(config.radius)){config=config.copy(radius=corners[it])}
             }
             Hint(tr("默认设置用于未单独配置的组件。多卡列表请拉高组件，点击列表行打开对应卡片。"))
+            TextButton(tr("立即刷新全部小组件"),{
+                Repo.updateWidgets()
+                ui.toast(tr("已刷新"))
+            },sheetField.padding(horizontal=12.dp))
             TextButton(tr("保存并刷新"),{
                 Settings.prefs.edit().putString("widget.$id",JSON.encodeToString(WidgetConfig.serializer(),config)).apply()
+                if (id==0) Settings.changed()
                 Repo.updateWidgets()
                 ui.toast(tr("已刷新"))
             },sheetField.padding(horizontal=12.dp),enabled=config.mode!=1||cards.any{it.id==config.cardId},colors=ButtonDefaults.textButtonColorsPrimary())

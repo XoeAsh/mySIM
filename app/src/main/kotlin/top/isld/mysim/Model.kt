@@ -78,6 +78,7 @@ data class Record(
     /** 手动校准余额后，旧余额变动仅供查阅。 */
     val debitApplied: Boolean = false,
     val initializedBalance: Boolean = false,
+    val adjustment: String = "",
 ) {
     val isRecharge get() = debit.startsWith('-')
     val title get() = if (kind == Kind.RENEW && isRecharge) tr("充值保号") else kind.label

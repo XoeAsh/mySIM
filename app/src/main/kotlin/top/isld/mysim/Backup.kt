@@ -165,6 +165,7 @@ object Backup {
             ok(listOfNotNull(it.before, it.after).all { date -> date.year in years })
             ok(canonical(it.amount) && it.note.length <= 500 && it.date.year in years && (!it.deposit || it.kind == Kind.TOPUP))
             ok(!it.initializedBalance || it.isRecharge)
+            ok(it.adjustment.isEmpty() || it.kind == Kind.ADJUST && it.adjustment.length <= 80)
             if (it.kind == Kind.SPEND) ok(it.debit != "0" && !it.isRecharge)
             if (it.kind == Kind.TOPUP) ok(it.debit == "0" || it.isRecharge)
             ok(runCatching { Card.renewalAmount(it.debit) == it.debit }.getOrDefault(false) && (it.debit == "0" || it.kind in setOf(Kind.RENEW, Kind.TOPUP, Kind.SPEND) && it.amount == "0"))

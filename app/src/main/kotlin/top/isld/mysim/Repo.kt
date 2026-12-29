@@ -40,11 +40,11 @@ object Repo {
     private var readOnly = false
     private val loaded = kotlinx.coroutines.CompletableDeferred<Unit>()
     suspend fun awaitReady() = loaded.await()
-    fun refreshWhenReady(widgetsOnly: Boolean = false, done: () -> Unit) {
+    fun refreshWhenReady(widgetsOnly: Boolean = false, ids: IntArray? = null, done: () -> Unit) {
         scope.launch {
             try {
                 loaded.await()
-                if (widgetsOnly) updateWidgets() else refresh()
+                if (widgetsOnly) updateWidgets(ids) else refresh()
             } finally { done() }
         }
     }
@@ -129,19 +129,25 @@ object Repo {
         return Triple(good.map(devices::imported), bad, devices)
     }
 
+    private var lastWidgetState: List<Any>? = null
     fun refresh() {
         today = LocalDate.now()
-        updateWidgets()
+        val display = app.resources.configuration
+        val state = listOf(revision, today, Language.locale, display.uiMode, display.densityDpi)
+        if (ready && lastWidgetState != state) {
+            updateWidgets()
+            lastWidgetState = state
+        }
         if (canSync && !writing && library.fresh(today) != library) saveLibrary(library.fresh(today)) {}
         if (ready && !readOnly) {
             Reminder.refresh(app)
             if (broken.isEmpty()) CalendarSync.refresh(cards)
         }
     }
-    internal fun updateWidgets() {
+    internal fun updateWidgets(ids: IntArray? = null) {
         if (!ready) return
         try {
-            ExpiryWidget.refresh(app, cards, LocalDate.now())
+            ExpiryWidget.refresh(app, cards, LocalDate.now(), ids)
         } catch (e: RuntimeException) {
             // 桌面服务故障不能中断卡片保存、通知和日历同步。
             android.util.Log.w("ExpiryWidget", "Update failed: ${e.javaClass.simpleName}")
@@ -168,9 +174,9 @@ object Repo {
         val recovered = book.recoverDeleted(card, today)
         write(cards + recovered, done, data = library.copy(trash = library.trash - item))
     }
-    internal fun replace(state: WalletState, done: (Boolean) -> Unit) {
+    internal fun replace(state: WalletState, preferences: Preferences? = null, done: (Boolean) -> Unit) {
         if (!canSync) { done(false); return }
-        write(state.cards, done, state.devices, state.library, stamp = false)
+        write(state.cards, done, state.devices, state.library, stamp = false, preferences = preferences)
     }
     internal fun snapshot() = WalletState(cards, book, library.fresh(today))
     fun add(list: List<Card>, done: (Boolean) -> Unit) {
@@ -185,20 +191,12 @@ object Repo {
 
     internal fun updateDevices(devices: DeviceBook, done: (Boolean) -> Unit) {
         if (!canSync) { done(false); return }
-        val updated = cards.map { c ->
-            when {
-                c.archived != null -> c.detachDevice()
-                c.esimKey in book.carriers && c.esimKey !in devices.carriers ->
-                    if (c.type == ESIM) c.selectCarrier(null) else c.copy(eid = "", esimKey = "")
-                c.deviceKey in book.slots && c.deviceKey !in devices.slots -> c.selectSlot(null)
-                else -> c
-            }
-        }
+        val updated = cards.map { book.relink(it, devices) }
         write(updated, done, devices)
     }
 
     private fun write(requested: List<Card>, done: (Boolean) -> Unit, devices: DeviceBook = book,
-                      data: Library = library, stamp: Boolean = true) {
+                      data: Library = library, stamp: Boolean = true, preferences: Preferences? = null) {
         if (writing || readOnly || !ready) { done(false); return }
         val old = cards
         val index = old.associateBy { it.id }
@@ -228,7 +226,7 @@ object Repo {
                 library = fresh
                 revision++
                 Settings.changed()
-                refresh()
+                if (preferences!=null) Options.restore(preferences) else refresh()
             }
             done(saved)
         }

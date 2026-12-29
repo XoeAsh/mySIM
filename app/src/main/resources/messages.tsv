@@ -713,3 +713,38 @@ eSIM 二维码工具	eSIM QR 碼工具	eSIM QR tools
 默认设置用于未单独配置的组件。多卡列表请拉高组件，点击列表行打开对应卡片。	預設設定用於未單獨配置的組件。多卡列表請拉高組件，點擊列表行打開對應卡片。	Defaults apply to widgets without individual settings. Make the widget taller to show more rows. Tap a row to open that card.
 消费	消費	Expense
 余额校准	餘額校准	Balance adjustment
+PIN / PUK 与保密资料	PIN / PUK 與保密資料	PIN / PUK and private details
+SIM 卡序列号	SIM 卡序列號	SIM serial number
+上次自动备份成功	上次自動備份成功	Last successful automatic backup
+下次计划检查	下次計劃檢查	Next scheduled check
+仅同步启用状态（{0}）	僅同步啓用狀態（{0}）	Sync activation status only ({0})
+仅更新唯一匹配的未归档资料，不改变号码或设备绑定。	僅更新唯一匹配的未歸檔資料，不改變號碼或設備綁定。	Only uniquely matched active records are updated. Phone numbers and device links stay unchanged.
+历史记录可能对应已移除的卡，无法确认配置仍在载体内。	歷史記錄可能對應已移除的卡，無法確認配置仍在載體內。	Historical entries may be removed cards. They do not confirm a profile is still on this device.
+发行方为历史登记资料，实际运营商品牌可能不同。	發行方為歷史登記資料，實際運營商品牌可能不同。	Issuer names are historical registrations. The current carrier may differ.
+可留空。PIN 为 4 至 8 位数字，PUK 为 8 位数字。保密资料仅在此设备上保存。	可留空。PIN 為 4 至 8 位數字，PUK 為 8 位數字。保密資料僅在此設備上保存。	Optional. Use 4 to 8 digits for a PIN and 8 digits for a PUK. Private details stay on this device.
+套餐到期日不能早于持有日期	套餐到期日不能早於持有日期	Plan expiry cannot predate ownership
+将更新以下 {0} 张卡片	將更新以下 {0} 張卡片	The following {0} cards will change
+已使用自定义提醒节点，含到期当天	已使用自定義提醒節點，含到期當天	Custom reminder dates include the due date
+已启用（{0}）	已啓用（{0}）	Enabled ({0})
+已归档，恢复卡片后可修改。	已歸檔，恢復卡片後可修改。	Restore this archived card to edit it.
+已记录 {0} 张 · 最近读卡已启用 {1} 张	已記錄 {0} 張 · 最近讀卡已啓用 {1} 張	{0} saved · {1} enabled at last check
+所属设备	所屬設備	Device
+搜索号码、运营商、标签、绑定服务等	搜索號碼、運營商、標籤、綁定服務等	Search numbers, carriers, tags or linked services
+无法核对所选资料	無法核對所選資料	Unable to check selected records
+显示更多	顯示更多	Show more
+未启用的配置（{0}）	未啓用的配置（{0}）	Inactive profiles ({0})
+未核实启用状态	未覈實啓用狀態	Status unverified
+未设到期日，长期有效可忽略	未設到期日，長期有效可忽略	No expiry date. Ignore for permanent cards.
+每行填一项，例如 Google | 工作账户 | 备用号码。请勿填写密码。	每行填一項，例如 Google | 工作帳戶 | 備用號碼。請勿填寫密碼。	One entry per line, e.g. Google | Work | Backup number. Do not enter passwords.
+流水 {0} → {1} 条	流水 {0} → {1} 條	Transactions {0} → {1}
+添加已有标签	添加已有標籤	Add an existing tag
+登记发行方	登記發行方	Registered issuer
+离线名称来自 Android 运营商与 APN 表，可能包含历史名称和共享网络。	離線名稱來自 Android 運營商與 APN 表，可能包含歷史名稱和共享網絡。	Offline carrier and APN names from Android can include previous names and shared networks.
+立即刷新全部小组件	立即刷新全部小組件	Refresh all widgets now
+系统内有重复记录	系統內有重復記錄	Duplicate system records
+绑定服务（{0}）	綁定服務（{0}）	Linked services ({0})
+设备库包含在完整备份中。每个 IMEI 可绑定一个 EID。	設備庫包含在完整備份中。每個 IMEI 可綁定一個 EID。	Full backups include devices. Each IMEI can link to one EID.
+设备绑定变更	設備綁定變更	Device link changes
+资料更新时间	資料更新時間	Last updated
+跳过	跳過	Skip
+运营商账户备注	運營商帳戶備注	Carrier account notes

@@ -96,6 +96,7 @@ private fun Draft.checked(book: DeviceBook): Card {
     require(c.validNetworkIds()) { tr("Carrier ID 请填非负整数，MCC 为 3 位，MNC 为 2 或 3 位数字") }
     require(c.start <= Repo.today) { tr("持有日期不能晚于今天") }
     require(c.expiry == null || c.expiry >= c.start) { tr("到期日不能早于持有日期") }
+    require(c.planExpiry == null || c.planExpiry >= c.start) { tr("套餐到期日不能早于持有日期") }
     require(c.records.none { it.date < c.start }) { tr("持有日期不能晚于已有流水") }
     if (c.host.isNotEmpty()) c.activation().code()
     require(c.imei.isEmpty() || validImei(c.imei)) { tr("IMEI 需为 15 位数字") }
@@ -140,7 +141,10 @@ fun EditPage(id: String) {
         if (carrier.isNotEmpty()) delay(450)
         if (!canMatch()) return@LaunchedEffect
         val encoded = withContext(Dispatchers.IO) {
-            LogoIndex.bestMatch(presets, carrier, c.iso)?.let { assets.encodedLogo(it) }
+            Repo.library.operators.singleOrNull { op -> op.logo.isNotBlank() &&
+                (op.region.isBlank() || c.iso.isBlank() || op.region==c.iso) &&
+                (op.name.equals(carrier,true) || op.alias.tokens().any { it.equals(carrier,true) })
+            }?.logo ?: LogoIndex.bestMatch(presets, carrier, c.iso)?.let { assets.encodedLogo(it) }
         }
         if (canMatch() && draft.card.carrier.trim() == carrier && draft.card.iso == c.iso) {
             autoLogo = encoded != null
@@ -255,7 +259,7 @@ fun EditPage(id: String) {
         item("basic") {
             Group(tr("卡片资料")) {
                 val presets = Repo.library.operators
-                if (presets.isNotEmpty()) Choice(tr("应用运营商预设"),listOf(tr("未选择"))+presets.map { it.name },0) { at ->
+                if (presets.isNotEmpty()) Choice(tr("应用运营商预设"),listOf(tr("未选择"))+presets.map { listOf(it.name,it.region,it.network).filter(String::isNotBlank).joinToString(" · ") },0) { at ->
                     presets.getOrNull(at-1)?.let { op -> edit { op.applyTo(this) }; autoLogo=false }
                 }
                 ArrowPreference(title = tr("运营商 Logo"), summary = if (c.logo.isEmpty()) tr("自动匹配；未匹配时显示应用图标") else tr("从预设库更换"), startAction = { Logo(c.logo) }, onClick = { ui.open(Route.Logos(c.iso, c.carrier)) })
@@ -282,8 +286,8 @@ fun EditPage(id: String) {
         }
         item("organize") {
             Group(tr("管理与提醒")) {
-                SwitchPreference(title=tr("此卡到期提醒"),checked=c.remind,onCheckedChange={ on -> edit { copy(remind=on) } })
-                SwitchPreference(title=tr("余额预警与续期预测"),checked=c.monitor,onCheckedChange={ on -> edit { copy(monitor=on) } })
+                if(c.expiry!=null) SwitchPreference(title=tr("此卡到期提醒"),checked=c.remind,onCheckedChange={ on -> edit { copy(remind=on) } })
+                if(c.expiry!=null) SwitchPreference(title=tr("余额预警与续期预测"),checked=c.monitor,onCheckedChange={ on -> edit { copy(monitor=on) } })
                 SwitchPreference(title=tr("套餐单独到期"),checked=c.planExpiry!=null,onCheckedChange={ on ->
                     edit { copy(planExpiry=if (on) Repo.today.plusMonths(1) else null) }
                 })
@@ -293,9 +297,19 @@ fun EditPage(id: String) {
                 }
             }
             Field(tr("标签 · 用逗号分隔"),c.tags,400) { edit { copy(tags=it) } }
+            val knownTags = Repo.cards.flatMap { it.tags.tokens() }.distinct().filterNot { it in c.tags.tokens() }
+            if (knownTags.isNotEmpty()) Group {
+                Choice(tr("添加已有标签"),listOf(tr("未选择"))+knownTags,0) { i ->
+                    knownTags.getOrNull(i-1)?.let { t ->
+                        val combined = (c.tags.tokens()+t).joinToString(", ")
+                        if (combined.length<=400) edit { copy(tags=combined) }
+                    }
+                }
+            }
+            Hint(tr("每行填一项，例如 Google | 工作账户 | 备用号码。请勿填写密码。"))
             Field(tr("绑定服务与账户别名 · 每行一项"),c.accounts,4000,multiline=true) { edit { copy(accounts=it) } }
             if (c.type==PHYSICAL) Field(tr("存放位置"),c.storage,120) { edit { copy(storage=it) } }
-            if (Options.value.sort==5) Field(tr("排序编号 · 小的在前"),if(c.position==0) "" else c.position.toString(),8,type=KeyboardType.Number) {
+            Field(tr("排序编号 · 小的在前"),if(c.position==0) "" else c.position.toString(),8,type=KeyboardType.Number) {
                 edit { copy(position=it.filter(Char::isDigit).toIntOrNull() ?: 0) }
             }
         }
@@ -386,7 +400,12 @@ fun EditPage(id: String) {
                     val summary = buildList {
                         if (updates.isNotBlank()) add(updates)
                         addAll(plan.notes)
-                        if (plan.patch != null) add(tr("保存卡片后才会更新设备库和关联的未归档资料。"))
+                        if (plan.patch != null) {
+                            add(tr("保存卡片后才会更新设备库和关联的未归档资料。"))
+                            plan.patch.apply(saved)?.let { proposed ->
+                                addAll(saved.impact(proposed, Repo.cards.filterNot { it.id == c.id }))
+                            }
+                        }
                     }.joinToString("\n")
                     Text(summary, style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurface)
                 }

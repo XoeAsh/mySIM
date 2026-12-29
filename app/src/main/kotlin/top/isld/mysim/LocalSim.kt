@@ -22,7 +22,10 @@ internal data class Comparison(val row:SimDetails,val hits:List<ProfileMatch>,va
     val conflict = hits.size>1 || (card!=null && !hits.single().sameIccid && card.iccid.isNotBlank() && row.iccid.isNotBlank())
     val enabled get() = !conflict && card?.archived==null
     val base get() = card ?: blank
-    val diffs get() = differences(base,row.applyTo(base))
+    val diffs get() = differences(base,row.applyTo(base)).toMutableList().apply {
+        if (base.profileActive != null && base.profileActive != row.enabled)
+            add(tr("最近读卡状态") + " → " + if (row.enabled) tr("已启用") else tr("未启用"))
+    }
     val status get() = when {
         conflict -> tr("可能重复")
         card==null -> tr("未录入")
@@ -41,6 +44,11 @@ internal fun differences(from:Card,to:Card) = listOf(
 ).filter { it.second!=it.third && it.third.isNotBlank() }.map { (field,a,b)->"$field  ${a.ifEmpty { "—" }} → $b" }
 
 internal data class SimChanges(val state:WalletState,val lines:List<String>,val count:Int)
+
+internal fun statusUpdates(rows:List<Comparison>):List<Comparison> {
+    val counts=rows.flatMap { it.hits }.groupingBy { it.card.id }.eachCount()
+    return rows.filter { it.enabled && it.card != null && counts[it.card.id]==1 }
+}
 
 internal fun compareSims(selected:List<Comparison>,local:WalletState,flags:Set<Int>):SimChanges {
     var book=local.devices
@@ -66,16 +74,18 @@ internal fun compareSims(selected:List<Comparison>,local:WalletState,flags:Set<I
             mcc=if(all || 3 in flags) read.mcc else base.mcc,mnc=if(all || 3 in flags) read.mnc else base.mnc,
             carrierId=if(all || 3 in flags) read.carrierId else base.carrierId,
             profileActive=row.enabled,checkedOn=java.time.LocalDate.now(),modified=System.currentTimeMillis())
-        val final=if(row.type==PHYSICAL && !validImei(row.imei) && base.type==PHYSICAL) next.selectSlot(book.device(base)) else next
-        require(final.carrier.isNotEmpty() || final.number.isNotEmpty() || final.iccid.isNotEmpty()) { tr("资料缺少可识别字段") }
+        val final=if(setDevice && row.type==PHYSICAL && !validImei(row.imei) && base.type==PHYSICAL) next.selectSlot(book.device(base)) else next
+        require(item.card!=null || final.carrier.isNotEmpty() || final.number.isNotEmpty() || final.iccid.isNotEmpty()) { tr("资料缺少可识别字段") }
         cards[final.id]=final
         notes += listOf((if (all) tr("新增") else tr("更新"))+" · "+final.listTitle()) + differences(base,final)
+        notes += final.lastRead()
         notes += plan?.notes.orEmpty().filterNot { row.type==PHYSICAL && final.deviceKey.isNotEmpty() && row.imei.isEmpty() }
     }
     val resolved=cards.values.map { book.resolve(it) }
     val related=resolved.filter { it.id !in touched && it!=cards[it.id] }
     if(related.isNotEmpty()) notes += tr("同步更新关联卡片：{0}",related.joinToString("、") { it.listTitle() })
-    return SimChanges(local.copy(cards=resolved,devices=book),notes,selected.size)
+    notes += local.devices.impact(book, local.cards)
+    return SimChanges(local.copy(cards=resolved,devices=book),notes.distinct(),selected.size)
 }
 
 @Composable
@@ -103,12 +113,21 @@ internal fun LocalSimPage() {
             } }
             reading=false
             chosen=emptySet()
-            data=result.getOrDefault(emptyList())
+            if ((result.exceptionOrNull() as? RootSimReader.Failure)?.denied == true) Settings.rootSim(false)
+            data=result.getOrDefault(emptyList()).sortedWith(compareByDescending<SimDetails>{ it.enabled }.thenBy { it.slot })
             if (data.isEmpty()) ui.toast((result.exceptionOrNull() as? RootSimReader.Failure)?.reason ?: tr("未读取到 SIM 资料，请检查权限"))
         }
     }
     val request=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if(it[Manifest.permission.READ_PHONE_STATE]==true) read() else ui.toast(tr("未授权电话权限，可手动填写"))
+    }
+    val activeCount = data.count { it.enabled }
+    val statusRows=remember(rows) { statusUpdates(rows) }
+    val systemDuplicates=remember(data) {
+        rows.indices.filter { i ->
+            val other=rows.filterIndexed { j,_ -> j!=i }.map { it.row.applyTo(it.blank) }
+            rows[i].row.matches(other,rows[i].blank).isNotEmpty()
+        }.toSet()
     }
     Secure(true)
     ListPage(tr("本机 SIM 管理"),ui::back,bottom={
@@ -125,7 +144,12 @@ internal fun LocalSimPage() {
                         if(Settings.rootSim || context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE)==PackageManager.PERMISSION_GRANTED) read()
                         else request.launch(arrayOf(Manifest.permission.READ_PHONE_STATE,Manifest.permission.READ_PHONE_NUMBERS))
                     })
-                if(rows.isNotEmpty()) ArrowPreference(title=tr("选择全部未录入资料"),onClick={chosen=rows.indices.filter { rows[it].hits.isEmpty() }.toSet()})
+                if(statusRows.isNotEmpty()) ArrowPreference(title=tr("仅同步启用状态（{0}）",statusRows.size),
+                    summary=tr("仅更新唯一匹配的未归档资料，不改变号码或设备绑定。"),enabled=!reading,onClick={
+                        runCatching { compareSims(statusRows,Repo.snapshot(),emptySet()) }
+                            .onSuccess { preview=it }.onFailure { ui.toast(tr("无法核对所选资料")) }
+                    })
+                if(rows.isNotEmpty()) ArrowPreference(title=tr("选择全部未录入资料"),onClick={chosen=rows.indices.filter { rows[it].hits.isEmpty() && it !in systemDuplicates }.toSet()})
             }
             if(chosen.any { rows.getOrNull(it)?.card!=null }) Group(tr("更新已有资料的字段")) {
                 listOf(tr("运营商"),tr("号码与地区"),"ICCID","MCC / MNC · Carrier ID",tr("卡片类型与设备绑定")).forEachIndexed { i,label->
@@ -135,11 +159,17 @@ internal fun LocalSimPage() {
         }
         items(rows.size) { i ->
             val item=rows[i]
+            if(i==0 && activeCount>0) Hint(tr("已启用（{0}）",activeCount))
+            if(i==activeCount) {
+                Hint(tr("未启用的配置（{0}）",rows.size-activeCount))
+                Hint(tr("历史记录可能对应已移除的卡，无法确认配置仍在载体内。"))
+            }
             Group {
-                SwitchPreference(title=item.row.label,summary=item.row.summary+"\n"+item.status,
+                SwitchPreference(title=item.row.label,summary=item.row.summary+"\n"+item.status+
+                    (if(i in systemDuplicates) " · "+tr("系统内有重复记录") else ""),
                     checked=i in chosen,enabled=item.enabled,onCheckedChange={chosen=if(it) chosen+i else chosen-i})
                 item.hits.forEach { hit -> ArrowPreference(title=hit.card.listTitle(),summary=listOfNotNull("ICCID".takeIf {hit.sameIccid},tr("号码").takeIf { hit.samePhone }).joinToString(" · "),onClick={ui.open(Route.Detail(hit.card.id))}) }
-                if(i in chosen && item.card!=null && item.diffs.isNotEmpty()) Hint(item.diffs.joinToString("\n"))
+                if(item.card!=null && item.diffs.isNotEmpty()) Hint(item.diffs.joinToString("\n"))
             }
         }
     }

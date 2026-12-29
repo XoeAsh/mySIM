@@ -41,18 +41,18 @@ internal class WidgetGeometry(width: Float, height: Float) {
 }
 
 class ExpiryWidget : AppWidgetProvider() {
-    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = requestUpdate()
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = requestUpdate(ids)
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) =
-        requestUpdate()
+        requestUpdate(intArrayOf(id))
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == NEW_DAY) requestUpdate() else super.onReceive(context, intent)
     }
 
-    private fun requestUpdate() {
+    private fun requestUpdate(ids: IntArray? = null) {
         val result = goAsync()
-        Repo.refreshWhenReady(widgetsOnly = true) { result.finish() }
+        Repo.refreshWhenReady(widgetsOnly = true, ids = ids) { result.finish() }
     }
 
     override fun onDeleted(context: Context, ids: IntArray) {
@@ -72,12 +72,14 @@ class ExpiryWidget : AppWidgetProvider() {
             context, 0, Intent(context, ExpiryWidget::class.java).setAction(NEW_DAY), PendingIntent.FLAG_IMMUTABLE
         )
 
-        internal fun refresh(context: Context, cards: List<Card>, today: LocalDate) {
+        internal fun refresh(context: Context, cards: List<Card>, today: LocalDate, requested: IntArray? = null) {
             val manager = AppWidgetManager.getInstance(context) ?: return
             val ids = manager.getAppWidgetIds(ComponentName(context, ExpiryWidget::class.java))
             if (ids.isEmpty()) return
             val card = cards.nextExpiry(today)
+            val active = cards.filter { it.archived==null }
             for (id in ids) {
+                if (requested != null && id !in requested) continue
                 val options = manager.getAppWidgetOptions(id)
                 val config = WidgetConfig.get(id)
                 val chosen = when(config.mode) {
@@ -85,7 +87,7 @@ class ExpiryWidget : AppWidgetProvider() {
                     2,3 -> null
                     else -> card
                 }
-                val content = WidgetContent(context,chosen,today,config,cards.filter { it.archived==null })
+                val content = WidgetContent(context,chosen,today,config,active)
                 manager.updateAppWidget(id, content.layouts(options))
             }
 
@@ -193,7 +195,7 @@ private class WidgetContent(
                     Triple(tr("30 天内待办"),active.count{it.dueWithin(today,30)}.toString(),""),
                     Triple(tr("已过期"),active.count{it.expired(today)}.toString(),"")
                 ) else active.filter { it.due!=null && !it.expired(today) }.sortedWith(Card.displayOrder)
-                    .take(config.count).map { Triple(it.listTitle(),it.compactStatus(today),it.id) }
+                    .take(minOf(config.count, ((height - 2*g.vertical)/12f).toInt().coerceAtLeast(3))).map { Triple(it.listTitle(),it.compactStatus(today),it.id) }
                     .ifEmpty { listOf(Triple(tr("暂无待到期的卡片"),"","")) }
                 val rowSize = minOf(paint.textSize, (height*pxPerDp-2*y)/entries.size/1.45f).coerceAtLeast(8f*pxPerDp)
                 entries.forEach { (name,status,key) ->

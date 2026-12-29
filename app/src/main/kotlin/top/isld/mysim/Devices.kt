@@ -51,7 +51,7 @@ private fun deviceModel(): String {
 internal object Devices {
     val book get() = Repo.book
 
-    // 只在旧卡包没有 devices 时读取；保留旧偏好不动，下一次保存写入同一个原子文件。
+    // 旧卡包没有 devices 时，从旧偏好迁移。
     fun legacy(c: Context, move: JsonObject?): DeviceBook {
         val prefs = c.getSharedPreferences("imei_devices", Context.MODE_PRIVATE)
         val rows = prefs.all.mapNotNull { (key, data) ->
@@ -97,6 +97,16 @@ private fun Ui.saveDevices(next: DeviceBook, done: () -> Unit = {}) {
 }
 
 @Composable
+private fun ImpactList(book:DeviceBook, proposed:DeviceBook) {
+    val cards = Repo.cards
+    val lines = remember(book,proposed,cards,Language.option) { book.impact(proposed,cards) }
+    if (lines.isNotEmpty()) {
+        Hint(tr("将更新以下 {0} 张卡片",lines.size))
+        lines.forEach { Hint(it) }
+    }
+}
+
+@Composable
 private fun SlotEditor(seed: Slot, close: () -> Unit) {
     val ui = LocalUi.current
     val book = Devices.book
@@ -105,12 +115,21 @@ private fun SlotEditor(seed: Slot, close: () -> Unit) {
     var name by remember(seed) { mutableStateOf(seed.name) }
     var deleting by remember { mutableStateOf(false) }
     Sheet(true, tr("设备卡槽"), close) {
+        val groups = book.slots.values.map { it.group }.filter(String::isNotBlank).distinct()
+        if (groups.isNotEmpty()) Choice(tr("所属设备"),listOf(tr("未分组"))+groups,groups.indexOf(group)+1) {
+            group=groups.getOrNull(it-1).orEmpty()
+        }
         Field(tr("所属设备 · 相同名称自动分组"),group,64) { group=it }
         LinkedCards(seed.key, false, close)
         Field(tr("设备与卡槽名称"), name, 64) { name = it }
         Field(tr("IMEI · 可空"), id, 24, type = KeyboardType.Number) { id = it.filterNot(Char::isWhitespace) }
         ImeiImport { id = it }
         book.bySlot[seed.key]?.let { Hint(tr("eSIM 载体") + " · " + it.short) }
+        if (seed.key in book.slots && (id != seed.imei || name != seed.name || group != seed.group)) {
+            runCatching { book.put(seed.copy(imei=id,name=name.trim(),group=group.trim())) }.getOrNull()?.let { proposed ->
+                ImpactList(book,proposed)
+            }
+        }
         if (seed.key in book.slots) TextButton(tr("删除卡槽"), { deleting = true }, Modifier.fillMaxWidth().padding(bottom = 12.dp))
         Buttons(tr("取消"), tr("保存"), close, !Repo.writing) {
             when {
@@ -121,7 +140,7 @@ private fun SlotEditor(seed: Slot, close: () -> Unit) {
             }
         }
     }
-    Confirm(deleting, tr("删除卡槽"), tr("将解除相关绑定并清除关联资料的卡槽和 IMEI，保留卡片和载体。"),
+    Confirm(deleting, tr("删除卡槽"), tr("将解除相关绑定并清除关联资料的卡槽和 IMEI，保留卡片和载体。") + book.impact(book.removeSlot(seed.key),Repo.cards).joinToString("\n",prefix="\n"),
         tr("删除"), { deleting = false }) { ui.saveDevices(book.removeSlot(seed.key), close) }
 }
 
@@ -144,7 +163,11 @@ private fun CarrierEditor(seed: EsimCarrier, close: () -> Unit) {
         if (displaced != null) Hint(tr("解除「{0}」与卡槽「{1}」的绑定", displaced.short, book.slots.getValue(target).short))
         Hint(tr("更改绑定只会更新未归档的 eSIM 资料。"))
         LinkedCards(seed.key,true,close)
-        if(displaced!=null) LinkedCards(displaced.key,true,close)
+        if (target != seed.slotKey || eid != seed.eid || name != seed.name) {
+            runCatching { book.put(seed.copy(eid=eid,name=name.trim(),slotKey=target)) }.getOrNull()?.let { proposed ->
+                ImpactList(book,proposed)
+            }
+        }
         if (seed.key in book.carriers) TextButton(tr("删除载体"), { deleting = true }, Modifier.fillMaxWidth().padding(bottom = 12.dp))
         Buttons(tr("取消"), tr("保存"), close, !Repo.writing) {
             when {
@@ -155,7 +178,7 @@ private fun CarrierEditor(seed: EsimCarrier, close: () -> Unit) {
             }
         }
     }
-    Confirm(deleting, tr("删除载体"), tr("将清除关联资料的载体、EID 和卡槽关联，保留卡片和设备卡槽。"),
+    Confirm(deleting, tr("删除载体"), tr("将清除关联资料的载体、EID 和卡槽关联，保留卡片和设备卡槽。") + book.impact(book.removeCarrier(seed.key),Repo.cards).joinToString("\n",prefix="\n"),
         tr("删除"), { deleting = false }) { ui.saveDevices(book.removeCarrier(seed.key), close) }
 }
 
@@ -269,7 +292,7 @@ fun DevicesPage(focusKey: String = "") {
                 ArrowPreference(title = tr("导入设备列表"), summary = tr("CSV 或 TXT，每行填写 IMEI,设备名,可选 EID"),
                     onClick = { file.launch(arrayOf("*/*")) })
             }
-            Hint(tr("设备库仅保存在本机。每个 IMEI 可绑定一个 EID。"))
+            Hint(tr("设备库包含在完整备份中。每个 IMEI 可绑定一个 EID。"))
         }
     }
     Sheet(candidates.isNotEmpty(), tr("选择设备"), { candidates = emptyList() }) {
@@ -281,7 +304,8 @@ fun DevicesPage(focusKey: String = "") {
     carrier?.let { CarrierEditor(it) { carrier = null } }
     val importing = pending
     val updated = importing.count { it.imei in book.byImei }
-    Confirm(importing.isNotEmpty(), tr("导入设备？"), tr("共 {0} 台，其中 {1} 台已有记录。", importing.size, updated), tr("导入"),
+    val changes = if (importing.isEmpty()) emptyList() else runCatching { book.impact(book.merge(importing), Repo.cards) }.getOrDefault(emptyList())
+    Confirm(importing.isNotEmpty(), tr("导入设备？"), tr("共 {0} 台，其中 {1} 台已有记录。", importing.size, updated) + changes.joinToString("\n",prefix="\n"), tr("导入"),
         { pending = emptyList() }) {
         if (Repo.writing) return@Confirm
         runCatching { Devices.book.merge(importing) }.onSuccess { ui.saveDevices(it) }

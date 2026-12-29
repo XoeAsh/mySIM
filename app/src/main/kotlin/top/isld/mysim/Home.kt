@@ -137,20 +137,26 @@ private val filters get() = listOf(tr("全部"), tr("待办"), tr("已过期"), 
 private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
     val ui = LocalUi.current
     val activity = androidx.activity.compose.LocalActivity.current as MainActivity
-    var custom by remember { mutableStateOf(HomeFilter()) }
+    val filterSaver=remember {
+        androidx.compose.runtime.saveable.Saver<HomeFilter,String>(
+            save={ JSON.encodeToString(HomeFilter.serializer(),it) },
+            restore={ JSON.decodeFromString(HomeFilter.serializer(),it) })
+    }
+    var custom by rememberSaveable(stateSaver=filterSaver) { mutableStateOf(HomeFilter()) }
     var filtering by remember { mutableStateOf(false) }
     if (filtering) FilterSheet(custom,{ filtering=false }) { custom=it; filtering=false }
     var menu by remember { mutableStateOf<Card?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableIntStateOf(0) }
     val cards = remember(Repo.cards) { Repo.cards.filter { it.archived == null } }; val today = Repo.today; val show = Settings.showNumbers && Protection.allowed("numbers")
-    val shown = remember(cards, today, query, filter, Language.option, Devices.book, custom, Options.value.sort) { cards.filter {
+    val numberSearch = Protection.allowed("numbers")
+    val shown = remember(cards, today, query, filter, Language.option, Devices.book, custom, Options.value.sort, numberSearch) { cards.filter {
         custom.accept(it, Devices.book) &&
-        (it.matches(query) || Devices.book.name(it).contains(query.trim(), true) ||
+        ((if(numberSearch) it else it.copy(number="",dial="")).matches(query) || Devices.book.name(it).contains(query.trim(), true) ||
             Devices.book.carrier(it)?.label?.contains(query.trim(), true) == true) && when (filter) { 1 -> it.dueWithin(today, 30); 2 -> it.expired(today); 3 -> it.type == ESIM; 4 -> it.type == PHYSICAL; else -> true }
     }.sortedWith(homeOrder(Options.value.sort)) }
 
-    menu?.let { target -> CardMenu(target) { menu=null } }
+    menu?.let { target -> Repo.find(target.id)?.let { latest -> CardMenu(latest) { menu=null } } }
 
     ListPage(tr("我的卡包"), outer = padding, actions = { behavior ->
         // 展开时与大标题齐平，折叠时随标题移到顶栏一行
@@ -165,7 +171,7 @@ private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
     }) {
         item("search") {
             val focus = LocalFocusManager.current
-            InputField(query, { query = it }, { focus.clearFocus() }, false, {}, Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), label = tr("搜索运营商、号码、套餐或备注"))
+            InputField(query, { query = it }, { focus.clearFocus() }, false, {}, Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), label = tr("搜索号码、运营商、标签、绑定服务等"))
         }
         item("summary") {
             Group {

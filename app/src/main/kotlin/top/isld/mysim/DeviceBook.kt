@@ -186,3 +186,26 @@ internal data class DeviceBook(
         }
     }
 }
+
+/** 与保存设备库共用映射，确保预览与提交一致，归档保留原始编号。 */
+internal fun DeviceBook.relink(card: Card, next: DeviceBook): Card {
+    val seed = when {
+        card.archived != null -> return card.detachDevice()
+        card.esimKey in carriers && card.esimKey !in next.carriers ->
+            if (card.type == ESIM) card.selectCarrier(null) else card.copy(eid = "", esimKey = "")
+        card.deviceKey in slots && card.deviceKey !in next.slots -> card.selectSlot(null)
+        else -> card
+    }
+    return next.resolve(seed)
+}
+
+internal fun DeviceBook.impact(next: DeviceBook, cards: List<Card>): List<String> {
+    fun DeviceBook.location(c: Card) = listOfNotNull(carrier(c)?.short, device(c)?.short)
+        .joinToString(" · ").ifBlank { tr("未绑定") }
+    return cards.filter { it.archived == null }.mapNotNull { c ->
+        val changed = relink(c, next)
+        val before = location(c)
+        val after = next.location(changed)
+        if (changed == c && before == after) null else c.listTitle() + " · " + before + " → " + after
+    }
+}

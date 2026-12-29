@@ -121,6 +121,8 @@ fun LicensePage(thirdParty: Boolean) {
                 if (thirdParty) {
                     Info("Apache-2.0", "miuix · AndroidX · ZXing · kotlinx.serialization · libphonenumber")
                     Info("miuix", "© compose-miuix-ui contributors")
+                    Info("Android Open Source Project · Apache-2.0", "MccTable · TelephonyProvider · APN")
+                    Info("IIN", "ITU-T E.118 · 2023")
                 } else Info("mySIM · GPL-3.0", "© 2026 XoeAsh")
             }
         }

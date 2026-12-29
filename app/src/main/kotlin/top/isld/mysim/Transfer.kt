@@ -10,10 +10,12 @@ internal data class Preferences(
     val milestones: List<Int> = emptyList(), val repeatDays: Int = 0,
     val language: Int = 0, val hour: Int = 9, val lead: Int = 7,
     val appearance: Map<String,String> = emptyMap(),
+    val widget: WidgetConfig? = null,
 ) {
     fun checked(): Preferences {
         require(sort in 0..5 && menu.isNotEmpty() && menu.distinct().size == menu.size && menu.all { it in 0..5 } && repeatDays in listOf(0,1,3,7))
         require(milestones.size <= 20 && milestones.all { it in 0..365 })
+        widget?.let { require(it.valid()) }
         require(language in 0..3 && hour in 0..23 && lead in Milestone.leads)
         return this
     }
@@ -32,7 +34,7 @@ internal object Options {
         Settings.changed()
         Repo.refresh()
     }
-    fun snapshot() = value.copy(language = Language.option, hour = Settings.hour, lead = Settings.lead,
+    fun snapshot() = value.copy(widget = WidgetConfig.get(0).copy(visibility=1), language = Language.option, hour = Settings.hour, lead = Settings.lead,
         appearance = Settings.prefs.all.filterKeys { it in appearanceKeys }.mapValues { it.value.toString() })
     fun restore(config: Preferences) {
         val prefs = Settings.prefs
@@ -46,11 +48,13 @@ internal object Options {
                 else -> edit.putBoolean(k,s.toBoolean())
             }
         }
+        config.widget?.let { edit.putString("widget.0", JSON.encodeToString(WidgetConfig.serializer(),it.copy(visibility=1))) }
         edit.putInt("language",config.language).putInt("hour",config.hour).putInt("lead",config.lead)
             .putString("options", JSON.encodeToString(Preferences.serializer(),config)).apply()
         Settings.init(Repo.context)
         Settings.migrateLead(Repo.cards)
         Settings.changed()
+        Repo.updateWidgets()
         Repo.refresh()
     }
 }
@@ -64,6 +68,10 @@ internal data class Changes(val state: WalletState, val added: Int, val updated:
     val removed: Int, val affected: List<Card>, val prefs: Preferences? = null)
 
 internal fun Transfer.compare(local: WalletState, mode: Int): Changes {
+    require(mode in 0..2)
+    devices?.let { book ->
+        require(cards.all { c -> c.archived!=null || book.resolve(c)==c })
+    }
     val saved = local.cards.associateBy { it.id }
     val existing = saved.toMutableMap()
     val used = local.cards.groupBy { simKey(it.iccid) }.filterKeys { it.isNotEmpty() }
@@ -102,6 +110,7 @@ internal fun Transfer.compare(local: WalletState, mode: Int): Changes {
         val hit = next.byImei[slot.imei] ?: next.slots[slot.key]
         require(hit == null || slot.imei.isEmpty() || hit.imei == slot.imei)
         if (hit == null) next = next.put(slot)
+        else if (mode==1) next = next.put(hit.copy(name=slot.name,group=slot.group))
         links[slot.key] = hit?.key ?: slot.key
     }
     val media = mutableMapOf<String,String>()
@@ -112,11 +121,22 @@ internal fun Transfer.compare(local: WalletState, mode: Int): Changes {
             val slot = links[e.slotKey].orEmpty().takeUnless { it in next.bySlot }.orEmpty()
             next = next.put(e.copy(slotKey = slot))
         }
+        if (mode==1 && hit!=null) next = next.put(hit.copy(name=e.name))
         media[e.key] = hit?.key ?: e.key
     }
     val incoming = affected.map { it.copy(deviceKey = links[it.deviceKey] ?: it.deviceKey, esimKey = media[it.esimKey] ?: it.esimKey) }
     next = next.register(incoming)
-    incoming.forEach { existing[it.id] = next.imported(it) }
+    incoming.forEach {
+        val old=saved[it.id]
+        val keep=old!=null && old.archived==null && it.archived==null && old.type==it.type
+        existing[it.id]=when {
+            keep && it.type==ESIM && old!!.esimKey in local.devices.carriers ->
+                next.resolve(it.selectCarrier(next.carrier(old)))
+            keep && it.type==PHYSICAL && old!!.deviceKey in local.devices.slots ->
+                it.selectSlot(next.device(old))
+            else -> next.imported(it)
+        }
+    }
     val presets = if (mode == 1) operators + local.library.operators else local.library.operators + operators
     val lib = Library(presets.distinctBy { it.key },local.library.trash.filterNot { it.card.id in existing })
     return Changes(WalletState(existing.values.toList(), next, lib), added, updated, skipped, 0, affected)

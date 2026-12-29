@@ -30,6 +30,19 @@ internal fun scheduleFor(due:LocalDate, day:LocalDate, offsets:List<Int>, repeat
         ?: if (repeatDays > 0) due.plusDays(repeatDays.toLong()) else null)
 }
 
+internal data class Dispatch(val date: LocalDate?, val send: Boolean, val keep: Boolean, val mark: String)
+
+// 通知、卡片详情和全局提醒页共用同一套“下一次”判定。
+internal fun Alert.dispatch(today: LocalDate, beforeHour: Boolean, saved: String?): Dispatch {
+    val same = saved?.substringBefore(":") == identity
+    val snooze = if (same) saved.substringAfter("|","").takeIf { it.isNotEmpty() }?.let(LocalDate::parse) else null
+    val mark = "$identity:$current"
+    val keep = same && (current != null || snooze != null)
+    if (snooze != null && snooze > today) return Dispatch(snooze, false, true, mark)
+    if ((current == null || mark == saved) && snooze == null) return Dispatch(next, false, keep, mark)
+    return if (beforeHour) Dispatch(today, false, keep, mark) else Dispatch(next, true, true, mark)
+}
+
 internal fun Card.notices(day:LocalDate): List<Alert> {
     if(archived!=null || Settings.lead<0) return emptyList()
     val opts=Options.value
@@ -45,9 +58,13 @@ internal fun Card.notices(day:LocalDate): List<Alert> {
     }
 }
 
-internal fun Card.nextNotice(today:LocalDate):LocalDate? {
-    val now=java.time.LocalTime.now()
-    return notices(today).mapNotNull { if(now.hour<Settings.hour && it.current==today) today else it.next }.minOrNull()
+internal fun Card.nextNotice(today:LocalDate): String? {
+    if (!Reminder.enabled(Repo.context)) return null
+    val before = java.time.LocalTime.now().hour < Settings.hour
+    val day = notices(today).mapNotNull {
+        it.dispatch(today, before, Reminder.last(Repo.context, "$id:${it.key}")).date
+    }.minOrNull() ?: return null
+    return "$day · %02d:00".format(Settings.hour)
 }
 
 @Composable

@@ -112,10 +112,9 @@ fun DetailPage(id: String) {
                 Info(tr("套餐信息"), c.plan)
                 Info(tr("套餐到期日"), c.planExpiry?.toString())
                 Info(tr("标签"), c.tags.tokens().joinToString(" · "))
-                Info(tr("绑定服务"), c.accounts)
                 if (c.type == PHYSICAL) Info(tr("存放位置"),c.storage)
                 if (c.archived == null) Info(tr("最近读卡状态"),c.lastRead())
-                if (c.archived == null) Info(tr("下次提醒"),c.nextNotice(Repo.today)?.toString())
+                if (c.archived == null) Info(tr("下次提醒"),c.nextNotice(Repo.today))
                 Info(tr("持有日期"), tr("{0} · 已持有 {1} 天", c.start, c.held(today)))
                 Info(tr("国家或地区"), Dial.country(c.iso))
                 if (c.archived == null) {
@@ -129,6 +128,11 @@ fun DetailPage(id: String) {
                         onClick = { ui.open(slot?.let { Route.DeviceSettings(it.key) } ?: Route.Devices) })
                 }
                 Info(tr("详细说明"), c.note)
+            }
+            if (c.services.isNotEmpty()) Group(tr("绑定服务（{0}）",c.services.size)) {
+                c.services.forEach { (service,details) ->
+                    BasicComponent(title=service,summary=details.replace("|"," · ").ifBlank { null })
+                }
             }
             Group(c.termTitle) {
                 Info(tr("到期日期"), c.expiry?.toString() ?: tr("长期有效"))
@@ -149,10 +153,11 @@ fun DetailPage(id: String) {
                     .filter { it.second.isNotBlank() }
                 if (fields.isNotEmpty()) Group(tr("运营商预设")) {
                     fields.forEach { (label, text) -> CopyInfo(label, text) }
+                    Info(tr("资料更新时间"), op.updated)
                 }
             }
             Group(tr("高级信息")) {
-                if (c.archived == null) CodesEntry(c)
+                CodesEntry(c)
                 CopyInfo("Carrier ID", c.carrierId)
                 CopyInfo("MCC / MNC", c.networkCode)
                 CopyInfo("ICCID", c.iccid)
@@ -321,9 +326,7 @@ private fun RenewSheet(show: Boolean, c: Card, expiry: LocalDate, onDismiss: () 
         val to = c.renewalDate(date)
         Group {
             Info(tr("原到期日"), expiry.toString())
-            if (c.renewalMode == RenewalMode.TODAY) {
-                DateRow(tr("操作日期"), date) { date = it }
-            }
+            DateRow(tr("操作日期"), date) { date = it }
             Info(tr("新到期日"), if (to < today) tr("{0}（仍已过期）", to) else to.toString())
             Info(tr("当前余额"), c.balanceLabel)
         }

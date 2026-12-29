@@ -27,10 +27,15 @@ internal fun FilterSheet(value: HomeFilter, close: () -> Unit, apply: (HomeFilte
         fun entries(values: List<String>)=values.filter(String::isNotBlank).distinct().sorted().associateWith { it }
         FilterChoice(tr("国家或地区"),entries(cards.map { it.iso }).mapValues { Dial.country(it.key) },f.region) { f=f.copy(region=it) }
         FilterChoice(tr("运营商"),entries(cards.map { it.carrier }),f.carrier) { f=f.copy(carrier=it) }
-        FilterChoice(tr("设备卡槽"),book.slots.mapValues { it.value.short },f.device) { f=f.copy(device=it,unbound=false) }
+        FilterChoice(tr("所属设备"),entries(book.slots.values.map { it.group }),f.group) {
+            f=f.copy(group=it,device="",unbound=false)
+        }
+        val slots=book.slots.filterValues { f.group.isEmpty() || it.group==f.group }
+        FilterChoice(tr("设备卡槽"),slots.mapValues { it.value.short },f.device) { f=f.copy(device=it,unbound=false) }
+        FilterChoice(tr("绑定服务"),entries(cards.flatMap { it.services.map { pair -> pair.first } }),f.service) { f=f.copy(service=it) }
         FilterChoice(tr("eSIM 载体"),book.carriers.mapValues { it.value.short },f.medium) { f=f.copy(medium=it) }
         FilterChoice(tr("标签"),entries(cards.flatMap { it.tags.tokens() }),f.tag) { f=f.copy(tag=it) }
-        SwitchPreference(checked=f.unbound,onCheckedChange={f=f.copy(unbound=it,device="")},title=tr("未关联设备"))
+        SwitchPreference(checked=f.unbound,onCheckedChange={f=f.copy(unbound=it,device="",group="")},title=tr("未关联设备"))
         SwitchPreference(checked=f.insufficient,onCheckedChange={f=f.copy(insufficient=it)},title=tr("余额不足"))
         Buttons(tr("重置"),tr("应用"),{ f=HomeFilter(); sort=0 }) {
             if (sort!=Options.value.sort) Options.set(Options.value.copy(sort=sort))
@@ -102,10 +107,11 @@ internal fun TrashPage() {
     selected?.let { item ->
         var purge by remember { mutableStateOf(false) }
         val done:(Boolean)->Unit={ ok -> if(ok) selected=null else ui.toast(tr("保存失败")) }
-        if (purge) Confirm(true,tr("永久删除"),tr("此操作无法撤销"),tr("永久删除"),{purge=false}) {
+        if (purge) Confirm(true,tr("永久删除"),item.card.serviceWarning+tr("此操作无法撤销"),tr("永久删除"),{purge=false}) {
             Repo.saveLibrary(Repo.library.copy(trash=bin-item),done)
         } else Sheet(true,item.card.listTitle(),{selected=null}) {
             if(item.card.archived==null && Repo.book.restore(item.card.archiveOn(Repo.today)).needsSetup) Hint(tr("设备已变化，恢复后请重新选择。"))
+            if (item.card.accounts.isNotBlank()) Hint(item.card.serviceWarning)
             ArrowPreference(title=tr("恢复"),onClick={Repo.restoreRemoved(item,done)})
             ArrowPreference(title=tr("永久删除"),onClick={purge=true})
         }
@@ -117,8 +123,9 @@ internal fun LinkedCards(key:String, medium:Boolean, close:()->Unit) {
     val ui=LocalUi.current
     val linked=Repo.cards.filter { it.archived==null && (if(medium) it.esimKey else it.deviceKey)==key }
     if (linked.isNotEmpty()) {
-        Hint(tr("关联资料 · {0} 张",linked.size))
-        linked.forEach { c -> ArrowPreference(title=c.listTitle(),summary=c.lastRead(),onClick={ close();ui.open(Route.Detail(c.id)) }) }
+        val enabled = linked.count { it.profileActive == true }
+        Hint(tr("已记录 {0} 张 · 最近读卡已启用 {1} 张",linked.size,enabled))
+        linked.sortedByDescending { it.profileActive == true }.forEach { c -> ArrowPreference(title=c.listTitle(),summary=c.lastRead().ifBlank { tr("未核实启用状态") },onClick={ close();ui.open(Route.Detail(c.id)) }) }
     }
 }
 
@@ -131,14 +138,26 @@ internal fun DeviceTree() {
         book.slots.values.groupBy { it.group.ifBlank { tr("未分组") } }.forEach { (label,slots) ->
             item { Group(label) {
                 slots.forEach { slot ->
-                    BasicComponent(title=slot.label,summary=slot.summary)
-                    book.bySlot[slot.key]?.let { Info(tr("eSIM 载体"),it.short) }
-                    LinkedCards(slot.key,false) {}
+                    ArrowPreference(title=slot.label,summary=slot.summary,onClick={ui.open(Route.DeviceSettings(slot.key))})
+                    val medium=book.bySlot[slot.key]
+                    val physical=Repo.cards.filter { it.archived==null && it.deviceKey==slot.key && it.type==PHYSICAL }
+                    if (medium==null && physical.isEmpty()) Hint(tr("未关联设备"))
+                    Column(Modifier.padding(start=16.dp)) {
+                        physical.forEach { c -> ArrowPreference(title=c.listTitle(),summary=c.lastRead().ifBlank { typeName(PHYSICAL) },
+                            onClick={ui.open(Route.Detail(c.id))}) }
+                        medium?.let { e ->
+                            ArrowPreference(title=e.label,summary=tr("eSIM 载体"),onClick={ui.open(Route.DeviceSettings(e.key))})
+                            Column(Modifier.padding(start=16.dp)) { LinkedCards(e.key,true){} }
+                        }
+                    }
                 }
             } }
         }
         book.carriers.values.filter { it.slotKey.isEmpty() }.forEach { e ->
-            item { Group(e.label+" · "+tr("未绑定")) { LinkedCards(e.key,true){} } }
+            item { Group {
+                ArrowPreference(title=e.label,summary=tr("未绑定"),onClick={ui.open(Route.DeviceSettings(e.key))})
+                LinkedCards(e.key,true){}
+            } }
         }
         items(Repo.cards.filter { it.archived==null && it.deviceKey.isBlank() && it.esimKey.isBlank() }) { c ->
             Group { ArrowPreference(title=c.title,summary=c.storage.ifBlank { tr("未关联设备") },onClick={ui.open(Route.Detail(c.id))}) }

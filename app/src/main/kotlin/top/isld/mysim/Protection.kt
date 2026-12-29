@@ -70,9 +70,12 @@ internal class Verification(private val activity: MainActivity) {
         val action = pending
         pending = null
         signal = null
-        if (ok && !activity.isDestroyed) action?.invoke()
+        if (ok && !activity.isDestroyed && !activity.isFinishing) {
+            if ("app" in Protection.rules) Protection.passed = Protection.passed + "app"
+            action?.invoke()
+        }
     }
-    fun cancel() { pending = null; signal?.cancel() }
+    fun cancel() { pending = null; signal?.cancel(); signal = null }
     @Suppress("DEPRECATION")
     fun ask(action: () -> Unit) {
         if (pending != null) return
@@ -110,6 +113,7 @@ internal fun RequireAccess(vararg scopes: String, content: @Composable () -> Uni
         Secure(true)
         val ui = LocalUi.current
         fun verify() = activity.verification.ask { Protection.passed = Protection.passed + missing }
+        if ("app" in missing) LaunchedEffect(Unit) { verify() }
         ListPage("mySIM",if ("app" in missing) null else ui::back) {
             item { Group { ArrowPreference(title = tr("验证身份"), summary = tr("使用指纹或系统锁屏密码"),onClick = ::verify) } }
         }
@@ -134,6 +138,18 @@ internal fun SecurityPage() {
     }
 }
 
+internal fun decodePrivateFields(raw: String): List<String> {
+    val values = if (raw.startsWith("[")) JSON.decodeFromString<List<String>>(raw)
+        else raw.split('|') + listOf("", "")
+    require(values.size == 6)
+    return values
+}
+
+internal fun validPrivateFields(values: List<String>): Boolean = values.size == 6 &&
+    values.take(4).withIndex().all { (i, s) ->
+        s.isEmpty() || s.all { it in '0'..'9' } && (if (i < 2) s.length in 4..8 else s.length == 8)
+    } && values[4].length <= 80 && values[5].length <= 1000
+
 @Composable
 internal fun CodesEntry(card: Card) {
     val ui = LocalUi.current
@@ -141,25 +157,34 @@ internal fun CodesEntry(card: Card) {
     var values by remember(card.id) { mutableStateOf<List<String>?>(null) }
     val label = "codes." + card.id
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { values = null }
-    ArrowPreference(title="PIN / PUK",summary=tr("仅本机加密保存，不随备份导出"),onClick={
+    ArrowPreference(title=tr("PIN / PUK 与保密资料"),summary=tr("仅本机加密保存，不随备份导出"),onClick={
         activity.verification.ask {
             runCatching {
-                Settings.prefs.getString(label,null)?.let { LocalSecrets.read(label,it).split('|') } ?: List(4) { "" }
+                Settings.prefs.getString(label,null)?.let { decodePrivateFields(LocalSecrets.read(label,it)) } ?: List(6) { "" }
             }.onSuccess { values = it }.onFailure { ui.toast(tr("无法解密本机资料")) }
         }
     })
     val list = values ?: return
     Secure(true)
-    Sheet(true,"PIN / PUK",{values=null}) {
+    Sheet(true,tr("PIN / PUK 与保密资料"),{values=null}) {
         listOf("PIN 1","PIN 2","PUK 1","PUK 2").forEachIndexed { i, name ->
             Field(name,list[i],8,sheetField,KeyboardType.Number) { input ->
                 values = list.toMutableList().apply { this[i] = input.filter(Char::isDigit) }
             }
         }
-        Buttons(tr("取消"),tr("保存"),{values=null},list.withIndex().all { (i,s) -> s.isEmpty() || if (i<2) s.length in 4..8 else s.length==8 }) {
+        Field(tr("SIM 卡序列号"),list[4],80,sheetField) { text ->
+            values = list.toMutableList().apply { this[4] = text }
+        }
+        Field(tr("运营商账户备注"),list[5],1000,sheetField,multiline=true) { text ->
+            values = list.toMutableList().apply { this[5] = text }
+        }
+        if (card.archived!=null) Hint(tr("已归档，恢复卡片后可修改。"))
+        Hint(tr("可留空。PIN 为 4 至 8 位数字，PUK 为 8 位数字。保密资料仅在此设备上保存。"))
+        Buttons(tr("取消"),tr("保存"),{values=null},validPrivateFields(list) && card.archived==null) {
             runCatching {
+                check(Repo.find(card.id)?.let { it.archived==null } == true)
                 val edit = Settings.prefs.edit()
-                if (list.all(String::isBlank)) edit.remove(label) else edit.putString(label,LocalSecrets.seal(label,list.joinToString("|")))
+                if (list.all(String::isBlank)) edit.remove(label) else edit.putString(label,LocalSecrets.seal(label,JSON.encodeToString(list)))
                 check(edit.commit())
             }.onSuccess { values=null; ui.toast(tr("已保存")) }.onFailure { ui.toast(tr("保存失败")) }
         }

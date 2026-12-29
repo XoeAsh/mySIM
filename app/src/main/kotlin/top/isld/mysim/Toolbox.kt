@@ -59,9 +59,33 @@ internal fun validCheckDigit(text:String):Boolean = text.length>=2 && text.all {
         if (i%2==0) digit else (digit*2).let { if (it>9) it-9 else it }
     }.sum()%10==0
 
-internal val networkDirectory by lazy {
-    Dial::class.java.getResourceAsStream("/networks.tsv")!!.bufferedReader().useLines { lines ->
-        lines.filterNot { it.startsWith('#') }.associate { it.substringBefore('\t') to it.substringAfter('\t') }
+private fun directory(file: String): Map<String,String> =
+    checkNotNull(Dial::class.java.getResourceAsStream("/$file.tsv")).bufferedReader().useLines { lines ->
+        lines.filterNot { it.startsWith('#') || it.isBlank() }.associate { it.substringBefore('\t') to it.substringAfter('\t') }
+    }
+
+internal val mccRegions by lazy { directory("mcc") }
+internal val networkDirectory by lazy { (directory("networks") + directory("carriers")).toSortedMap() }
+private val issuerDirectory by lazy { directory("issuers") }
+internal fun issuerFor(raw: String): Pair<String,String>? {
+    val digits = simKey(raw)
+    if (!digits.startsWith("89") || !digits.all { it in '0'..'9' }) return null
+    for (length in minOf(10,digits.length) downTo 5) {
+        val key = digits.take(length)
+        issuerDirectory[key]?.let { return key to it }
+    }
+    return null
+}
+
+internal fun networkMatches(query: String): List<Pair<String,String>> {
+    val q = query.filterNot { it.isWhitespace() || it == '/' || it == '-' }
+    val regions = mccRegions.mapValues { (_, iso) -> Dial.country(iso) }
+    return networkDirectory.mapNotNull { (code, name) ->
+        val mcc = code.take(3)
+        val country = regions[mcc].orEmpty()
+        if (code.startsWith(q) || name.contains(query.trim(),true) || country.contains(query.trim(),true)
+            || mccRegions[mcc].equals(q,true)) code to listOf(country,name).filter(String::isNotEmpty).joinToString(" · ")
+        else null
     }
 }
 
@@ -92,11 +116,14 @@ private fun SimpleTool(key:String) {
                 type=if(key=="phone") KeyboardType.Phone else KeyboardType.Text) {input=it}
             if(text.isNotBlank()) when(key) {
                 "network" -> {
-                    val q=text.replace("/","")
-                    val matches=networkDirectory.filter { it.key.startsWith(q) || it.value.contains(input,true) }
-                    Hint(tr("离线 APN 名称仅供参考，可能包含旧名称或多个品牌。"))
+                    val matches=remember(input,Language.option) { networkMatches(input) }
+                    val region=mccRegions[text.take(3)]
+                    if(region!=null) Group { Info(tr("国家或地区"),Dial.country(region)) }
+                    Hint(tr("离线名称来自 Android 运营商与 APN 表，可能包含历史名称和共享网络。"))
                     if(matches.isEmpty()) Hint(tr("没有匹配项"))
-                    Group { matches.entries.take(40).forEach { (code,name)-> Info(code.take(3)+" / "+code.drop(3),name) } }
+                    var limit by remember(input) { mutableIntStateOf(30) }
+                    Group { matches.take(limit).forEach { (code,name)-> Info(code.take(3)+" / "+code.drop(3),name) } }
+                    if(matches.size>limit) TextButton(tr("显示更多"),{limit+=30},sheetField)
                 }
                 "imei" -> Group {
                     Info(tr("校验结果"),if(validImei(text)&&validCheckDigit(text)) tr("校验通过") else tr("格式或校验位有误"))
@@ -110,6 +137,12 @@ private fun SimpleTool(key:String) {
                     val dial=if(clean.startsWith("89")) Dial.split("+"+clean.drop(2))?.first else null
                     Info(tr("校验结果"),if(clean.startsWith("89") && clean.length in 15..22 && validCheckDigit(clean)) tr("校验通过") else tr("格式或校验位有误"))
                     CopyInfo("ICCID",clean)
+                    val issuer = issuerFor(clean)
+                    if (issuer!=null) {
+                        CopyInfo("IIN",issuer.first)
+                        Info(tr("登记发行方"),issuer.second)
+                        Hint(tr("发行方为历史登记资料，实际运营商品牌可能不同。"))
+                    } else Info(tr("登记发行方"),tr("没有匹配项"))
                     Info(tr("可能的发行地区"),dial?.let { Dial.countries(it).joinToString("、") { iso -> Dial.country(iso) } })
                     Info(tr("已录入运营商"),Repo.cards.filter { simKey(it.iccid)==clean }.joinToString("、") { it.carrier })
                 }
@@ -148,6 +181,7 @@ private fun AuditPage(key:String) {
                     if(c.carrier.isBlank()) add(tr("运营商"))
                     if(c.number.isBlank()) add(tr("号码"))
                     if(c.iccid.isBlank()) add("ICCID")
+                    if(c.expiry==null) add(tr("未设到期日，长期有效可忽略"))
                     if(c.type==ESIM && c.eid.isBlank()) add("EID")
                     if(c.deviceKey.isBlank() && c.storage.isBlank()) add(tr("设备卡槽"))
                 }
