@@ -97,11 +97,23 @@ Tap **Quick renewal** once to preview the change and again within four seconds t
 
 **Holding costs** includes unarchived cards that have started and have not expired. Monthly totals are grouped by currency. Averages use 365 days and 12 months per year. Balance changes do not affect these rates.
 
+## Next expiry widget
+
+Tap **Tools → Add widget**. Some launchers add it immediately. Others ask for confirmation. If your launcher doesn’t support this shortcut, touch and hold an empty area on your home screen and select **mySIM → Next expiry** in the widget picker.
+
+The widget shows one card, starting with cards due today and then the next upcoming expiry. Ties follow the order on the Home tab. Expired, archived and non-expiring cards are skipped. Tap the widget to open the card. After a renewal, the widget checks which card is due next.
+
+The smallest layout takes 2×1 cells. Widen the widget for the full card layout, including the device name and holding period. Increasing only the height puts those details on an extra line. These examples use sample data and the Chinese interface.
+
+<img src="widget-small.png" alt="Compact widget" width="180"> <img src="widget-large.png" alt="Wide widget" width="360">
+
+The number follows the visibility setting on the Home tab. Blocking screenshots in mySIM also masks the number in the widget. The operator, card label and device name may still be visible on your home screen. The stable and Preview widgets each use their own wallet.
+
 ## Activation and tools
 
 Scan a QR code, read an image or type the activation details. The generated QR code uses the `LPA:` prefix. Activation details and generated codes respect the global screenshot setting. The camera scanner always blocks screenshots.
 
-Both tools have built-in icons. Tap an installed tool to launch it. Otherwise the button opens its project page.
+Under **Tools → External tools**, installed apps use their own icons. Tap to open the app. If it’s missing, mySIM displays a bundled icon and opens the corresponding GitHub page.
 
 - [EasyEUICC](https://github.com/moon-cacke/OpenEUICC#readme) manages profiles on compatible removable eSIMs. See the [upstream releases](https://gitea.angry.im/PeterCxy/OpenEUICC/releases) for downloads.
 - [SIM Air](https://github.com/ken-0819/SIM-Air) lets you view, change or restore the SIM country code and carrier name for each slot.

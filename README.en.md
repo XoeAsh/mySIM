@@ -32,9 +32,13 @@ Archiving keeps the card and its history, pauses reminders and excludes it from 
 
 Restore a card from **Settings → Archived**. mySIM looks for compatible devices using the saved identifiers. If it cannot match a device or finds a conflicting link, it warns you before clearing the card’s device identifiers. You can select a device again after restoring. The card and its history stay intact. Older archives keep the identifiers stored at the time of upgrade.
 
+### Next expiry widget
+
+Go to **Tools → Add widget** to see the next card due on your home screen. The widget starts at 2×1 cells. Resize it to show the device name and how long you’ve held the card. Tap the widget to open the card. [See layout examples and privacy settings](docs/guide.en.md#next-expiry-widget).
+
 ### External tools
 
-**Tools** includes icons for [EasyEUICC](https://github.com/moon-cacke/OpenEUICC#readme) and [SIM Air](https://github.com/ken-0819/SIM-Air). Tap a tool to launch it or visit its project page if it is missing. Logging a renewal in mySIM does not make a payment. Device links only affect the local wallet.
+**Tools** shows the icons from your installed copies of [EasyEUICC](https://github.com/moon-cacke/OpenEUICC#readme) and [SIM Air](https://github.com/ken-0819/SIM-Air). Tap to launch the app. If it’s missing, mySIM shows a bundled icon and links to the project page. Logging a renewal in mySIM does not make a payment. Device links only affect the local wallet.
 
 ## Privacy and backups
 
