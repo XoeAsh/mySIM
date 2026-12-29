@@ -517,3 +517,6 @@ eSIM 载体名称	eSIM 載體名稱	eSIM medium name
 原设备不存在或绑定已变更。恢复时将清空本卡的设备编号，请重新选择设备。卡片和流水会保留。	原裝置不存在或綁定已變更。還原時將清空本卡的裝置編號，請重新選擇裝置。卡片和交易記錄會保留。	The device is missing or its link changed. Restoring clears this card’s device identifiers. Select a device again. The card and history will be kept.
 已恢复，请重新选择设备	已還原，請重新選擇裝置	Restored. Select a device again.
 暂无待到期的卡片	暫無待到期的卡片	No upcoming expiries
+添加小组件	新增小工具	Add widget
+外部工具	外部工具	External tools
+请长按桌面空白处，在小组件列表中选择 mySIM	請長按主畫面空白處，在小工具列表中選擇 mySIM	Touch and hold an empty area of your home screen, then select mySIM from the widgets list.

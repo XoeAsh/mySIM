@@ -1,5 +1,7 @@
 package top.isld.mysim
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -7,7 +9,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -50,8 +52,27 @@ private fun Context.tryOpen(intent: Intent?): Boolean {
 fun ToolsPage(padding: PaddingValues) {
     var refresh by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh++ }
+    val context = LocalContext.current
+    val ui = LocalUi.current
+    fun addWidget() {
+        val requested = runCatching {
+            val manager = AppWidgetManager.getInstance(context)
+            manager.isRequestPinAppWidgetSupported &&
+                manager.requestPinAppWidget(ComponentName(context, ExpiryWidget::class.java), null, null)
+        }.getOrDefault(false)
+        if (!requested) ui.toast(tr("请长按桌面空白处，在小组件列表中选择 mySIM"))
+    }
     ListPage(tr("工具"), outer = padding) {
-        items(externalTools, key = { it.packageName }) { tool -> ToolEntry(tool, refresh) }
+        item {
+            TextButton(tr("添加小组件"), ::addWidget,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                colors = ButtonDefaults.textButtonColorsPrimary())
+        }
+        item {
+            Group(tr("外部工具")) {
+                externalTools.forEach { ToolEntry(it, refresh) }
+            }
+        }
     }
 }
 
@@ -74,20 +95,18 @@ private fun ToolEntry(tool: ExternalTool, refresh: Int) {
             { url -> context.tryOpen(Intent(Intent.ACTION_VIEW, Uri.parse(url))) })
         if (!ok) ui.toast(tr("无法打开工具或 GitHub 页面，请检查浏览器设置"))
     }
-    Group {
-        BasicComponent(title = tool.name, summary = tr(tool.description), onClick = ::open,
-            startAction = {
-                val icon = Modifier.padding(end = 12.dp).size(42.dp)
-                val image = localIcon
-                if (image != null) Image(image, null, icon)
-                else Image(painterResource(tool.icon), null, icon)
-            },
-            endActions = {
-                TextButton(if (installed) tr("打开") else "GitHub", ::open,
-                    modifier = Modifier.padding(start = 8.dp), minWidth = 68.dp, minHeight = 36.dp,
-                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    textStyle = MiuixTheme.textStyles.body2,
-                    colors = ButtonDefaults.textButtonColorsPrimary())
-            })
-    }
+    BasicComponent(title = tool.name, summary = tr(tool.description), onClick = ::open,
+        startAction = {
+            val icon = Modifier.padding(end = 12.dp).size(42.dp)
+            val image = localIcon
+            if (image != null) Image(image, null, icon)
+            else Image(painterResource(tool.icon), null, icon)
+        },
+        endActions = {
+            TextButton(if (installed) tr("打开") else "GitHub", ::open,
+                modifier = Modifier.padding(start = 8.dp), minWidth = 68.dp, minHeight = 36.dp,
+                insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                textStyle = MiuixTheme.textStyles.body2,
+                colors = ButtonDefaults.textButtonColorsPrimary())
+        })
 }

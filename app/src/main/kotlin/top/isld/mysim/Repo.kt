@@ -35,8 +35,13 @@ object Repo {
         private set
     private var readOnly = false
     private val loaded = kotlinx.coroutines.CompletableDeferred<Unit>()
-    fun refreshWhenReady(done: () -> Unit) {
-        scope.launch { try { loaded.await(); refresh() } finally { done() } }
+    fun refreshWhenReady(widgetsOnly: Boolean = false, done: () -> Unit) {
+        scope.launch {
+            try {
+                loaded.await()
+                if (widgetsOnly) updateWidgets() else refresh()
+            } finally { done() }
+        }
     }
     var ready by mutableStateOf(false)
         private set

@@ -5,71 +5,56 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:paddingHorizontal="10dp"
-    android:paddingVertical="3dp"
+    android:paddingVertical="5dp"
     android:background="@drawable/widget_surface"
     tools:ignore="HardcodedText">
-    <!-- 选择器仅展示示例，实际内容由 RemoteViews 写入。 -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1.2"
-        android:gravity="center_vertical">
+    <LinearLayout style="@style/WidgetRow" android:layout_weight="1.24">
         <ImageView
             android:id="@+id/widget_logo"
-            android:layout_width="19dp"
+            android:layout_width="wrap_content"
             android:layout_height="match_parent"
             android:layout_marginEnd="5dp"
             android:scaleType="fitCenter"
-            android:src="@mipmap/logo"
+            android:src="@drawable/widget_logo"
             android:contentDescription="@null" />
         <TextView
             android:id="@+id/widget_title"
-            style="@style/WidgetLine"
-            android:layout_width="0dp"
-            android:layout_weight="1"
-            android:layout_marginEnd="4dp"
-            android:fontFamily="sans-serif-medium"
-            android:autoSizeMinTextSize="8dp"
-            android:autoSizeMaxTextSize="13sp"
+            style="@style/WidgetLeft"
             android:text="mySIM" />
         <TextView
             android:id="@+id/widget_status"
-            style="@style/WidgetLine"
-            android:layout_width="wrap_content"
+            style="@style/WidgetRight"
             android:text="@string/expiry_widget_example_status"
             android:textColor="@color/widget_accent" />
     </LinearLayout>
-    <TextView
-        android:id="@+id/widget_phone"
-        style="@style/WidgetLine"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1.12"
-        android:autoSizeMaxTextSize="14sp"
-        android:text="+86 138••••1234" />
-    <LinearLayout
-        android:id="@+id/widget_bottom"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:gravity="center_vertical">
+    <LinearLayout android:id="@+id/widget_middle" style="@style/WidgetRow">
         <TextView
-            android:id="@+id/widget_type"
-            android:textSize="10sp"
-            android:autoSizeMaxTextSize="10sp"
-            style="@style/WidgetLine"
-            android:layout_width="wrap_content"
+            android:id="@+id/widget_phone"
+            style="@style/WidgetLeft"
+            android:text="+86 138••••1234" />
+        <TextView
+            android:id="@+id/widget_device"
+            style="@style/WidgetRight"
+            android:visibility="gone" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/widget_extra" style="@style/WidgetRow" android:visibility="gone">
+        <TextView
+            android:id="@+id/widget_extra_device"
+            style="@style/WidgetLeft"
+            android:textColor="@color/widget_secondary" />
+        <TextView
+            android:id="@+id/widget_extra_held"
+            style="@style/WidgetRight" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/widget_bottom" style="@style/WidgetRow">
+        <TextView
+            android:id="@+id/widget_start"
+            style="@style/WidgetLeft"
             android:textColor="@color/widget_secondary"
             android:text="eSIM" />
         <TextView
-            android:id="@+id/widget_date"
-            style="@style/WidgetLine"
-            android:layout_width="0dp"
-            android:layout_weight="1"
-            android:layout_marginStart="2dp"
-            android:autoSizeMinTextSize="7.5dp"
-            android:gravity="end|center_vertical"
-            android:textColor="@color/widget_secondary"
+            android:id="@+id/widget_end"
+            style="@style/WidgetRight"
             android:text="@string/expiry_widget_example_date" />
     </LinearLayout>
 </LinearLayout>
