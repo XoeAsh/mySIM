@@ -1,0 +1,5 @@
+<resources>
+    <string name="expiry_widget_name">Next expiry</string>
+    <string name="expiry_widget_example_status">3d left</string>
+    <string name="expiry_widget_example_date">Expires 2030-06-18</string>
+</resources>

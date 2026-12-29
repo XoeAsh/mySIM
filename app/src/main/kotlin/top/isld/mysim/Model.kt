@@ -161,10 +161,9 @@ data class Card(
 
     val homeExpiry get() = expiry?.let { tr("{0} 到期", it) } ?: tr("未设定")
 
-    fun homeStatus(day: LocalDate): String {
-        val status = status(day)
-        return "${typeName(type)} · " + if (Language.english) status else status.replace(" ", "")
-    }
+    fun compactStatus(day: LocalDate): String = status(day).let { if (Language.english) it else it.replace(" ", "") }
+
+    fun homeStatus(day: LocalDate) = "${typeName(type)} · ${compactStatus(day)}"
 
     fun status(day: LocalDate): String {
         if (archived != null) return tr("已归档")

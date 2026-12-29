@@ -10,6 +10,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.core.graphics.drawable.toBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -56,6 +62,13 @@ private fun ToolEntry(tool: ExternalTool, refresh: Int) {
     val pm = context.packageManager
     fun launchIntent() = runCatching { pm.getLaunchIntentForPackage(tool.packageName) }.getOrNull()
     val installed = remember(tool, refresh) { launchIntent() != null }
+    val size = with(LocalDensity.current) { 42.dp.roundToPx() }
+    // 读取系统合成后的自适应图标，包括本机安装的版本和图标蒙版。
+    val localIcon by produceState<ImageBitmap?>(null, refresh, size) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { pm.getApplicationIcon(tool.packageName).toBitmap(size, size).asImageBitmap() }.getOrNull()
+        }
+    }
     fun open() {
         val ok = tool.open({ context.tryOpen(launchIntent()) },
             { url -> context.tryOpen(Intent(Intent.ACTION_VIEW, Uri.parse(url))) })
@@ -64,7 +77,10 @@ private fun ToolEntry(tool: ExternalTool, refresh: Int) {
     Group {
         BasicComponent(title = tool.name, summary = tr(tool.description), onClick = ::open,
             startAction = {
-                Image(painterResource(tool.icon), null, Modifier.padding(end = 12.dp).size(42.dp))
+                val icon = Modifier.padding(end = 12.dp).size(42.dp)
+                val image = localIcon
+                if (image != null) Image(image, null, icon)
+                else Image(painterResource(tool.icon), null, icon)
             },
             endActions = {
                 TextButton(if (installed) tr("打开") else "GitHub", ::open,

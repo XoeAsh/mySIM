@@ -60,4 +60,4 @@ Copyright © 2026 XoeAsh · [GNU GPL-3.0](LICENSE)
 
 「设置 → 关于」提供版本信息、源码、使用指南和离线许可全文。
 
-界面使用 [miuix](https://github.com/compose-miuix-ui/miuix)（[许可全文](app/src/main/assets/LICENSE-miuix.txt)）。项目还使用 AndroidX、[ZXing](https://github.com/zxing/zxing)、[kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization) 和 [libphonenumber](https://github.com/google/libphonenumber) 区号数据。主题设置页参考了 [KernelSU](https://github.com/tiann/KernelSU/blob/v3.3.2/manager/app/src/main/java/me/weishu/kernelsu/ui/screen/colorpalette/ColorPaletteScreenMiuix.kt)。工具图标来自 EasyEUICC unpriv-v1.2.0 和 SIM Air 3.0.0。相关图标和商标归各自权利人所有。
+界面使用 [miuix](https://github.com/compose-miuix-ui/miuix)（[许可全文](app/src/main/assets/LICENSE-miuix.txt)）。项目还使用 AndroidX、[ZXing](https://github.com/zxing/zxing)、[kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization) 和 [libphonenumber](https://github.com/google/libphonenumber) 区号数据。主题设置页参考了 [KernelSU](https://github.com/tiann/KernelSU/blob/v3.3.2/manager/app/src/main/java/me/weishu/kernelsu/ui/screen/colorpalette/ColorPaletteScreenMiuix.kt)。工具图标来自 EasyEUICC v1.7.2-unpriv 和 SIM Air 3.0.0。相关图标和商标归各自权利人所有。

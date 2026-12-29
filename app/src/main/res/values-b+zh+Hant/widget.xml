@@ -1,0 +1,5 @@
+<resources>
+    <string name="expiry_widget_name">最近到期</string>
+    <string name="expiry_widget_example_status">剩3天</string>
+    <string name="expiry_widget_example_date">2030-06-18 到期</string>
+</resources>

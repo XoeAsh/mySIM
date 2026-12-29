@@ -1,0 +1,9 @@
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_surface"
+    android:gravity="center"
+    android:text="@string/expiry_widget_name"
+    android:textColor="@color/widget_secondary"
+    android:textSize="12sp" />

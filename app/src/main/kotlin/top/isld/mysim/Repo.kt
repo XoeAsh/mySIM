@@ -112,9 +112,19 @@ object Repo {
 
     fun refresh() {
         today = LocalDate.now()
+        updateWidgets()
         if (ready && !readOnly) {
             Reminder.refresh(app)
             if (broken.isEmpty()) CalendarSync.refresh(cards)
+        }
+    }
+    internal fun updateWidgets() {
+        if (!ready) return
+        try {
+            ExpiryWidget.refresh(app, cards, LocalDate.now())
+        } catch (e: RuntimeException) {
+            // 桌面服务故障不能中断卡片保存、通知和日历同步。
+            android.util.Log.w("ExpiryWidget", "Update failed: ${e.javaClass.simpleName}")
         }
     }
     val canSync get() = ready && !readOnly && broken.isEmpty()
@@ -233,7 +243,7 @@ object Settings {
         Repo.refresh()
     }
     fun hour(v: Int) { hour = v; prefs.edit().putInt("hour", v).apply(); Repo.refresh() }
-    fun showNumbers(v: Boolean) { showNumbers = v; prefs.edit().putBoolean("numbers", v).apply() }
+    fun showNumbers(v: Boolean) { showNumbers = v; prefs.edit().putBoolean("numbers", v).apply(); Repo.updateWidgets() }
     fun rootSim(v: Boolean) { rootSim = v; prefs.edit().putBoolean("rootSimDb", v).apply() }
-    fun secure(v: Boolean) { secure = v; prefs.edit().putBoolean("secure", v).apply() }
+    fun secure(v: Boolean) { secure = v; prefs.edit().putBoolean("secure", v).apply(); Repo.updateWidgets() }
 }
