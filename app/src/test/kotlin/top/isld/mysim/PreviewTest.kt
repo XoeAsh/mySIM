@@ -42,7 +42,7 @@ class PreviewTest {
         val future = c.copy(expiry = mar)
         val permanent = c.copy(expiry = null)
         val cards = listOf(permanent, future, expired, c, older)
-        assertEquals(listOf(older, expired, c, future, permanent), cards.sortedBy { it.expiryOrder })
+        assertEquals(listOf(older, expired, c, future, permanent), cards.sortedWith(Card.displayOrder))
     }
 
     @Test fun editingBalancePreservesUnchangedHistory() {

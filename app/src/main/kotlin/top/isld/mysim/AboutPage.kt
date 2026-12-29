@@ -1,6 +1,5 @@
 package top.isld.mysim
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -13,16 +12,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -51,8 +47,6 @@ fun AboutPage() {
     val behavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
     val accent = MiuixTheme.colorScheme.primary
-    val resources = LocalResources.current
-    val icon = remember(resources) { resources.getDrawable(R.mipmap.logo, null).toBitmap(320, 320).asImageBitmap() }
     fun progress(): Float {
         if (state.firstVisibleItemIndex > 0) return 1f
         val height = state.layoutInfo.visibleItemsInfo.firstOrNull()?.size ?: return 0f
@@ -84,7 +78,7 @@ fun AboutPage() {
                     scaleX = 1f - .08f * fade
                     scaleY = scaleX
                 }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Image(icon, null, Modifier.size(88.dp))
+                    AppIcon(88.dp)
                     Text("mySIM", Modifier.padding(top = 12.dp, bottom = 5.dp), fontWeight = FontWeight.Bold,
                         fontSize = 35.sp, color = MiuixTheme.colorScheme.onBackground)
                     Text("v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", fontSize = 14.sp,
@@ -96,7 +90,7 @@ fun AboutPage() {
                     verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     GlassCard(Modifier.fillMaxWidth()) {
                         ValuePreference(tr("查看源代码"), "GitHub") { open("") }
-                        ArrowPreference(title = tr("使用指南"), onClick = { open("/blob/main/docs/guide.md") })
+                        ArrowPreference(title = tr("使用指南"), onClick = { open(if (Language.english) "/blob/main/docs/guide.en.md" else "/blob/main/docs/guide.md") })
                         ArrowPreference(title = tr("反馈问题"), onClick = { open("/issues") })
                     }
                     GlassCard(Modifier.fillMaxWidth()) {

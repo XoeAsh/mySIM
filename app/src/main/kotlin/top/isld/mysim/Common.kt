@@ -63,8 +63,10 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
-import androidx.compose.ui.platform.LocalResources
-import androidx.core.graphics.drawable.toBitmap
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
@@ -137,14 +139,20 @@ internal fun Card.listTitle(): String {
     return "$carrier ($name)"
 }
 
+// 使用启动图标的原始图层，统一裁切，避免依赖厂商提供的自适应图标蒙版。
+@Composable
+internal fun AppIcon(size: Dp, modifier: Modifier = Modifier, description: String? = null) {
+    Box(modifier.size(size).squircleClip(size * .23f).background(colorResource(R.color.brand))) {
+        Image(painterResource(R.drawable.logo_front), description, Modifier.matchParentSize().scale(1.5f))
+    }
+}
+
 @Composable
 fun Logo(data: String) {
-    val resources = LocalResources.current
-    val image = remember(data, resources) {
-        (Images.logo(data) ?: resources.getDrawable(R.mipmap.logo, null).toBitmap(144, 144)).asImageBitmap()
-    }
-    val icon = Modifier.padding(end = 4.dp).size(36.dp)
-    Image(image, tr("运营商 Logo"), if (data.isEmpty()) icon else icon.squircleClip(8.dp))
+    val image = remember(data) { Images.logo(data)?.asImageBitmap() }
+    val icon = Modifier.padding(end = 4.dp)
+    if (image == null) AppIcon(36.dp, icon, tr("运营商 Logo"))
+    else Image(image, tr("运营商 Logo"), icon.size(36.dp).squircleClip(8.dp))
 }
 
 @Composable

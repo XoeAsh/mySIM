@@ -165,7 +165,7 @@ fun BackupPage() {
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) work({ Images.read(context, uri).decodeToString() }) { parse(it, null) }
     }
-    fun export(pass: String?) { pending = ExportRequest(encrypt, pass, secrets, Repo.cards.map(Devices.book::resolve)); create.launch(tr("mySIM-{0}{1}.json", Repo.today, if (pass == null) "" else tr("-加密"))) }
+    fun export(pass: String?) { pending = ExportRequest(encrypt, pass, secrets, Repo.cards); create.launch(tr("mySIM-{0}{1}.json", Repo.today, if (pass == null) "" else tr("-加密"))) }
 
     ListPage(tr("备份与恢复"), ui::back) {
         item {
@@ -212,7 +212,7 @@ fun CostPage() {
     val today = Repo.today
     val rows = remember(Repo.cards, today) {
         Repo.cards.filter { it.archived == null && !it.expired(today) && it.start <= today }
-            .map { it to it.rate(RateUnit.MONTH) }
+            .sortedWith(Card.displayOrder).map { it to it.rate(RateUnit.MONTH) }
     }
     val totals = remember(rows) {
         rows.groupBy { it.first.currency }.toSortedMap().mapValues { (_, group) ->

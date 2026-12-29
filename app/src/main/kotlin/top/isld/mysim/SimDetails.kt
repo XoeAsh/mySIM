@@ -32,14 +32,14 @@ internal data class SimDetails(
         "EID".takeIf { eid.isNotBlank() },
     ).joinToString(" · ").ifEmpty { tr("未读到卡号和手机号") }
 
-    fun applyTo(into: Card): Pair<Card, List<String>> {
+    fun applyTo(into: Card): Card {
         val region = country.uppercase()
         val split = Dial.split(phone, region)
         val number = split?.second ?: phone.removePrefix("+")
         val zones = split?.let { Dial.countries(it.first) }.orEmpty()
         val regionDial = Dial.codeForCountry(region)
         val keepPhone = number.isEmpty() && into.number.isNotEmpty()
-        val card = into.copy(
+        return into.copy(
             type = type, carrier = carrier.take(80).ifEmpty { into.carrier },
             carrierId = carrierId.ifEmpty { into.carrierId }, mcc = mcc.ifEmpty { into.mcc }, mnc = mnc.ifEmpty { into.mnc },
             imei = imei, deviceKey = "",
@@ -48,8 +48,6 @@ internal data class SimDetails(
             iso = if (keepPhone) into.iso else if (split == null) region.takeIf { regionDial != null } ?: into.iso
                 else if (region in zones) region else zones.singleOrNull() ?: into.iso,
         )
-        return card to listOfNotNull(tr("号码").takeIf { number.isEmpty() }, "ICCID".takeIf { iccid.isEmpty() },
-            "EID".takeIf { type == ESIM && eid.isEmpty() })
     }
 }
 
@@ -121,13 +119,13 @@ private fun Card.phoneKey(): Pair<String, String>? {
 }
 
 internal fun simKey(raw: String): String {
-    val key = Backup.iccidKey(raw).replace("-", "")
+    val key = raw.filterNot { it.isWhitespace() || it == '-' }.uppercase()
     return if (key.length >= 16 && key.endsWith('F') && key.dropLast(1).all(Char::isDigit)) key.dropLast(1) else key
 }
 
 /** 只比较此次真正读到的字段，避免用草稿中保留的旧值触发误报。 */
 internal fun SimDetails.matches(cards: List<Card>, draft: Card): List<ProfileMatch> {
-    val read = applyTo(Card(id = draft.id, start = draft.start)).first
+    val read = applyTo(Card(id = draft.id, start = draft.start))
     val key = simKey(iccid)
     val phone = read.phoneKey()
     return cards.mapNotNull { saved ->

@@ -13,7 +13,6 @@ SM-DP+ 请填域名，不含 https://	SM-DP+ 請填域名，不含 https://	Ente
 删除	刪除	Delete
 归档 {0} 张卡？	歸檔 {0} 張卡？	Archive {0} cards?
 删除 {0} 张卡？	刪除 {0} 張卡？	Delete {0} cards?
-将暂停到期提醒，可在设置中恢复。	將暫停到期提醒，可在設定中還原。	Reminders will pause. Restore these cards in Settings.
 卡片和全部流水将被永久删除，无法撤销。	卡片和全部流水將被永久刪除，無法撤銷。	The cards and their entire history will be deleted permanently.
 永久删除	永久刪除	Delete permanently
 未能完成批量操作，请重试	未能完成批量操作，請重試	Could not update the selected cards. Try again
@@ -50,7 +49,6 @@ SM-DP+ 请填域名，不含 https://	SM-DP+ 請填域名，不含 https://	Ente
 持有日期	持有日期	Acquired
 {0} · 已持有 {1} 天	{0} · 已持有 {1} 天	{0} · Held for {1} days
 国家或地区	國家或地區	Country or region
-设备	裝置	Device
 详细说明	詳細說明	Details
 到期日期	到期日期	Expiry date
 长期有效	長期有效	No expiry
@@ -72,7 +70,6 @@ SM-DP+ 地址	SM-DP+ 地址	SM-DP+ address
 恢复卡片？	還原卡片？	Restore card?
 归档卡片？	歸檔卡片？	Archive card?
 恢复后将按全局设置提醒到期，有效卡片将纳入持有成本统计。	還原後將按全局設定提醒到期，有效卡片將納入持有成本統計。	Restoring applies your reminder settings and includes valid cards in holding costs.
-保留卡片资料和记录，暂停提醒并从统计中移除。可在设置中恢复。	保留卡片資料和記錄，暫停提醒並從統計中移除。可在設定中還原。	This keeps your card and history, pauses reminders and excludes it from costs. You can restore it in Settings.
 恢复	還原	Restore
 已恢复	已還原	Restored
 已归档	已歸檔	Archived
@@ -121,19 +118,13 @@ eSIM 激活二维码	eSIM 啟用QR 碼	eSIM activation QR code
 保存后以此余额为准，删除之前的流水将不再改变余额。	保存後以此餘額為準，刪除之前的流水將不再改變餘額。	Saving sets the current balance. Removing older entries will no longer change it.
 保存	保存	Save
 请检查输入	請檢查輸入	Check your input
-从设备库选择	從裝置庫選擇	Choose from devices
 管理设备	管理裝置	Manage devices
-添加设备	添加裝置	Add device
 读取失败	讀取失敗	Could not read data
-从卡包和系统 SIM 卡读取并去重	從卡包和系統 SIM 卡讀取並去重	Find unique EIDs on saved and system SIMs
-从已保存的卡片提取并去重	從已保存的卡片提取並去重	Find unique EIDs on saved cards
+从卡包和系统 SIM 卡读取并去重	從卡包和系統 SIM 卡讀取並去重	Find unique IMEIs on saved and system SIMs
+从已保存的卡片提取并去重	從已保存的卡片提取並去重	Find unique IMEIs on saved cards
 导入设备列表	匯入裝置列表	Import device list
-设备资料	裝置資料	Device details
-设备名	裝置名	Device name
-删除设备	刪除裝置	Remove device
 EID 需为 32 位数字	EID 需為 32 位數字	An EID must contain 32 digits
 请填写设备名	請填寫裝置名	Enter a device name
-删除设备？	刪除裝置？	Remove device?
 导入设备？	匯入裝置？	Import devices?
 导入	匯入	Import
 天	天	Days
@@ -171,9 +162,7 @@ Carrier ID 请填非负整数，MCC 为 3 位，MNC 为 2 或 3 位数字	Carrie
 移除 Logo	移除 Logo	Remove logo
 卡片类型	卡片類型	Card type
 运营商	電信業者	Carrier
-国际区号，如 +86	國際區號，如 +86	Country code, e.g. +44
 未指定	未指定	Unspecified
-手机号，不含区号	手機號，不含區號	Phone number without country code
 自定义 emoji，留空使用国旗	自定義 emoji，留空使用國旗	Emoji (leave blank for flag)
 套餐信息 · 可空	套餐資訊 · 可空	Plan (optional)
 详细说明 · 可空	詳細說明 · 可空	Details (optional)
@@ -197,7 +186,6 @@ SM-DP+ OID · 可空	SM-DP+ OID · 可空	SM-DP+ OID (optional)
 类型	類型	Type
 地区	地區	Region
 确认更新 SIM 资料？	確認更新 SIM 資料？	Update SIM details?
-{0}\n未读到的字段保留原值，请核对是否为同一张卡。	{0}\n未讀到的字段保留原值，請核對是否為同一張卡。	{0}\nMissing fields stay unchanged. Check that this is the same card.
 填入	填入	Fill in
 放弃编辑？	放棄編輯？	Discard changes?
 本次修改不会保存。	本次修改不會保存。	Your changes will not be saved.
@@ -214,7 +202,6 @@ ICCID 已存在	ICCID 已存在	Duplicate ICCID
 卡槽有变化或系统不允许读取，请重试	卡槽有變化或系統不允許讀取，請重試	SIM slot changed or access denied. Try again
 没有可更新的资料	沒有可更新的資料	Nothing to update
 {0} · 数量	{0} · 數量	{0} · Length
-{0} · 单位	{0} · 單位	{0} · Unit
 主页	主頁	Home
 设置	設定	Settings
 全部	全部	All
@@ -362,12 +349,10 @@ Root 授权或读取超时，请重试	Root 授權或讀取超時，請重試	Ro
 始终禁止截屏	始終禁止截圖	Block screenshots
 开启后所有页面禁止截屏。扫码页面始终禁止截屏	開啟後所有頁面禁止截圖。掃碼頁面始終禁止截圖	Applies to all pages. The scanner always blocks screenshots
 数据	資料	Data
-已保存 {0} 台设备	已保存 {0} 台裝置	{0} devices saved
 备份与恢复	備份與還原	Backup & restore
 尚未备份	尚未備份	No backups yet
 上次备份后有更改	上次備份後有更改	Changes since last backup
 移除预览示例	移除預覽示例	Remove demo cards
-mySIM {0} · 离线使用，不联网\n界面组件来自 miuix（Apache-2.0）	mySIM {0} · 離線使用，不聯網\n界面組件來自 miuix（Apache-2.0）	mySIM {0} · Offline, no internet access\nUI components by miuix (Apache-2.0)
 操作失败，请检查文件和存储空间	操作失敗，請檢查檔案和儲存空間	Check the file and free storage
 页面已重建，未写入数据，请重新导出	頁面已重建，未寫入資料，請重新匯出	Page reloaded. Nothing was written. Export again
 加密	加密	Encrypted
@@ -453,43 +438,23 @@ mySIM-{0}{1}.json	mySIM-{0}{1}.json	mySIM-{0}{1}.json
 CSV 或 TXT，每行填写 IMEI,设备名,可选 EID	CSV 或 TXT，每行填寫 IMEI,裝置名,選填 EID	CSV or TXT, one IMEI, device name and optional EID per row
 IMEI 需为 15 位数字	IMEI 需為 15 位數字	Enter a 15-digit IMEI
 Root 模式 · 读取 ICCID、EID、IMEI 和手机号	Root 模式 · 讀取 ICCID、EID、IMEI 和手機號	Root mode · Read ICCID, EID, IMEI and phone number
-仅移除设备名和绑定，卡片资料保持不变。	僅移除裝置名和綁定，卡片資料保持不變。	Remove the name and binding. Saved card details will stay unchanged.
 从卡片导入设备	從卡片匯入裝置	Import devices from cards
 以下资料存在相同字段，继续填入吗？	以下資料有相同欄位，繼續填入嗎？	These profiles have matching fields. Continue?
 共 {0} 台，其中 {1} 台已有记录。	共 {0} 台，其中 {1} 台已有記錄。	{0} devices, including {1} existing entries.
 发现重复资料	發現重複資料	Possible duplicate
-已按 EID 绑定 · 管理设备	已按 EID 綁定 · 管理裝置	Linked by EID · Manage devices
-待补充 IMEI · EID 尾号 {0}	待補充 IMEI · EID 尾號 {0}	Enter IMEI · EID ending in {0}
 未读到 IMEI，可手动添加	未讀到 IMEI，可手動新增	No IMEI found. Add one manually.
 此 IMEI 已保存，请编辑已有设备	此 IMEI 已儲存，請編輯已有裝置	IMEI already saved. Edit the existing device.
-绑定 EID · 可空	綁定 EID · 選填	Linked EID (optional)
 继续填入	繼續填入	Continue
 设备库仅保存在本机。每个 IMEI 可绑定一个 EID。	裝置庫僅儲存在本機。每個 IMEI 可綁定一個 EID。	Devices are stored locally. Each IMEI can link to one EID.
 该 EID 已绑定其他 IMEI	該 EID 已綁定其他 IMEI	EID already linked to another IMEI
 请检查 IMEI、设备名和可选 EID，不能重复或与已有绑定冲突	請檢查 IMEI、裝置名和選填的 EID，不能重複或與已有綁定衝突	Check each IMEI, device name and optional EID for errors, duplicates or conflicting links.
 选择设备	選擇裝置	Choose device
 IMEI · 可空	IMEI · 選填	IMEI (optional)
-IMEI 可稍后补充。绑定 EID 后，可在卡片中选择对应的设备。	IMEI 可稍後補充。綁定 EID 後，可在卡片中選擇對應的裝置。	You can add an IMEI later. Link an EID to select the corresponding device on a card.
-{0}\n未读到 IMEI，填入后将清空此卡的 IMEI。其他未读到的字段保留原值。	{0}\n未讀到 IMEI，填入後將清除此卡的 IMEI。其他未讀到的欄位保留原值。	{0}\nNo IMEI was read. Continuing will clear this card’s IMEI. Other missing fields stay unchanged.
 {0}（卡槽{1}）	{0}（卡槽{1}）	{0} (SIM slot {1})
-保存卡片时将添加「未命名设备」，可在设备管理中改名。	儲存卡片時將新增「未命名裝置」，可在裝置管理中改名。	Saving will add an unnamed device. Rename it in Manage devices.
-在设备管理中改名	在裝置管理中改名	Rename in Manage devices
 已添加未命名设备，可在设备管理中改名	已新增未命名裝置，可在裝置管理中改名	An unnamed device was added. Rename it in Manage devices.
 未命名设备	未命名裝置	Unnamed device
 未填写 IMEI	未填寫 IMEI	No IMEI
 设备管理	裝置管理	Manage devices
-仅可迁移到已填写 IMEI 且未绑定其他 EID 的设备。	僅可遷移到已填寫 IMEI 且未綁定其他 EID 的裝置。	Choose a device with an IMEI and no other EID linked.
-将更新 {0} 条 eSIM 资料的设备和 IMEI，其中 {1} 条已归档。实体卡不变。此操作只修改 mySIM 记录。	將更新 {0} 筆 eSIM 資料的裝置和 IMEI，其中 {1} 筆已封存。實體卡不變。此操作只修改 mySIM 記錄。	Update the device and IMEI on {0} eSIM profiles, including {1} archived. Physical SIMs stay unchanged. Only mySIM records are affected.
-已迁移 EID，更新了 {0} 条资料	已遷移 EID，更新了 {0} 筆資料	EID moved. Updated {0} profiles
-暂无可迁移的 EID	暫無可遷移的 EID	No EID available to move
-未绑定设备	未綁定裝置	No device linked
-确认迁移 EID？	確認遷移 EID？	Move EID?
-请先添加可用设备	請先新增可用裝置	Add an eligible device first
-迁移	遷移	Move
-迁移 EID	遷移 EID	Move EID
-迁移失败，请检查设备绑定和存储空间	遷移失敗，請檢查裝置綁定和儲存空間	Move failed. Check device links and storage.
-选择目标设备	選擇目標裝置	Choose destination
-选择要迁移的 EID	選擇要遷移的 EID	Choose an EID to move
 取消设备关联	取消裝置關聯	Unlink device
 工具	工具	Tools
 打开	開啟	Open
@@ -500,9 +465,6 @@ IMEI 可稍后补充。绑定 EID 后，可在卡片中选择对应的设备。	
 从图片识别 IMEI	從圖片辨識 IMEI	Read IMEI from image
 未识别到有效 IMEI	未辨識到有效 IMEI	No valid IMEI found
 将 IMEI 条形码置于画面中央	將 IMEI 條碼置於畫面中央	Center the IMEI barcode in the frame
-此 EID 已绑定设备，换设备请使用迁移 EID。	此 EID 已綁定裝置，換裝置請使用遷移 EID。	This EID is linked to a device. Use Move EID to change devices.
-读到的 IMEI 与 EID 绑定不一致，请先迁移 EID	讀到的 IMEI 與 EID 綁定不一致，請先遷移 EID	Read IMEI conflicts with the EID binding. Move the EID first.
-{0}\n此 EID 已绑定设备，将使用设备库中的 IMEI。	{0}\n此 EID 已綁定裝置，將使用裝置庫中的 IMEI。	{0}\nThis EID is linked to a device. Its saved IMEI will be used.
 eSIM 载体	eSIM 載體	eSIM medium
 未选择	未選擇	Not selected
 设备卡槽	裝置卡槽	Device slot
@@ -513,20 +475,15 @@ eSIM 载体	eSIM 載體	eSIM medium
 设备变更将在保存卡片时生效。重新选设备将取消本次设备变更。	儲存卡片時才會更新裝置。重新選擇裝置會取消此次裝置變更。	Device changes take effect when you save the card. Selecting a different device cancels these changes.
 收起	收合	Collapse
 展开	展開	Expand
-保存卡片后才会更新设备库和所有关联资料。	儲存卡片後才會更新裝置庫和所有關聯資料。	Saving the card updates the device library and all linked profiles.
 单位	單位	Unit
 区号	區號	Code
 {0} 个卡槽 · {1} 个载体	{0} 個卡槽 · {1} 個載體	Slots {0} · eSIM media {1}
-卡槽名称	卡槽名稱	Slot name
 删除卡槽	刪除卡槽	Delete slot
 将解除相关绑定并清除关联资料的卡槽和 IMEI，保留卡片和载体。	將解除相關綁定並清除關聯資料的卡槽和 IMEI，保留卡片和載體。	Linked profiles will lose their slot and IMEI. Cards and eSIM media will be kept.
-载体名称	載體名稱	Medium name
 EID · 可空	EID · 可空	EID · Optional
 绑定卡槽	綁定卡槽	Linked slot
 解除「{0}」与卡槽「{1}」的绑定	解除「{0}」與卡槽「{1}」的綁定	Unlink “{0}” from slot “{1}”
-更改绑定后，所有关联此载体的 eSIM 资料将同步更新，包括已归档的资料。	變更綁定後，所有關聯此載體的 eSIM 資料將同步更新，包括已封存的資料。	Changing this link updates all associated eSIM profiles, including archived profiles.
 删除载体	刪除載體	Delete eSIM medium
-请填写载体名称	請填寫載體名稱	Enter a name for the eSIM medium
 此 EID 已保存，请编辑已有载体	此 EID 已儲存，請編輯已有載體	This EID is saved. Edit its existing record.
 将清除关联资料的载体、EID 和卡槽关联，保留卡片和设备卡槽。	將清除關聯資料的載體、EID 和卡槽關聯，保留卡片和裝置卡槽。	Linked profiles will lose their eSIM medium, EID and slot link. Cards and device slots will be kept.
 添加卡槽	新增卡槽	Add slot
@@ -550,3 +507,12 @@ EID · 可空	EID · 可空	EID · Optional
 项目许可	專案授權	License
 第三方许可	第三方授權	Third-party licenses
 无法打开链接，请检查浏览器设置	無法開啟連結，請檢查瀏覽器設定	Could not open the link. Check your browser settings.
+设备与卡槽名称	裝置與卡槽名稱	Device and slot name
+eSIM 载体名称	eSIM 載體名稱	eSIM medium name
+请填写 eSIM 载体名称	請填寫 eSIM 載體名稱	Enter a name for the eSIM medium
+更改绑定只会更新未归档的 eSIM 资料。	變更綁定只會更新未封存的 eSIM 資料。	Changing this link only updates unarchived eSIM profiles.
+保存卡片后才会更新设备库和关联的未归档资料。	儲存卡片後才會更新裝置庫和關聯的未封存資料。	Saving the card updates the device library and linked profiles that are not archived.
+将暂停到期提醒，固定保存当前 EID 和 IMEI。可在设置中恢复。	將暫停到期提醒，保留當前 EID 和 IMEI。可在設定中還原。	Reminders will pause and the current EID and IMEI will be kept as a snapshot. Restore these cards in Settings.
+保留卡片和流水，暂停提醒。归档时的 EID 和 IMEI 将固定保存，不再跟随设备变更。	保留卡片和交易記錄，暫停提醒。封存時的 EID 和 IMEI 將固定儲存，不再隨裝置變更。	The card and history will be kept and reminders paused. Device changes will no longer affect the saved EID and IMEI.
+原设备不存在或绑定已变更。恢复时将清空本卡的设备编号，请重新选择设备。卡片和流水会保留。	原裝置不存在或綁定已變更。還原時將清空本卡的裝置編號，請重新選擇裝置。卡片和交易記錄會保留。	The device is missing or its link changed. Restoring clears this card’s device identifiers. Select a device again. The card and history will be kept.
+已恢复，请重新选择设备	已還原，請重新選擇裝置	Restored. Select a device again.

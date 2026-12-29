@@ -28,7 +28,7 @@ class App : Application() {
 
 /** 全部卡片保存在应用私有目录的一个 JSON 文件里，整体原子写入。主线程提交快照，后台按顺序写入。 */
 object Repo {
-    private lateinit var app: Context
+    private lateinit var app: Application
     private lateinit var file: AtomicFile
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     var writing by mutableStateOf(false)
@@ -53,8 +53,8 @@ object Repo {
     var problem by mutableStateOf<String?>(null)
         private set
 
-    fun init(context: Context) {
-        app = context.applicationContext
+    fun init(context: Application) {
+        app = context
         file = AtomicFile(File(app.filesDir, "wallet.json"))
         scope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -141,6 +141,7 @@ object Repo {
         if (!canSync) { done(false); return }
         val updated = cards.map { c ->
             when {
+                c.archived != null -> c.detachDevice()
                 c.esimKey in book.carriers && c.esimKey !in devices.carriers ->
                     if (c.type == ESIM) c.selectCarrier(null) else c.copy(eid = "", esimKey = "")
                 c.deviceKey in book.slots && c.deviceKey !in devices.slots -> c.selectSlot(null)

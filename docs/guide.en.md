@@ -1,0 +1,113 @@
+# mySIM user guide
+
+[Project home](../README.en.md) · [简体中文](guide.md) · [Download the latest release](https://github.com/XoeAsh/mySIM/releases/latest)
+
+## Add a card
+
+Tap **+** on the home screen. The default type is physical SIM. Enter the calling code and local phone number side by side. For a shared calling code, choose the country or region on the next row. Choose eSIM to link an eSIM medium and store activation details.
+
+Entering the carrier name suggests a logo. You can choose another logo from the library or open the gallery from inside the library. A manually selected logo takes precedence.
+
+### Read a system SIM
+
+Tap **Read system SIM** on the add or edit page. Select a profile, review the changes and fill in the draft. Changes to the card and device library take effect together when you save the card.
+
+| Mode | What it reads |
+| --- | --- |
+| Standard | Active SIMs that Android makes available to the app. Fields depend on permissions and the device. |
+| Root | Active and inactive profiles from the phone database, plus the IMEI when available for an active slot. Enable root in Settings after granting access to `su`. |
+
+- mySIM prefers the name on the SIM over the current network name. When available, the root list shows the calling code and last four digits of the phone number and ICCID. Inactive profiles may include removed cards.
+- If a phone number or ICCID matches another card, review the matching names and fields. The check includes archived cards and excludes the card being edited. Sharing an EID or IMEI alone does not trigger a duplicate warning.
+- If both EID and IMEI are available, the confirmation shows new records, empty fields to fill, and any links to remove or create. A partial read does not automatically change an eSIM link.
+- Expand **Advanced information** to edit Carrier ID, MCC, MNC and ICCID. EID and IMEI come from the device library on active profiles. Tap a populated field on the details page to copy it.
+
+<details>
+<summary>How root access works</summary>
+
+The [reader script](../app/src/main/assets/read-telephony.sh) checks common paths for the Android user 0 telephony database. The app queries a temporary copy in its private cache and removes the files after reading. The next launch cleans up any copy left behind by an interrupted process. Keep the script output private.
+
+Only reading a system SIM or importing devices from cards uses this database workflow. You can switch off root access and continue using standard reads or manual entry.
+
+</details>
+
+## Slots, IMEIs and eSIM media
+
+Open **Settings → Manage devices**. Name a slot or medium first and add the identifier later if needed.
+
+- A **device slot** has a name and an IMEI. For a dual-SIM phone, create separate records such as “Phone, slot 1” and “Phone, slot 2”. Enter an IMEI manually, scan a barcode, read an image or import it from cards. Physical SIMs select a slot directly.
+- An **eSIM medium** is the chip or removable adapter that holds eSIM profiles. Its identifier is the EID. Each medium can link to one slot, and each slot can link to one medium. Either may remain unlinked. Selecting a medium on an eSIM profile shows the linked slot and IMEI.
+
+When reading a SIM, mySIM first looks up the identifier. For an unfamiliar identifier it fills an empty field on the selected record where possible. Otherwise it adds an unnamed record that you can rename later.
+
+### Move a removable eSIM
+
+1. Add the destination slot in **Manage devices** or choose an existing slot.
+2. Open the eSIM medium and change **Linked slot**. Choose **Unlinked** to detach it.
+3. If another medium already uses that slot, check which link will be removed before you save.
+
+Unarchived profiles on that medium update together. The displaced medium becomes unlinked. Physical SIMs, archived identifiers, phone numbers, balances, expiry dates and history stay unchanged. This only updates local records.
+
+### Import a device list
+
+Use a UTF-8 CSV or TXT file. Each row contains the 15-digit IMEI, device name and optionally a 32-digit EID. The header is optional. These identifiers are examples.
+
+```csv
+IMEI,name,EID
+123456789012345,Phone slot 1,
+123456789012346,Phone slot 2,89000000000000000000000000000001
+```
+
+A blank EID preserves an existing link. To unlink a medium, edit it in **Manage devices**.
+
+## Sorting, archiving and restoring
+
+The home, batch management and holding costs lists show dated cards in ascending order of expiry. Cards without an expiry date come last, with the shortest holding time first. The costs list only includes eligible cards.
+
+Archive a card from its details, or long-press a card on the home screen to manage several cards. Archiving pauses reminders, removes synced expiry events and excludes the card from costs. Card details and history remain. The device links are removed, but the EID and IMEI at the time of archiving are still available under **Advanced information**. Older archives keep the identifiers stored when you upgraded.
+
+To restore, open the card under **Settings → Archived** and choose restore.
+
+- Physical SIMs match a slot by IMEI. eSIMs match a medium by EID and check any saved IMEI against the current link. Restoring cannot move other profiles.
+- If the medium remains unlinked and the old slot has been deleted, only the medium is restored.
+- If the device is missing or the link conflicts, the confirmation warns you that the card’s device identifiers will be cleared. Cancel to keep the archive intact. After confirming, edit the card to select a device again. The ICCID, number, balance and history remain.
+
+## Reminders and calendar sync
+
+Enable **Has expiry date** on a card and set the reminder lead time and hour in Settings. When the lead time exceeds one day, mySIM also reminds you one day before expiry and on the expiry date. Android battery controls may delay delivery.
+
+Calendar sync is optional. After you grant permission and choose a writable calendar, mySIM adds an all-day event for each eligible card. You can exclude individual cards. Renewals update the event. Archiving or disabling sync removes it. Disable sync and let cleanup finish before revoking calendar permissions.
+
+Events may include the carrier and card nickname. The calendar account may sync them to other devices. Changing a calendar event does not change the card.
+
+## Renewals, balances and holding costs
+
+The renewal method describes what to do, such as sending a text or topping up. The renewal rule chooses the starting date. Days are fixed intervals. Months and years follow the calendar.
+
+For example, a card expires on May 20 and you renew it on May 10 for 30 days. Extending the old expiry date gives June 19. Starting from the operation date gives June 9. The latter option also lets you enter an earlier operation date.
+
+| Entry | Effect |
+| --- | --- |
+| `10` | Deducts 10 from the balance. |
+| `-10` | Adds 10 to the balance as a top-up. |
+| `0` or blank | Updates the expiry date without changing the balance. |
+| Quick renewal | Uses the saved cycle and fee. A blank balance skips the deduction. Insufficient funds cancel the operation. |
+
+Tap **Quick renewal** once to preview the change and again within four seconds to confirm. Cards without an expiry date have no renewal action. Review and edit notes in the transaction history. After you manually reset the balance, removing an older entry will no longer reverse its balance change.
+
+**Holding costs** includes unarchived cards that have started and have not expired. Monthly totals are grouped by currency. Averages use 365 days and 12 months per year. Balance changes do not affect these rates.
+
+## Activation and tools
+
+Scan a QR code, read an image or type the activation details. The generated QR code uses the `LPA:` prefix. Activation details and generated codes respect the global screenshot setting. The camera scanner always blocks screenshots.
+
+Both tools have built-in icons. Tap an installed tool to launch it. Otherwise the button opens its project page.
+
+- [EasyEUICC](https://github.com/moon-cacke/OpenEUICC#readme) manages profiles on compatible removable eSIMs. See the [upstream releases](https://gitea.angry.im/PeterCxy/OpenEUICC/releases) for downloads.
+- [SIM Air](https://github.com/ken-0819/SIM-Air) lets you view, change or restore the SIM country code and carrier name for each slot.
+
+## Backup and transfer
+
+In **Settings → Backup & restore**, choose whether to include activation details. Consider password encryption and keep both the file and password safe. The app does not store the password.
+
+Import adds new cards only. It skips matching IDs and ICCIDs, ignoring spaces, hyphens and a trailing padding F on long numeric ICCIDs. Backups with top-up renewals require mySIM 2.2.1 or later. The device library stays local. Import matches unarchived cards against the local library and preserves existing links. Check ambiguous matches in **Manage devices**. Stable and Preview have independent devices, reminders and permissions.

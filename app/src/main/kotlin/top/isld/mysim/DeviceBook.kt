@@ -29,6 +29,14 @@ internal fun Card.selectSlot(slot: Slot?) = copy(imei = slot?.imei.orEmpty(), de
 internal fun Card.selectCarrier(carrier: EsimCarrier?) =
     copy(eid = carrier?.eid.orEmpty(), esimKey = carrier?.key.orEmpty(), imei = "", deviceKey = "")
 
+/** 归档时保留已显示的编号。旧版归档或备份中的本机关联也在加载时去掉。 */
+internal fun Card.detachDevice(): Card =
+    if (deviceKey.isEmpty() && esimKey.isEmpty()) this else copy(deviceKey = "", esimKey = "")
+
+internal fun Card.archiveOn(day: Day) = copy(archived = day, deviceKey = "", esimKey = "")
+
+internal class RestorePlan(val card: Card, val needsSetup: Boolean)
+
 /** 绑定只在载体上存一份。卡片的号码快照用于导出，不能反过来覆盖本机绑定。 */
 @Serializable
 internal data class DeviceBook(
@@ -48,10 +56,34 @@ internal data class DeviceBook(
         require(bySlot.size == carriers.values.count { it.slotKey.isNotEmpty() })
     }
 
-    fun carrier(c: Card) = if (c.type == ESIM) carriers[c.esimKey] ?: byEid[c.eid.trim()] else null
-    fun device(c: Card) = if (c.type == ESIM) slots[carrier(c)?.slotKey] else slots[c.deviceKey] ?: byImei[c.imei]
+    fun carrier(c: Card) = if (c.archived == null && c.type == ESIM)
+        carriers[c.esimKey] ?: byEid[c.eid.trim()] else null
+    fun device(c: Card) = when {
+        c.archived != null -> null
+        c.type == ESIM -> slots[carrier(c)?.slotKey]
+        else -> slots[c.deviceKey] ?: byImei[c.imei]
+    }
     fun name(c: Card) = device(c)?.label.orEmpty()
+
+    // 只匹配当前设备库。恢复历史资料不能建立新绑定或挤掉另一个载体。
+    fun restore(c: Card): RestorePlan {
+        require(c.archived != null)
+        val active = c.copy(archived = null, deviceKey = "", esimKey = "", imei = "", eid = "")
+        val slot = byImei[c.imei]
+        if (c.type == PHYSICAL) return RestorePlan(active.selectSlot(slot), c.imei.isNotBlank() && slot == null)
+        if (c.eid.isBlank() && c.imei.isBlank()) return RestorePlan(active, false)
+        val e = byEid[c.eid.trim()]
+        if (e == null) return RestorePlan(active, true)
+        val bound = slots[e.slotKey]
+        if (c.imei.isNotBlank() && bound?.imei != c.imei) {
+            // 卡槽记录已被移除，但原载体仍在且空闲，可以只恢复载体。
+            if (bound != null || slot != null) return RestorePlan(active, true)
+        }
+        return RestorePlan(resolve(active.selectCarrier(e)), false)
+    }
+
     fun resolve(c: Card): Card {
+        if (c.archived != null) return c.detachDevice()
         val e = carrier(c)
         val s = device(c)
         if (c.deviceKey == s?.key.orEmpty() && c.imei == s?.imei.orEmpty() &&
@@ -76,7 +108,8 @@ internal data class DeviceBook(
     fun removeCarrier(key: String) = copy(carriers = carriers - key)
 
     // 仅旧版迁移和导入使用。保留本地已有的绑定（包括主动解绑），有歧义时不猜测。
-    fun register(cards: List<Card>): DeviceBook {
+    fun register(input: List<Card>): DeviceBook {
+        val cards = input.filter { it.archived == null }
         val nextSlots = slots.toMutableMap()
         val identifiers = byImei.toMutableMap()
         for (card in cards) {
@@ -108,6 +141,7 @@ internal data class DeviceBook(
     }
 
     fun imported(c: Card): Card {
+        if (c.archived != null) return c.detachDevice()
         if (c.type == ESIM && c.eid.isBlank() && c.esimKey !in carriers) {
             val s = slots[c.deviceKey] ?: byImei[c.imei]
             val placeholder = bySlot[s?.key]?.takeIf { it.eid.isBlank() }
@@ -138,7 +172,7 @@ internal data class DeviceBook(
 
     fun candidates(rows: List<SimDetails>, cards: List<Card>, model: String): List<Slot> {
         val active = rows.filter { it.enabled && it.slot >= 0 && validImei(it.imei) }
-        return (active.map { it.imei } + cards.map { it.imei }).filter(::validImei).distinct().map { id ->
+        return (active.map { it.imei } + cards.filter { it.archived == null }.map { it.imei }).filter(::validImei).distinct().map { id ->
             val index = active.filter { it.imei == id }.map { it.slot }.distinct().singleOrNull()
             val s = byImei[id] ?: Slot(id)
             if (s.name.isNotBlank() || index == null) s else s.copy(name = tr("{0}（卡槽{1}）", model.take(48), index + 1))

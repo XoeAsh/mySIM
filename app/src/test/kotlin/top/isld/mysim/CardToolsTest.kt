@@ -24,14 +24,14 @@ class CardToolsTest {
     @Test fun simNameAndTextNetworkCodesTakePriority() {
         val row = SimInfoRows.parse(mapOf("spn" to "Home", "display_name" to "Custom", "carrier_name" to "Roaming",
             "carrier_id" to "27", "mcc_string" to "001", "mnc_string" to "007", "mnc" to "7"))
-        val card = row.applyTo(original).first
+        val card = row.applyTo(original)
         assertEquals("Home", card.carrier)
         assertEquals("27", card.carrierId)
         assertEquals("001 / 007", card.networkCode)
         assertEquals("07", SimInfoRows.parse(mapOf("mnc" to "7")).mnc)
         assertEquals("", SimInfoRows.operator("NO SERVICE", "無服務", "SIM 2"))
         assertEquals("", SimInfoRows.parse(mapOf("carrier_id" to "-1")).carrierId)
-        assertEquals(card, SimInfoRows.parse(emptyMap()).applyTo(card).first)
+        assertEquals(card, SimInfoRows.parse(emptyMap()).applyTo(card))
     }
 
     @Test fun backupRetainsNewFieldsAndAcceptsOlderCards() {
@@ -210,7 +210,7 @@ class CardToolsTest {
         val inactive = active.copy(slot = -1, enabled = false)
         val rows = matchSlots(listOf(active, inactive, inactive.copy(eid = "")), mapOf(0 to imei, 1 to other))
         assertEquals(listOf(other, "", ""), rows.map { it.imei })
-        assertEquals("", inactive.applyTo(original.copy(imei = other)).first.imei)
+        assertEquals("", inactive.applyTo(original.copy(imei = other)).imei)
         assertEquals(mapOf(0 to imei), RootSimReader.parseImeis(listOf("0 $imei","1 $other","1 $imei","0 $imei","0 denied"), listOf(0,1)))
     }
 
@@ -230,7 +230,7 @@ class CardToolsTest {
         assertEquals("", book.removeCarrier(e.key).resolve(c).imei)
     }
 
-    @Test fun conflictMovesAllMatchingProfilesIncludingArchivedButLeavesPhysicalAlone() {
+    @Test fun conflictMovesActiveProfilesOnlyAndLeavesPhysicalAlone() {
         val book = DeviceBook().merge(listOf(Device(imei, "A", original.eid), Device(other, "B", secondEid)))
         val a = book.resolve(original)
         val b = book.resolve(original.copy(eid = secondEid))
@@ -238,8 +238,8 @@ class CardToolsTest {
         val plan = book.planRead(a, read(original.eid, other))
         val next = plan.patch!!.apply(book)!!
         assertEquals(2, plan.notes.count { "解除" in it })
-        assertEquals(listOf(other,other,imei,""), cards.map { next.resolve(it).imei })
-        assertEquals(listOf("B","B","A",""), cards.map(next::name))
+        assertEquals(listOf(other,imei,imei,""), cards.map { next.resolve(it).imei })
+        assertEquals(listOf("B","","A",""), cards.map(next::name))
         assertEquals(2, next.carriers.size)
         assertEquals(1, next.bySlot.size)
         assertEquals(other, Backup.parse(Backup.export(listOf(next.resolve(a)), null)).single().imei)

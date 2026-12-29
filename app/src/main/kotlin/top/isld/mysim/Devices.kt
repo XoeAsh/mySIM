@@ -104,7 +104,7 @@ private fun SlotEditor(seed: Slot, close: () -> Unit) {
     var name by remember(seed) { mutableStateOf(seed.name) }
     var deleting by remember { mutableStateOf(false) }
     Sheet(true, tr("设备卡槽"), close) {
-        Field(tr("卡槽名称"), name, 64) { name = it }
+        Field(tr("设备与卡槽名称"), name, 64) { name = it }
         Field(tr("IMEI · 可空"), id, 24, type = KeyboardType.Number) { id = it.filterNot(Char::isWhitespace) }
         ImeiImport { id = it }
         book.bySlot[seed.key]?.let { Hint(tr("eSIM 载体") + " · " + it.short) }
@@ -133,18 +133,18 @@ private fun CarrierEditor(seed: EsimCarrier, close: () -> Unit) {
     val slots = book.slots.values.toList()
     val displaced = book.bySlot[target]?.takeIf { it.key != seed.key }
     Sheet(true, tr("eSIM 载体"), close) {
-        Field(tr("载体名称"), name, 64) { name = it }
+        Field(tr("eSIM 载体名称"), name, 64) { name = it }
         Field(tr("EID · 可空"), eid, 40, type = KeyboardType.Number) { eid = it.filterNot(Char::isWhitespace) }
         Choice(tr("绑定卡槽"), listOf(tr("未绑定")) + slots.map { it.short }, slots.indexOfFirst { it.key == target } + 1) {
             target = slots.getOrNull(it - 1)?.key.orEmpty()
         }
         if (displaced != null) Hint(tr("解除「{0}」与卡槽「{1}」的绑定", displaced.short, book.slots.getValue(target).short))
-        Hint(tr("更改绑定后，所有关联此载体的 eSIM 资料将同步更新，包括已归档的资料。"))
+        Hint(tr("更改绑定只会更新未归档的 eSIM 资料。"))
         if (seed.key in book.carriers) TextButton(tr("删除载体"), { deleting = true }, Modifier.fillMaxWidth().padding(bottom = 12.dp))
         Buttons(tr("取消"), tr("保存"), close, !Repo.writing) {
             when {
                 eid.isNotEmpty() && !validEid(eid) -> ui.toast(tr("EID 需为 32 位数字"))
-                eid.isEmpty() && name.isBlank() -> ui.toast(tr("请填写载体名称"))
+                eid.isEmpty() && name.isBlank() -> ui.toast(tr("请填写 eSIM 载体名称"))
                 book.byEid[eid]?.key?.let { it != seed.key } == true -> ui.toast(tr("此 EID 已保存，请编辑已有载体"))
                 else -> ui.saveDevices(book.put(seed.copy(eid = eid, name = name.trim(), slotKey = target)), close)
             }

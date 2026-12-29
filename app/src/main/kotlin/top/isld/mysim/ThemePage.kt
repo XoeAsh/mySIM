@@ -16,6 +16,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -25,7 +26,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -124,7 +126,7 @@ fun ThemePage() {
     val ui = LocalUi.current
     val theme = Settings.theme
     val dark = theme.isDark()
-    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    val wide = LocalWindowInfo.current.containerSize.width >= with(LocalDensity.current) { 600.dp.roundToPx() }
     ListPage(tr("主题设置"), ui::back, gap = 8.dp) {
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp).selectableGroup(),
@@ -194,7 +196,7 @@ private fun ScalePreference(percent: Int, setScale: (Int) -> Unit) {
                 showKeyPoints = true, keyPoints = listOf(0.8f, 0.9f, 1f, 1.1f), magnetThreshold = 0.01f)
         })
     OverlayDialog(show = dialog, title = tr("界面缩放"), onDismissRequest = { dialog = false }) {
-        var picked by remember(percent) { mutableStateOf(percent) }
+        var picked by remember(percent) { mutableIntStateOf(percent) }
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             NumberPicker(picked, { picked = it }, Modifier.fillMaxWidth(), range = 80..110, label = { "$it%" })
             Buttons(tr("取消"), tr("确定"), { dialog = false }) { dialog = false; setScale(picked) }

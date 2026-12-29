@@ -7,8 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
-import android.icu.lang.UCharacter
-import android.icu.lang.UProperty
+import android.icu.text.UnicodeSet
 import android.icu.text.BreakIterator
 import android.net.Uri
 import android.util.Base64
@@ -85,10 +84,14 @@ object Images {
 
     fun activation(bytes: ByteArray): Activation {
         val img = decode(bytes, 2048)
-        val px = IntArray(img.width * img.height).also { img.getPixels(it, 0, img.width, 0, 0, img.width, img.height) }
-        val text = scan(RGBLuminanceSource(img.width, img.height, px))
-        return Activation.parse(requireNotNull(text) { tr("没有识别到二维码，请换一张清晰的图片") })
+        try {
+            val px = IntArray(img.width * img.height).also { img.getPixels(it, 0, img.width, 0, 0, img.width, img.height) }
+            val text = scan(RGBLuminanceSource(img.width, img.height, px))
+            return Activation.parse(requireNotNull(text) { tr("没有识别到二维码，请换一张清晰的图片") })
+        } finally { img.recycle() }
     }
+
+    private val emoji by lazy { UnicodeSet("[:Emoji:]").freeze() }
 
     fun isEmoji(s: String): Boolean {
         if (s.isEmpty()) return true
@@ -99,7 +102,7 @@ object Images {
         return when {
             first < 128 -> s.endsWith("\u20e3")
             first in 0x1f1e6..0x1f1ff -> s.codePointCount(0, s.length) == 2
-            else -> UCharacter.hasBinaryProperty(first, UProperty.EMOJI)
+            else -> emoji.contains(first)
         }
     }
 }

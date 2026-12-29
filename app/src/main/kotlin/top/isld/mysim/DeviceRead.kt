@@ -35,7 +35,7 @@ internal fun DeviceBook.planRead(c: Card, row: SimDetails): ReadPlan {
     val notes = mutableListOf<String>()
     // 再次读卡以已保存设备库为准，不能沿用上一次尚未保存的临时载体。
     val source = if (c.esimKey.isNotEmpty() && c.esimKey !in carriers) c.copy(eid = "", esimKey = "") else c
-    val raw = row.applyTo(source).first
+    val raw = row.applyTo(source)
     val current = carrier(source)
     val eid = row.eid.takeIf { row.type == ESIM && validEid(it) }
     val imei = row.imei.takeIf { row.enabled && validImei(it) }

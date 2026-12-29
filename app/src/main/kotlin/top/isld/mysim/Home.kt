@@ -141,9 +141,9 @@ private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
     var filter by rememberSaveable { mutableIntStateOf(0) }
     val cards = remember(Repo.cards) { Repo.cards.filter { it.archived == null } }; val today = Repo.today; val show = Settings.showNumbers
     val shown = remember(cards, today, query, filter, Language.option, Devices.book) { cards.filter {
-        (Devices.book.resolve(it).matches(query) || Devices.book.name(it).contains(query.trim(), true) ||
+        (it.matches(query) || Devices.book.name(it).contains(query.trim(), true) ||
             Devices.book.carrier(it)?.label?.contains(query.trim(), true) == true) && when (filter) { 1 -> it.dueWithin(today, 30); 2 -> it.expired(today); 3 -> it.type == ESIM; 4 -> it.type == PHYSICAL; else -> true }
-    }.sortedBy { it.expiryOrder } }
+    }.sortedWith(Card.displayOrder) }
 
     val target = menu
     Sheet(target != null, target?.listTitle().orEmpty(), { menu = null }) {

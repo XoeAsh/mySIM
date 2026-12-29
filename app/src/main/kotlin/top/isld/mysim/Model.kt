@@ -159,8 +159,6 @@ data class Card(
 
     fun dueWithin(day: LocalDate, days: Long) = archived == null && left(day)?.let { it in 0L..days } == true
 
-    val expiryOrder: LocalDate get() = expiry ?: LocalDate.MAX
-
     val homeExpiry get() = expiry?.let { tr("{0} 到期", it) } ?: tr("未设定")
 
     fun homeStatus(day: LocalDate): String {
@@ -252,6 +250,10 @@ data class Card(
     }
 
     companion object {
+        // 到期日相同的卡保留原顺序。长期有效的卡排在最后，持有天数少的在前。
+        val displayOrder = compareBy<Card> { it.expiry ?: LocalDate.MAX }
+            .thenByDescending { if (it.expiry == null) it.start else null }
+
         fun describe(due: Due, day: LocalDate): String {
             val d = ChronoUnit.DAYS.between(day, due.date)
             return when {

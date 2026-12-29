@@ -12,8 +12,7 @@ class RootSimTest {
         "card_id" to eid, "number" to "+44 7700 900123", "iso_country_code" to "gb")
 
     @Test fun embedded() {
-        val (result, missing) = SimInfoRows.parse(row).applyTo(card)
-        assertTrue(missing.isEmpty())
+        val result = SimInfoRows.parse(row).applyTo(card)
         assertEquals(ESIM, result.type)
         assertEquals(eid, result.eid)
         assertEquals(iccid, result.iccid)
@@ -24,8 +23,7 @@ class RootSimTest {
     @Test fun physical() {
         val real = row + mapOf("is_embedded" to "0", "card_id" to (iccid + "F"), "number" to "",
             "phone_number_source_ims" to "+12025550123")
-        val (result, missing) = SimInfoRows.parse(real).applyTo(card)
-        assertTrue(missing.isEmpty())
+        val result = SimInfoRows.parse(real).applyTo(card)
         assertEquals(PHYSICAL, result.type)
         assertEquals("", result.eid)
         assertEquals("+1", result.dial)
@@ -36,8 +34,8 @@ class RootSimTest {
     @Test fun retainInactiveAndUnassignedRows() {
         val off = SimInfoRows.parse(row + ("sim_id" to "-1"))
         assertFalse(off.enabled)
-        assertEquals(eid, off.applyTo(card).first.eid)
-        assertEquals(iccid, off.applyTo(card).first.iccid)
+        assertEquals(eid, off.applyTo(card).eid)
+        assertEquals(iccid, off.applyTo(card).iccid)
         assertTrue(off.label.startsWith("未启用"))
         assertFalse(off.summary.contains(iccid))
         assertFalse(SimInfoRows.parse(row - "sim_id").enabled)
@@ -48,9 +46,8 @@ class RootSimTest {
     @Test fun missingValuesPreserveDraft() {
         val draft = card.copy(iccid = iccid, eid = eid, number = "2025550123", dial = "+1", iso = "US")
         val masked = row + mapOf("number" to "***", "card_id" to "1234", "icc_id" to "null")
-        val (result, missing) = SimInfoRows.parse(masked).applyTo(draft)
+        val result = SimInfoRows.parse(masked).applyTo(draft)
         assertEquals(draft, result)
-        assertEquals(3, missing.size)
     }
 
     @Test fun alternateColumnNames() {

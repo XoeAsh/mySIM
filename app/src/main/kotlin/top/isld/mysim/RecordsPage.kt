@@ -69,7 +69,7 @@ fun RecordsPage(id: String) {
             return
         }
         val message = buildList {
-            if (next.expiry != card.expiry) add(tr("到期日将恢复为 {0}。", next.expiry ?: "长期有效"))
+            if (next.expiry != card.expiry) add(tr("到期日将恢复为 {0}。", next.expiry ?: tr("长期有效")))
             else if (record.kind == Kind.RENEW) add(tr("当前到期日不变。"))
             if (next.balance != card.balance) {
                 add(if (next.balance.isEmpty()) tr("余额将恢复为未填写。") else tr("余额将变为 {0} {1}。", next.balance, card.currency))

@@ -102,16 +102,14 @@ object Backup {
 
     fun plan(incoming: List<Card>, local: List<Card>): ImportPlan {
         val ids = local.map { it.id }.toSet()
-        val iccids = local.map { iccidKey(it.iccid) }.filter { it.isNotEmpty() }.toMutableSet()
+        val iccids = local.map { simKey(it.iccid) }.filter { it.isNotEmpty() }.toMutableSet()
         val (same, rest) = incoming.partition { it.id in ids }
         val (dup, fresh) = rest.partition {
-            val key = iccidKey(it.iccid)
+            val key = simKey(it.iccid)
             key.isNotEmpty() && !iccids.add(key)
         }
         return ImportPlan(fresh, same.size, dup.size)
     }
-
-    fun iccidKey(raw: String) = raw.filterNot { it.isWhitespace() }.uppercase()
 
     class BadBackup : IllegalArgumentException(tr("不是有效的 mySIM 备份，或文件已损坏"))
     private fun bad(): Nothing = throw BadBackup()

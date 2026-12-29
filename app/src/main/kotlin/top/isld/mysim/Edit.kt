@@ -109,6 +109,10 @@ fun EditPage(id: String) {
     val assets = context.assets
     val scope = rememberCoroutineScope()
     val original = remember { Repo.find(id) }
+    if (id.isNotEmpty() && (original == null || original.archived != null)) {
+        LaunchedEffect(id) { ui.back() }
+        return
+    }
     val newId = rememberSaveable { java.util.UUID.randomUUID().toString() }
     val initial = remember { draftOf(original ?: Card(id = newId, type = PHYSICAL, start = Repo.today)) }
     var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf(initial) }
@@ -179,8 +183,9 @@ fun EditPage(id: String) {
                 tr("已有余额或余额变动记录，不能直接更换币种")
             }
         }
-        val same = if (card.iccid.isEmpty()) null else Repo.cards.firstOrNull { it.id != card.id && simKey(it.iccid) == simKey(card.iccid) }
-        if (same != null && !ignoreTwin && confirmedIccid != simKey(card.iccid)) { twin = same; askTwin = true } else commit(card)
+        val key = simKey(card.iccid)
+        val same = if (key.isEmpty()) null else Repo.cards.firstOrNull { it.id != card.id && simKey(it.iccid) == key }
+        if (same != null && !ignoreTwin && confirmedIccid != key) { twin = same; askTwin = true } else commit(card)
     }
     fun close() { if (Repo.writing) return; if (draft == initial) ui.back() else leave = true }
     BackHandler { close() }
@@ -349,7 +354,7 @@ fun EditPage(id: String) {
                     val summary = buildList {
                         if (updates.isNotBlank()) add(updates)
                         addAll(plan.notes)
-                        if (plan.patch != null) add(tr("保存卡片后才会更新设备库和所有关联资料。"))
+                        if (plan.patch != null) add(tr("保存卡片后才会更新设备库和关联的未归档资料。"))
                     }.joinToString("\n")
                     Text(summary, style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurface)
                 }

@@ -2,6 +2,7 @@ package top.isld.mysim
 
 import android.Manifest.permission.READ_CALENDAR
 import android.Manifest.permission.WRITE_CALENDAR
+import android.app.Application
 import android.content.ContentProviderOperation
 import android.content.ContentValues
 import android.content.Context
@@ -15,7 +16,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.*
 import java.util.UUID
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -34,7 +34,7 @@ internal fun expiryEvents(cards: List<Card>) = cards.mapNotNull { c ->
 internal data class CalendarTarget(val id: Long, val label: String)
 
 internal object CalendarSync {
-    private lateinit var app: Context
+    private lateinit var app: Application
     private lateinit var prefs: SharedPreferences
     private lateinit var prefix: String
     private val worker = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
@@ -44,8 +44,8 @@ internal object CalendarSync {
     var error by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
 
-    fun init(c: Context) {
-        app = c.applicationContext
+    fun init(c: Application) {
+        app = c
         prefs = app.getSharedPreferences("expiry_calendar", Context.MODE_PRIVATE)
         val owner = prefs.getString("owner", null) ?: UUID.randomUUID().toString().also {
             prefs.edit().putString("owner", it).apply()
