@@ -5,8 +5,8 @@ import kotlin.test.*
 
 class ArchiveTest {
     private val day = LocalDate.of(2026, 12, 29)
-    private val slot = Slot("1".repeat(15), "Handset")
-    private val spare = Slot("2".repeat(15), "Tablet")
+    private val slot = Slot("1".repeat(15))
+    private val spare = Slot("2".repeat(15))
     private val chip = EsimCarrier("8".repeat(32), "Adapter", slot.key)
     private val book = DeviceBook().put(slot).put(spare).put(chip)
     private val card = book.resolve(Card(start = day.minusDays(120), eid = chip.eid,
@@ -31,7 +31,7 @@ class ArchiveTest {
     @Test fun legacyArchivesKeepNumbersEvenIfDeviceLibraryChanged() {
         val old = card.copy(archived = day)
         val edited = book.put(slot.copy(imei = "3".repeat(15))).put(chip.copy(eid = "4".repeat(32)))
-        for (b in listOf(edited, book.removeCarrier(chip.key), book.removeSlot(slot.key), DeviceBook())) {
+        for (b in listOf(edited, book.removeCarrier(chip.key), book.removeDevice(book.owner.getValue(slot.key).key), DeviceBook())) {
             assertEquals(card.archiveOn(day), b.resolve(old))
             assertEquals(card.archiveOn(day), b.imported(old))
             assertSame(b, b.register(listOf(old)))
@@ -40,7 +40,7 @@ class ArchiveTest {
     }
 
     @Test fun restoreMatchesIdentifiersAcrossNewRecordKeys() {
-        val replacement = Slot(slot.imei, "New name")
+        val replacement = Slot(slot.imei)
         val carrier = EsimCarrier(chip.eid, "New carrier", replacement.key)
         val current = DeviceBook().put(replacement).put(carrier)
         for (c in listOf(card, physical)) {
@@ -69,7 +69,7 @@ class ArchiveTest {
     }
 
     @Test fun carrierOnlyAndEmptySnapshotsDoNotInventDevices() {
-        val unbound = book.removeSlot(slot.key)
+        val unbound = book.removeDevice(book.owner.getValue(slot.key).key)
         val plan = unbound.restore(card.archiveOn(day))
         assertFalse(plan.needsSetup)
         assertEquals(chip.eid, plan.card.eid)

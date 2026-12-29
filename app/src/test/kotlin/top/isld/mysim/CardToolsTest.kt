@@ -8,7 +8,7 @@ import kotlin.test.*
 class CardToolsTest {
     private val day = LocalDate.of(2028, 2, 29)
     private val original = Card(start = day.minusDays(3), expiry = day, carrier = "Example",
-        number = "2025550123", dial = "+1", eid = "8".repeat(32), iccid = "9".repeat(19))
+        number = "2025550123", dial = "+1", eid = "89111111111111111111111111111136", iccid = "9".repeat(19))
 
     @Test fun inactiveProfileShowsBothTails() {
         val row = SimInfoRows.parse(mapOf("sim_id" to "-1", "is_embedded" to "1", "number" to "+12025550123",
@@ -60,7 +60,7 @@ class CardToolsTest {
         val bits = com.google.zxing.oned.Code128Writer().encode(imei, com.google.zxing.BarcodeFormat.CODE_128, 800, 160)
         val pixels = IntArray(bits.width * bits.height) { if (bits.get(it % bits.width, it / bits.width)) -16777216 else -1 }
         assertEquals(imei, Images.imei(com.google.zxing.RGBLuminanceSource(bits.width, bits.height, pixels)))
-        val device = Slot(imei, "Phone")
+        val device = Slot(imei)
         val book = DeviceBook().put(device)
         val card = original.copy(type = PHYSICAL).selectSlot(device)
         val corrected = device.copy(imei = other)
@@ -72,8 +72,8 @@ class CardToolsTest {
 
     @Test fun deviceImportChecksTheWholeFile() {
         val eid = original.eid
-        assertEquals(listOf(Device(imei, "Phone", eid), Device(other, "Watch")),
-            Devices.parse("\uFEFFIMEI,name,EID\r\n\"$imei\",Phone,$eid\r\n$other，Watch\n"))
+        assertEquals(listOf(Triple(imei, "Phone", eid), Triple(other, "Watch", "")),
+            Devices.parse("\uFEFFIMEI,name,EID\r\n\"$imei\",Phone,$eid\r\n$other，Watch\n").map { Triple(it.imei, it.name, it.eid) })
         assertFailsWith<IllegalArgumentException> { Devices.parse("$imei,A\n$imei,B") }
         assertFailsWith<IllegalArgumentException> { Devices.parse("$imei,A\n1,Short") }
         assertFailsWith<IllegalArgumentException> { Devices.parse("$imei,  ") }
@@ -92,8 +92,8 @@ class CardToolsTest {
         assertEquals(imei, card.imei)
         assertEquals(local, card.deviceKey)
         assertEquals("Tablet", book.carrier(card)?.label)
-        assertEquals("Tablet", book.name(card))
-        assertEquals("Phone", book.name(card.copy(type = PHYSICAL, deviceKey = "", imei = other)))
+        assertEquals("Tablet·卡1", book.name(card))
+        assertEquals("Phone·卡1", book.name(card.copy(type = PHYSICAL, deviceKey = "", imei = other)))
         assertFailsWith<IllegalArgumentException> { book.merge(listOf(Device(other, "Other", original.eid))) }
         assertEquals(local, Devices.parse("$imei,Updated", book).single().key)
         assertEquals(original.eid, Devices.parse("$imei,Updated", book).single().eid)
@@ -108,19 +108,19 @@ class CardToolsTest {
         assertEquals(2, next.slots.size)
         assertEquals(2, next.carriers.size)
         assertTrue(next.bySlot.isEmpty())
-        assertEquals("Phone", next.byImei.getValue(imei).name)
-        assertEquals("未命名设备", next.byImei.getValue(other).label)
+        assertEquals("Phone·卡1", next.label(next.byImei.getValue(imei)))
+        assertEquals("未命名设备·卡1", next.label(next.byImei.getValue(other)))
         assertSame(next, next.register(cards))
         val legacy = original.copy(eid = "", imei = imei)
         val placeholder = book.register(listOf(legacy))
-        assertEquals("Phone", placeholder.name(placeholder.imported(legacy)))
+        assertEquals("Phone·卡1", placeholder.name(placeholder.imported(legacy)))
     }
 
     @Test fun selectedBlankRecordsAreFilledWithoutRenaming() {
-        val first = Slot(name = "Travel")
-        val second = Slot(name = "Travel")
+        val first = Slot()
+        val second = Slot()
         val e = EsimCarrier(name = "Adapter", slotKey = first.key)
-        val book = DeviceBook().put(first).put(second).put(e)
+        val book = DeviceBook().put(Handset("Travel", listOf(first, second))).put(e)
         val selected = book.resolve(original.selectCarrier(e))
         val card = Backup.parse(Backup.export(listOf(selected), null)).single()
         val plan = book.planRead(card, read())
@@ -132,7 +132,7 @@ class CardToolsTest {
         assertEquals("", book.resolve(card).imei)
         assertEquals(imei, next.resolve(card).imei)
         assertEquals(original.eid, next.resolve(card).eid)
-        assertNull(plan.patch.apply(book.put(first.copy(name = "Changed"))))
+        assertNull(plan.patch.apply(book.put(book.owner.getValue(first.key).copy(name = "Changed"))))
         val physical = card.copy(type = PHYSICAL).selectSlot(second)
         val result = book.planRead(physical, read().copy(type = PHYSICAL, eid = ""))
         assertEquals(second.key, result.card.deviceKey)
@@ -144,7 +144,7 @@ class CardToolsTest {
         val empty = DeviceBook()
         val plan = empty.planRead(original.copy(eid = ""), read())
         val book = plan.patch!!.apply(empty)!!
-        assertEquals("未命名设备", book.device(plan.card)?.label)
+        assertEquals("未命名设备·卡1", book.name(plan.card))
         assertEquals("未命名设备", book.carrier(plan.card)?.label)
         assertEquals(imei, plan.card.imei)
         assertTrue(empty.slots.isEmpty())
@@ -198,11 +198,11 @@ class CardToolsTest {
         val slot = SimInfoRows.parse(mapOf("sim_id" to "0", "eid" to original.eid)).copy(imei = imei)
         val rows = listOf(slot, slot.copy(slot = 1, imei = other, eid = ""))
         val book = DeviceBook().register(listOf(original.copy(imei = imei)))
-        val choices = book.candidates(rows, emptyList(), "Xiaomi 13")
-        assertEquals(listOf("Xiaomi 13（卡槽1）","Xiaomi 13（卡槽2）"), choices.map { it.label })
-        val renamed = book.put(book.byImei.getValue(imei).copy(name = "Personal"))
-        assertEquals("Personal", renamed.candidates(rows, emptyList(), "Phone").first().label)
-        assertEquals("未命名设备", book.candidates(emptyList(), listOf(original.copy(imei = imei)), "Other").single().label)
+        val choices = DeviceBook().candidates(rows, emptyList(), "Xiaomi 13").single()
+        assertEquals(listOf("Xiaomi 13·卡1", "Xiaomi 13·卡2"), choices.slots.map(choices::label))
+        val renamed = book.put(book.handsets.values.single().copy(name = "Personal"))
+        assertEquals("Personal", renamed.candidates(rows, emptyList(), "Phone").first().name)
+        assertEquals("未命名设备", book.candidates(emptyList(), listOf(original.copy(imei = imei)), "Other").single().name)
     }
 
     @Test fun inactiveProfilesNeverInheritAnotherSlotsImei() {
@@ -215,7 +215,7 @@ class CardToolsTest {
     }
 
     @Test fun physicalSlotDoesNotImplyAnEidAndAnUnlinkedCarrierHasNoImei() {
-        val s = Slot(imei, "Phone")
+        val s = Slot(imei)
         val e = EsimCarrier(original.eid, "Adapter", s.key)
         val book = DeviceBook().put(s).put(e)
         val physical = original.copy(type = PHYSICAL, eid = "").selectSlot(s)
@@ -226,7 +226,7 @@ class CardToolsTest {
         assertEquals("", unlinked.resolve(c).imei)
         assertEquals("", unlinked.resolve(c).deviceKey)
         assertEquals(imei, unlinked.resolve(physical).imei)
-        assertEquals("", book.removeSlot(s.key).resolve(c).imei)
+        assertEquals("", book.removeDevice(book.owner.getValue(s.key).key).resolve(c).imei)
         assertEquals("", book.removeCarrier(e.key).resolve(c).imei)
     }
 
@@ -239,7 +239,7 @@ class CardToolsTest {
         val next = plan.patch!!.apply(book)!!
         assertEquals(2, plan.notes.count { "解除" in it })
         assertEquals(listOf(other,imei,imei,""), cards.map { next.resolve(it).imei })
-        assertEquals(listOf("B","","A",""), cards.map(next::name))
+        assertEquals(listOf("B·卡1","","A·卡1",""), cards.map(next::name))
         assertEquals(2, next.carriers.size)
         assertEquals(1, next.bySlot.size)
         assertEquals(other, Backup.parse(Backup.export(listOf(next.resolve(a)), null)).single().imei)
@@ -249,12 +249,12 @@ class CardToolsTest {
     }
 
     @Test fun editedTargetCannotBeSilentlyReusedByPendingRead() {
-        val slot = Slot(imei, "Phone")
+        val slot = Slot(imei)
         val book = DeviceBook().put(slot)
         val plan = book.planRead(original, read())
         assertNull(plan.patch!!.apply(book.put(slot.copy(imei = other))))
-        assertNull(plan.patch.apply(book.removeSlot(slot.key)))
-        val unrelated = Slot(other, "Spare")
+        assertNull(plan.patch.apply(book.removeDevice(book.owner.getValue(slot.key).key)))
+        val unrelated = Slot(other)
         val result = plan.patch.apply(book.put(unrelated))!!
         assertEquals(unrelated, result.byImei[other])
         assertEquals(imei, result.resolve(plan.card).imei)

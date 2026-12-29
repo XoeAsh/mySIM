@@ -5,10 +5,10 @@ import kotlin.test.*
 
 class CompletionTest {
     private val today = LocalDate.of(2026, 1, 31)
-    private val slot = Slot(imei = "490154203237518", name = "1", group = "Demo")
-    private val second = Slot(name = "2", group = "Demo")
+    private val slot = Slot(imei = "490154203237518")
+    private val second = Slot()
     private val medium = EsimCarrier(eid = "1".repeat(32), name = "Travel", slotKey = slot.key)
-    private val book = DeviceBook().put(slot).put(second).put(medium)
+    private val book = DeviceBook().put(Handset("Demo", listOf(slot, second))).put(medium)
     private val card = book.resolve(Card(start = today.minusDays(20), carrier = "Example",
         expiry = today, planExpiry = today.plusDays(4), balance = "12", fee = "3",
         tags = "A,B", accounts = "Google | Work | Main\nBank").selectCarrier(medium))
@@ -38,7 +38,7 @@ class CompletionTest {
     }
 
     @Test fun groupTagAndServiceFiltersApplyAcrossSlots() {
-        val filter = HomeFilter(group="Demo",tag="B",service="Google")
+        val filter = HomeFilter(group=book.handsets.keys.single(),tag="B",service="Google")
         assertTrue(filter.accept(card,book))
         assertTrue(filter.accept(card.copy(type=PHYSICAL).selectSlot(second),book))
         assertFalse(filter.copy(group="Other").accept(card,book))
@@ -60,16 +60,15 @@ class CompletionTest {
         assertTrue(notice.copy(identity="moved").dispatch(today,false,saved).send)
     }
 
-    @Test fun readStatusOnlyPreservesDeviceAndSkipsAmbiguousRecords() {
+    @Test fun statusIsTransientAndDoesNotChangeSavedCards() {
         val existing=card.copy(iccid="8900000000000000001")
         val row=SimDetails(-1,ESIM,"New","HK",existing.iccid,"","",enabled=false)
         val draft=Card(start=today)
         val comparison=Comparison(row,row.matches(listOf(existing),draft),draft)
-        assertTrue(statusUpdates(listOf(comparison,comparison)).isEmpty())
-        val changes=compareSims(statusUpdates(listOf(comparison)),WalletState(listOf(existing),book),emptySet())
-        val after=changes.state.cards.single()
-        assertEquals(false,after.profileActive)
-        assertEquals(existing,after.copy(profileActive=null,checkedOn=null,modified=0L))
+        val changes=compareSims(listOf(comparison),WalletState(listOf(existing),book),emptySet())
+        assertEquals(existing,changes.state.cards.single())
+        val text = Backup.export(changes.state.cards,null)
+        assertFalse("profileActive" in text || "checkedOn" in text)
     }
 
     @Test fun privateFieldMigrationAndDelimiters() {
@@ -82,12 +81,11 @@ class CompletionTest {
         assertFalse(validPrivateFields(listOf("","","123","","","")))
     }
 
-    @Test fun directoriesReturnRegionCarrierAndIssuer() {
-        assertEquals("HK",mccRegions["454"])
-        assertTrue(networkMatches("310 / 260").first().second.contains("T-Mobile"))
-        assertEquals("8985212",issuerFor("8985212000000000000F")?.first)
-        assertNull(issuerFor("777700"))
-        assertTrue(networkMatches("46000").first().second.contains("China Mobile"))
+    @Test fun dateDifferences() {
+        val day = LocalDate.of(2024, 2, 28)
+        assertEquals(0L, daysApart(day, day))
+        assertEquals(2L, daysApart(day, LocalDate.of(2024, 3, 1)))
+        assertEquals(2L, daysApart(day.plusDays(2), day))
     }
 
     @Test fun fullAndMergeRespectDifferentLinkPolicies() {

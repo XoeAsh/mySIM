@@ -59,7 +59,6 @@ sealed interface Route : NavKey {
 class Ui(private val stack: NavBackStack, private val scope: CoroutineScope, val snackbar: SnackbarHostState) {
     /** 扫码页的结果，由编辑页取走。 */
     var scanned by mutableStateOf<Activation?>(null)
-    var toolActivation by mutableStateOf<Activation?>(null)
     var pickedLogo by mutableStateOf<String?>(null)
     internal var pendingExport: ExportRequest? = null
 

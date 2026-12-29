@@ -142,8 +142,6 @@ data class Card(
     val pinned: Boolean = false,
     val position: Int = 0,
     val modified: Long = 0L,
-    val profileActive: Boolean? = null,
-    val checkedOn: Day? = null,
 ) {
     val title: String
         get() = carrier.ifEmpty { tr("未知运营商") }.let { if (name.isEmpty()) it else "$it（$name）" }
@@ -154,8 +152,6 @@ data class Card(
         mcc.isBlank() && mnc.isBlank() -> ""
         else -> "${mcc.ifBlank { "—" }} / ${mnc.ifBlank { "—" }}"
     }
-    fun lastRead() = checkedOn?.let { (if (profileActive==true) tr("已启用") else tr("未启用"))+" · "+it }.orEmpty()
-
     fun validNetworkIds() = (carrierId.isEmpty() || (carrierId.all { it in '0'..'9' } && carrierId.toIntOrNull() != null)) &&
         (mcc.isEmpty() || mcc.matches(Regex("[0-9]{3}"))) &&
         (mnc.isEmpty() || mnc.matches(Regex("[0-9]{2,3}")))

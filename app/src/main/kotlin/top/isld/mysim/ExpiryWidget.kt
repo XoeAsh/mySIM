@@ -47,7 +47,11 @@ class ExpiryWidget : AppWidgetProvider() {
         requestUpdate(intArrayOf(id))
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == NEW_DAY) requestUpdate() else super.onReceive(context, intent)
+        when (intent.action) {
+            PINNED -> android.widget.Toast.makeText(context, tr("小组件已添加"), android.widget.Toast.LENGTH_SHORT).show()
+            NEW_DAY -> requestUpdate()
+            else -> super.onReceive(context, intent)
+        }
     }
 
     private fun requestUpdate(ids: IntArray? = null) {
@@ -66,6 +70,7 @@ class ExpiryWidget : AppWidgetProvider() {
     }
 
     companion object {
+        internal const val PINNED = "top.isld.mysim.widget.PINNED"
         private const val NEW_DAY = "top.isld.mysim.widget.NEW_DAY"
 
         private fun dayChange(context: Context) = PendingIntent.getBroadcast(

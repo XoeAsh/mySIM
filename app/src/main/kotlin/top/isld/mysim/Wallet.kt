@@ -1,37 +1,16 @@
 package top.isld.mysim
 
 import java.time.LocalDate
-import java.util.UUID
 import kotlinx.serialization.Serializable
-
-@Serializable
-internal data class Operator(
-    val key: String = UUID.randomUUID().toString(), val name: String = "", val alias: String = "",
-    val region: String = "", val network: String = "", val website: String = "", val query: String = "",
-    val method: String = "", val recharge: String = "", val appId: String = "", val support: String = "",
-    val logo: String = "", val updated: String = "",
-) {
-    fun applyTo(c: Card): Card = c.copy(carrier = name, iso = region.ifEmpty { c.iso },
-        dial = Dial.codeForCountry(region) ?: c.dial, logo = logo.ifEmpty { c.logo },
-        mcc = network.take(3).ifEmpty { c.mcc }, mnc = network.drop(3).ifEmpty { c.mnc },
-        keepMethod = method.ifEmpty { c.keepMethod })
-}
 
 @Serializable
 internal data class Removed(val card: Card, val day: Day)
 
 @Serializable
-internal data class Library(val operators: List<Operator> = emptyList(), val trash: List<Removed> = emptyList()) {
+internal data class Library(val trash: List<Removed> = emptyList()) {
     fun fresh(day: Day) = copy(trash = trash.filter { it.day > day.minusDays(30) })
     fun check() {
-        require(operators.distinctBy { it.key }.size == operators.size && trash.distinctBy { it.card.id }.size == trash.size)
-        operators.forEach { op ->
-            require(op.name.isNotBlank() && op.name.length <= 80 && op.method.length <= 120 && op.logo.length <= 80000)
-            require(op.alias.length <= 160 && op.website.length <= 256 && op.recharge.length <= 256 &&
-                op.query.length <= 120 && op.appId.length <= 160 && op.support.length <= 60 && op.updated.length <= 32)
-            require(op.network.isEmpty() || op.network.matches(Regex("[0-9]{5,6}")))
-            require(op.region.isEmpty() || Dial.codeForCountry(op.region) != null)
-        }
+        require(trash.distinctBy { it.card.id }.size == trash.size)
         trash.forEach { Backup.check(it.card) }
     }
 }
@@ -84,7 +63,7 @@ internal data class HomeFilter(
 ) {
     fun accept(c: Card, book: DeviceBook) =
         (region.isEmpty() || region == c.iso) && (carrier.isEmpty() || carrier == c.carrier) &&
-        (group.isEmpty() || group == book.device(c)?.group) &&
+        (group.isEmpty() || group == book.owner[c.deviceKey]?.key) &&
         (service.isEmpty() || c.services.any { it.first == service }) &&
         (device.isEmpty() || device == book.device(c)?.key) && (medium.isEmpty() || medium == book.carrier(c)?.key) &&
         (tag.isEmpty() || tag in c.tags.tokens()) && (!unbound || book.device(c) == null) && (!insufficient || c.lowBalance)

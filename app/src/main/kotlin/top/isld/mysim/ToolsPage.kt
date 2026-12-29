@@ -1,6 +1,8 @@
 package top.isld.mysim
 
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -54,19 +56,27 @@ fun ToolsPage(padding: PaddingValues) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh++ }
     val context = LocalContext.current
     val ui = LocalUi.current
+    var confirming by remember { mutableStateOf(false) }
     fun addWidget() {
         val requested = runCatching {
             val manager = AppWidgetManager.getInstance(context)
+            val success = PendingIntent.getBroadcast(context, 0,
+                Intent(context, ExpiryWidget::class.java).setAction(ExpiryWidget.PINNED), PendingIntent.FLAG_IMMUTABLE)
             manager.isRequestPinAppWidgetSupported &&
-                manager.requestPinAppWidget(ComponentName(context, ExpiryWidget::class.java), null, null)
+                manager.requestPinAppWidget(ComponentName(context, ExpiryWidget::class.java), null, success)
         }.getOrDefault(false)
-        if (!requested) ui.toast(tr("请长按桌面空白处，在小组件列表中选择 mySIM"))
+        if (requested) ui.toast(tr("已向桌面发送添加请求")) else ui.toast(tr("请长按桌面空白处，在小组件列表中选择 mySIM"))
     }
+    Confirm(confirming, tr("添加小组件"), tr("将按当前小组件设置添加到桌面，部分桌面会直接添加。"),
+        tr("添加"), { confirming = false }, ::addWidget)
     ListPage(tr("工具"), outer = padding) {
         item {
-            TextButton(tr("添加小组件"), ::addWidget,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                colors = ButtonDefaults.textButtonColorsPrimary())
+            Group {
+                ArrowPreference(title = tr("小组件设置"), onClick = { ui.open(Route.Panel("widgets")) })
+                TextButton(tr("添加小组件"), { confirming = true },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    colors = ButtonDefaults.textButtonColorsPrimary())
+            }
         }
         item { Toolbox() }
         item {

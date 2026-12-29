@@ -19,7 +19,13 @@ internal class WalletStore(context: Context) : SQLiteOpenHelper(context, "wallet
     }
     override fun onUpgrade(db: SQLiteDatabase, old: Int, new: Int) = error("Unsupported wallet schema")
 
-    fun load(): WalletState? = read(readableDatabase)
+    fun load(): WalletState? {
+        val db = readableDatabase
+        val state = read(db) ?: return null
+        val migrated = db.rawQuery("SELECT 1 FROM metadata WHERE k='handsets'", null).use { it.moveToFirst() }
+        if (!migrated && state.damaged.isEmpty()) commit(state, emptyList())
+        return state
+    }
 
     private fun read(db: SQLiteDatabase): WalletState? {
         val chunks = mutableMapOf<String, java.io.ByteArrayOutputStream>()
@@ -28,7 +34,7 @@ internal class WalletStore(context: Context) : SQLiteOpenHelper(context, "wallet
         }
         val meta = chunks.mapValues { it.value.toString("UTF-8") }
         if (meta.isEmpty()) return null
-        val devices = JSON.decodeFromString(DeviceBook.serializer(), meta.getValue("devices"))
+        val devices = decodeBook(JSON.parseToJsonElement(meta.getValue("devices")))
         val lib = JSON.decodeFromString(Library.serializer(), meta.getValue("library")).also { it.check() }
         val logos = db.rawQuery("SELECT id,data FROM logos", null).use { rows ->
             buildMap { while (rows.moveToNext()) put(rows.getLong(0), rows.getString(1)) }
@@ -82,10 +88,11 @@ internal class WalletStore(context: Context) : SQLiteOpenHelper(context, "wallet
                     db.execSQL("INSERT INTO metadata VALUES(?,?,?)", arrayOf(k, offset, data.copyOfRange(offset, minOf(offset + step, data.size))))
                 }
             }
+            put("handsets", "1")
             put("devices", JSON.encodeToString(DeviceBook.serializer(), state.devices))
             put("library", JSON.encodeToString(Library.serializer(), state.library))
             put("damaged", JSON.encodeToString(state.damaged))
-            if (!initialized) check(read(db) == state)
+            if (!initialized || previous.isEmpty()) check(read(db) == state)
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
     }

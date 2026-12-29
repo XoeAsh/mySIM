@@ -123,7 +123,6 @@ eSIM 激活二维码	eSIM 啟用QR 碼	eSIM activation QR code
 从卡包和系统 SIM 卡读取并去重	從卡包和系統 SIM 卡讀取並去重	Find unique IMEIs on saved and system SIMs
 从已保存的卡片提取并去重	從已保存的卡片提取並去重	Find unique IMEIs on saved cards
 导入设备列表	匯入裝置列表	Import device list
-EID 需为 32 位数字	EID 需為 32 位數字	An EID must contain 32 digits
 请填写设备名	請填寫裝置名	Enter a device name
 导入设备？	匯入裝置？	Import devices?
 导入	匯入	Import
@@ -440,7 +439,6 @@ IMEI 需为 15 位数字	IMEI 需為 15 位數字	Enter a 15-digit IMEI
 Root 模式 · 读取 ICCID、EID、IMEI 和手机号	Root 模式 · 讀取 ICCID、EID、IMEI 和手機號	Root mode · Read ICCID, EID, IMEI and phone number
 从卡片导入设备	從卡片匯入裝置	Import devices from cards
 以下资料存在相同字段，继续填入吗？	以下資料有相同欄位，繼續填入嗎？	These profiles have matching fields. Continue?
-共 {0} 台，其中 {1} 台已有记录。	共 {0} 台，其中 {1} 台已有記錄。	{0} devices, including {1} existing entries.
 发现重复资料	發現重複資料	Possible duplicate
 未读到 IMEI，可手动添加	未讀到 IMEI，可手動新增	No IMEI found. Add one manually.
 此 IMEI 已保存，请编辑已有设备	此 IMEI 已儲存，請編輯已有裝置	IMEI already saved. Edit the existing device.
@@ -450,7 +448,6 @@ Root 模式 · 读取 ICCID、EID、IMEI 和手机号	Root 模式 · 讀取 ICCI
 请检查 IMEI、设备名和可选 EID，不能重复或与已有绑定冲突	請檢查 IMEI、裝置名和選填的 EID，不能重複或與已有綁定衝突	Check each IMEI, device name and optional EID for errors, duplicates or conflicting links.
 选择设备	選擇裝置	Choose device
 IMEI · 可空	IMEI · 選填	IMEI (optional)
-{0}（卡槽{1}）	{0}（卡槽{1}）	{0} (SIM slot {1})
 已添加未命名设备，可在设备管理中改名	已新增未命名裝置，可在裝置管理中改名	An unnamed device was added. Rename it in Manage devices.
 未命名设备	未命名裝置	Unnamed device
 未填写 IMEI	未填寫 IMEI	No IMEI
@@ -477,8 +474,6 @@ eSIM 载体	eSIM 載體	eSIM medium
 展开	展開	Expand
 单位	單位	Unit
 区号	區號	Code
-{0} 个卡槽 · {1} 个载体	{0} 個卡槽 · {1} 個載體	Slots {0} · eSIM media {1}
-删除卡槽	刪除卡槽	Delete slot
 将解除相关绑定并清除关联资料的卡槽和 IMEI，保留卡片和载体。	將解除相關綁定並清除關聯資料的卡槽和 IMEI，保留卡片和載體。	Linked profiles will lose their slot and IMEI. Cards and eSIM media will be kept.
 EID · 可空	EID · 可空	EID · Optional
 绑定卡槽	綁定卡槽	Linked slot
@@ -486,7 +481,6 @@ EID · 可空	EID · 可空	EID · Optional
 删除载体	刪除載體	Delete eSIM medium
 此 EID 已保存，请编辑已有载体	此 EID 已儲存，請編輯已有載體	This EID is saved. Edit its existing record.
 将清除关联资料的载体、EID 和卡槽关联，保留卡片和设备卡槽。	將清除關聯資料的載體、EID 和卡槽關聯，保留卡片和裝置卡槽。	Linked profiles will lose their eSIM medium, EID and slot link. Cards and device slots will be kept.
-添加卡槽	新增卡槽	Add slot
 添加载体	新增載體	Add eSIM medium
 未填写 EID	未填寫 EID	No EID
 匹配 eSIM 载体「{0}」	符合 eSIM 載體「{0}」	Matched eSIM medium “{0}”
@@ -507,7 +501,6 @@ EID · 可空	EID · 可空	EID · Optional
 项目许可	專案授權	License
 第三方许可	第三方授權	Third-party licenses
 无法打开链接，请检查浏览器设置	無法開啟連結，請檢查瀏覽器設定	Could not open the link. Check your browser settings.
-设备与卡槽名称	裝置與卡槽名稱	Device and slot name
 eSIM 载体名称	eSIM 載體名稱	eSIM medium name
 请填写 eSIM 载体名称	請填寫 eSIM 載體名稱	Enter a name for the eSIM medium
 更改绑定只会更新未归档的 eSIM 资料。	變更綁定只會更新未封存的 eSIM 資料。	Changing this link only updates unarchived eSIM profiles.
@@ -520,11 +513,8 @@ eSIM 载体名称	eSIM 載體名稱	eSIM medium name
 添加小组件	新增小工具	Add widget
 外部工具	外部工具	External tools
 请长按桌面空白处，在小组件列表中选择 mySIM	請長按主畫面空白處，在小工具列表中選擇 mySIM	Touch and hold an empty area of your home screen, then select mySIM from the widgets list.
-ICCID 解析	ICCID 解析	ICCID details
 IMEI 校验	IMEI 校驗	IMEI check
-MCC / MNC 查询	MCC / MNC 查詢	MCC / MNC lookup
 Root 模式 · 停用记录可能包含已移除的卡	Root 模式 · 停用記錄可能包含已移除的卡	Root mode · Inactive records can include removed SIMs
-eSIM 二维码工具	eSIM QR 碼工具	eSIM QR tools
 {0} 次	{0} 次	{0} renewals
 下次提醒	下次提醒	Next reminder
 主题	主題	Theme
@@ -542,13 +532,9 @@ eSIM 二维码工具	eSIM QR 碼工具	eSIM QR tools
 保留 30 天 · {0} 张	保留 30 天 · {0} 張	Kept for 30 days · {0} cards
 保留 30 天，点按可恢复或永久删除。	保留 30 天，點按可恢復或永久刪除。	Kept for 30 days. Tap to restore or permanently delete.
 保留份数	保留份數	Backups to keep
-充值地址	充值地址	Top-up URL
 关联资料 · {0} 张	關聯資料 · {0} 張	Linked cards · {0}
-内置图标库 · 点按创建可编辑预设	內置圖標庫 · 點按創建可編輯預設	Built-in logos · Tap to create an editable preset
 切到后台后重新验证。启用应用锁或号码验证时，桌面小组件始终遮挡号码。	切到後台後重新驗證。啓用應用程式鎖或號碼驗證時，桌面小組件始終遮擋號碼。	Verify again after leaving the app. Widgets always mask numbers when app lock or number protection is on.
-删除预设？	刪除預設？	Delete preset?
 别名	別名	Aliases
-包含卡片、流水、设备库、运营商预设、提醒与外观。回收站、PIN / PUK、授权和安全设置留在本机。	包含卡片、流水、設備庫、運營商預設、提醒與外觀。回收站、PIN / PUK、授權和安全設定留在本機。	Includes cards, transactions, devices, carrier presets, reminders and appearance. Trash, PINs, PUKs, permissions and security settings stay on this device.
 卡包概览	卡包概覽	Wallet overview
 卡片及流水将移入回收站，保留 30 天。	卡片及流水將移入回收站，保留 30 天。	Cards and transactions will stay in Trash for 30 days.
 卡片工具	卡片工具	SIM tools
@@ -557,21 +543,16 @@ eSIM 二维码工具	eSIM QR 碼工具	eSIM QR tools
 取消置顶	取消置頂	Unpin
 可在编辑卡片中填写排序编号。	可在編輯卡片中填寫排序編號。	Set a sort number when editing a card.
 可续期次数	可續期次數	Renewals remaining
-可能的发行地区	可能的發行地區	Possible issuing region
 可能重复	可能重復	Possible duplicate
 号码与地区	號碼與地區	Number and region
 号码显示	號碼顯示	Number visibility
-号码格式转换	號碼格式轉換	Phone number converter
 同 ID 更新，跳过不同 ID 的重复 ICCID，保留现有设备绑定	同 ID 更新，跳過不同 ID 的重復 ICCID，保留現有設備綁定	Update matching IDs, skip ICCIDs held by other IDs and keep local device links
 同 ID 的本地资料和流水会被覆盖。请先另存当前备份。	同 ID 的本地資料和流水會被覆蓋。請先另存當前備份。	Matching cards and their transactions will be overwritten. Save a separate backup first.
 同步更新关联卡片：{0}	同步更新關聯卡片：{0}	Also updates linked cards · {0}
-启用状态来自最近一次读卡，不代表当前实时状态。	啓用狀態來自最近一次讀卡，不代表當前實時狀態。	Status reflects the most recent SIM read and may have changed.
 回收站	回收站	Trash
 回收站为空	回收站為空	Trash is empty
-国际区号 · 本地号码适用	國際區號 · 本地號碼適用	Country calling code for local numbers
 国际号码	國際號碼	International number
 圆角	圓角	Corner radius
-地区代码 · 如 HK	地區代碼 · 如 HK	Region code, e.g. HK
 备份中的设备关系无效	備份中的設備關係無效	Invalid device links in backup
 备份失败	備份失敗	Backup failed
 备份失败，请检查目录权限、空间和密码	備份失敗，請檢查目錄權限、空間和密碼	Backup failed. Check folder permissions, available space and password.
@@ -588,42 +569,29 @@ eSIM 二维码工具	eSIM QR 碼工具	eSIM QR tools
 字号	字號	Text size
 存放位置	存放位置	Storage location
 完整恢复	完整恢復	Full restore
-官方应用包名	官方應用包名	Official app package name
-官方网站	官方網站	Official website
-客服电话	客服電話	Customer support number
 小组件设置	小組件設定	Widget settings
 已刷新	已刷新	Refreshed
 已启用	已啓用	Active
-已填写的卡片保持不变。	已填寫的卡片保持不變。	Existing cards will be unchanged.
 已录入	已錄入	Already saved
-已录入运营商	已錄入運營商	Saved carrier
 已恢复卡包	已恢復卡包	Wallet restored
 已豁免	已豁免	Exempt
 已配置	已配置	Configured
 应用	應用	Apply
-应用运营商预设	應用運營商預設	Use carrier preset
 应用锁与验证	應用程式鎖與驗證	App lock and verification
-恢复后共 {0} 个卡槽、{1} 个载体、{2} 个预设	恢復後共 {0} 個卡槽、{1} 個載體、{2} 個預設	After restore · {0} slots, {1} eSIM carriers, {2} presets
 恢复方式	恢復方式	Restore mode
 恢复默认	恢復預設	Reset to defaults
-所属设备 · 相同名称自动分组	所屬設備 · 相同名稱自動分組	Device · Identical names are grouped
 所选资料中有重复号码或 ICCID	所選資料中有重復號碼或 ICCID	Selected records contain duplicate numbers or ICCIDs
 打开应用	打開應用	Open app
-批量识别图片	批量識別圖片	Scan multiple images
 指定卡片	指定卡片	Selected card
 按 ID 合并	按 ID 合併	Merge by ID
 排序	排序	Sort by
 排序编号 · 小的在前	排序編號 · 小的在前	Sort number · Lower first
 提醒可能延迟，点按查看系统设置	提醒可能延遲，點按查看系統設定	Reminders may be delayed. Tap for system settings.
 提醒节点与运行状态	提醒節點與運行狀態	Reminder schedule and status
-搜索名称、别名或地区	搜索名稱、別名或地區	Search by name, alias or region
 操作	操作	Action
-支持单图多码，最多 30 张图片	支持單圖多碼，最多 30 張圖片	Multiple codes per image, up to 30 images
 数量	數量	Quantity
 新增	新增	Add
 新增 {0} · 更新 {1} · 跳过 {2} · 移入回收站 {3}	新增 {0} · 更新 {1} · 跳過 {2} · 移入回收站 {3}	Add {0} · Update {1} · Skip {2} · Move to Trash {3}
-新建 eSIM 资料	新建 eSIM 資料	Create eSIM card
-新建运营商预设	新建運營商預設	New carrier preset
 无法解密本机资料	無法解密本機資料	Could not decrypt local data
 无法访问目录	無法訪問目錄	Folder unavailable
 明天提醒	明天提醒	Remind me tomorrow
@@ -631,21 +599,16 @@ eSIM 二维码工具	eSIM QR 碼工具	eSIM QR tools
 暂无	暫無	None
 更新	更新	Update
 更新已有资料的字段	更新已有資料的字段	Fields to update on existing cards
-替换卡包、设备与预设，恢复备份中的偏好设置	替換卡包、設備與預設，恢復備份中的偏好設定	Replace cards, devices and presets, and restore saved preferences
 最近到期	最近到期	Expiring soonest
 最近更新	最近更新	Recently updated
-最近读卡状态	最近讀卡狀態	Last SIM status
 月	月	Month
 未关联设备	未關聯設備	No linked device
-未分组	未分組	Ungrouped
 未录入	未錄入	New
 未读取到 SIM 资料，请检查权限	未讀取到 SIM 資料，請檢查權限	No SIM details found. Check permissions.
-本地号码	本地號碼	Local number
 本机 SIM 管理	本機 SIM 管理	SIMs on this device
 查看完整号码	查看完整號碼	View full numbers
 查看激活信息	查看啟用資訊	View activation details
 查看详情	查看詳情	View details
-查询余额方式	查詢餘額方式	How to check balance
 标签	標籤	Tags
 标签 · 用逗号分隔	標籤 · 用逗號分隔	Tags, separated by commas
 校验结果	校驗結果	Check result
@@ -657,7 +620,6 @@ eSIM 二维码工具	eSIM QR 碼工具	eSIM QR tools
 此文件可能不含激活信息，完整恢复会清除未包含的字段。	此檔案可能不含啟用資訊，完整恢復會清除未包含的字段。	This file may omit activation data. A full restore clears omitted fields.
 每 3 天	每 3 天	Every 3 days
 每周	每周	Weekly
-没有匹配项	沒有匹配項	No matches
 流水日期	流水日期	Transaction date
 流水日期不能早于持有日期	流水日期不能早於持有日期	Transaction date cannot predate ownership
 清理日期 {0}	清理日期 {0}	Purge on {0}
@@ -670,11 +632,9 @@ eSIM 二维码工具	eSIM QR 碼工具	eSIM QR tools
 移入回收站	移入回收站	Move to Trash
 立即备份	立即備份	Back up now
 筛选与排序	篩選與排序	Filter and sort
-筛选中	篩選中	Filters active
 管理与提醒	管理與提醒	Management and reminders
 绑定服务	綁定服務	Linked services
 绑定服务与账户别名 · 每行一项	綁定服務與帳戶別名 · 每行一項	Linked services and account aliases, one per line
-续期日期计算器	續期日期計算器	Renewal date calculator
 置顶	置頂	Pin
 背景不透明度	背景不透明度	Background opacity
 自动加密备份	自動加密備份	Automatic encrypted backups
@@ -688,7 +648,6 @@ eSIM 二维码工具	eSIM QR 碼工具	eSIM QR tools
 请先检查绑定服务：{0}	請先檢查綁定服務：{0}	Review linked services first · {0}
 请先设置系统锁屏密码	請先設定系統鎖屏密碼	Set up a screen lock first
 请填写 0 至 365 的整数	請填寫 0 至 365 的整數	Enter whole numbers from 0 to 365
-请检查地区、MCC / MNC 和名称	請檢查地區、MCC / MNC 和名稱	Check the region, MCC / MNC and name
 请输入正数金额	請輸入正數金額	Enter a positive amount
 资料完整性检查	資料完整性檢查	Check for missing details
 资料有差异	資料有差異	Changes found
@@ -697,8 +656,6 @@ eSIM 二维码工具	eSIM QR 碼工具	eSIM QR tools
 起算日	起算日	Start date
 跟随首页	跟隨首頁	Match home screen
 过期后重复提醒	過期後重復提醒	Repeat overdue reminders
-运营商资料库	運營商資料庫	Carrier directory
-运营商预设	運營商預設	Carrier preset
 运行状态	運行狀態	Status
 选择全部未录入资料	選擇全部未錄入資料	Select all new records
 选择小组件	選擇小組件	Select widget
@@ -717,34 +674,56 @@ PIN / PUK 与保密资料	PIN / PUK 與保密資料	PIN / PUK and private detail
 SIM 卡序列号	SIM 卡序列號	SIM serial number
 上次自动备份成功	上次自動備份成功	Last successful automatic backup
 下次计划检查	下次計劃檢查	Next scheduled check
-仅同步启用状态（{0}）	僅同步啓用狀態（{0}）	Sync activation status only ({0})
-仅更新唯一匹配的未归档资料，不改变号码或设备绑定。	僅更新唯一匹配的未歸檔資料，不改變號碼或設備綁定。	Only uniquely matched active records are updated. Phone numbers and device links stay unchanged.
 历史记录可能对应已移除的卡，无法确认配置仍在载体内。	歷史記錄可能對應已移除的卡，無法確認配置仍在載體內。	Historical entries may be removed cards. They do not confirm a profile is still on this device.
-发行方为历史登记资料，实际运营商品牌可能不同。	發行方為歷史登記資料，實際運營商品牌可能不同。	Issuer names are historical registrations. The current carrier may differ.
 可留空。PIN 为 4 至 8 位数字，PUK 为 8 位数字。保密资料仅在此设备上保存。	可留空。PIN 為 4 至 8 位數字，PUK 為 8 位數字。保密資料僅在此設備上保存。	Optional. Use 4 to 8 digits for a PIN and 8 digits for a PUK. Private details stay on this device.
 套餐到期日不能早于持有日期	套餐到期日不能早於持有日期	Plan expiry cannot predate ownership
 将更新以下 {0} 张卡片	將更新以下 {0} 張卡片	The following {0} cards will change
 已使用自定义提醒节点，含到期当天	已使用自定義提醒節點，含到期當天	Custom reminder dates include the due date
 已启用（{0}）	已啓用（{0}）	Enabled ({0})
 已归档，恢复卡片后可修改。	已歸檔，恢復卡片後可修改。	Restore this archived card to edit it.
-已记录 {0} 张 · 最近读卡已启用 {1} 张	已記錄 {0} 張 · 最近讀卡已啓用 {1} 張	{0} saved · {1} enabled at last check
 所属设备	所屬設備	Device
 搜索号码、运营商、标签、绑定服务等	搜索號碼、運營商、標籤、綁定服務等	Search numbers, carriers, tags or linked services
-无法核对所选资料	無法核對所選資料	Unable to check selected records
-显示更多	顯示更多	Show more
 未启用的配置（{0}）	未啓用的配置（{0}）	Inactive profiles ({0})
-未核实启用状态	未覈實啓用狀態	Status unverified
 未设到期日，长期有效可忽略	未設到期日，長期有效可忽略	No expiry date. Ignore for permanent cards.
 每行填一项，例如 Google | 工作账户 | 备用号码。请勿填写密码。	每行填一項，例如 Google | 工作帳戶 | 備用號碼。請勿填寫密碼。	One entry per line, e.g. Google | Work | Backup number. Do not enter passwords.
 流水 {0} → {1} 条	流水 {0} → {1} 條	Transactions {0} → {1}
 添加已有标签	添加已有標籤	Add an existing tag
-登记发行方	登記發行方	Registered issuer
-离线名称来自 Android 运营商与 APN 表，可能包含历史名称和共享网络。	離線名稱來自 Android 運營商與 APN 表，可能包含歷史名稱和共享網絡。	Offline carrier and APN names from Android can include previous names and shared networks.
 立即刷新全部小组件	立即刷新全部小組件	Refresh all widgets now
 系统内有重复记录	系統內有重復記錄	Duplicate system records
 绑定服务（{0}）	綁定服務（{0}）	Linked services ({0})
 设备库包含在完整备份中。每个 IMEI 可绑定一个 EID。	設備庫包含在完整備份中。每個 IMEI 可綁定一個 EID。	Full backups include devices. Each IMEI can link to one EID.
 设备绑定变更	設備綁定變更	Device link changes
-资料更新时间	資料更新時間	Last updated
 跳过	跳過	Skip
 运营商账户备注	運營商帳戶備注	Carrier account notes
+{0} 台设备 · {1} 个载体	{0} 台設備 · {1} 個載體	{0} devices · {1} eSIM carriers
+{0} 天	{0} 天	{0} days
+不含起算日，同一天相隔 0 天。	不含起算日，同一天相隔 0 天。	The start date is excluded. The same date gives 0 days.
+共 {0} 个卡槽，其中 {1} 个已有记录。同名行合并为一台设备。	共 {0} 個卡槽，其中 {1} 個已有記錄。同名行合併為一台設備。	{0} slots, including {1} existing slots. Rows with the same name are grouped into one device.
+减少卡槽	減少卡槽	Reduce slot count
+删除设备	刪除設備	Delete device
+包含卡片、流水、设备库、提醒与外观。回收站、保密资料、授权和安全设置留在本机。	包含卡片、流水、設備庫、提醒與外觀。回收站、保密資料、授權和安全設定留在本機。	Includes cards, transactions, devices, reminders and appearance. Trash, private data, permissions and security settings stay on this device.
+卡1、卡2…	卡1、卡2…	Card 1, Card 2…
+卡{0}	卡{0}	Card {0}
+卡槽数量	卡槽數量	Slot count
+卡槽编号	卡槽編號	Slot numbering
+将从末尾移除 {0} 个卡槽。	將從末尾移除 {0} 個卡槽。	The last {0} slots will be removed.
+将按当前小组件设置添加到桌面，部分桌面会直接添加。	將按當前小組件設定添加到桌面，部分桌面會直接添加。	Some launchers add the widget immediately using the current settings.
+小组件已添加	小組件已添加	Widget added
+已向桌面发送添加请求	已向桌面發送添加請求	Request sent to the launcher
+恢复后共 {0} 台设备、{1} 个卡槽、{2} 个载体	恢復後共 {0} 台設備、{1} 個卡槽、{2} 個載體	After restore, {0} devices, {1} slots and {2} eSIM carriers
+推算日期	推算日期	Calculate a date
+日期计算器	日期計算器	Date calculator
+替换卡包与设备，恢复备份中的偏好设置	替換卡包與設備，恢復備份中的偏好設定	Replace cards and devices and restore preferences
+添加	添加	Add
+添加设备	添加設備	Add device
+相隔天数	相隔天數	Days between dates
+系统返回的 EID 校验未通过，请核对。	系統返回的 EID 校驗未通過，請核對。	The EID read from the system failed validation. Please check it.
+系统返回的 ICCID 校验未通过，请核对。	系統返回的 ICCID 校驗未通過，請核對。	The ICCID read from the system failed validation. Please check it.
+结束日期	結束日期	End date
+编辑设备	編輯設備	Edit device
+计算方式	計算方式	Calculation
+计算结果	計算結果	Result
+设备名称	設備名稱	Device name
+请检查 EID 的 32 位数字和校验位	請檢查 EID 的 32 位數字和校驗位	Check the 32 digits and check digits of the EID
+请检查 ICCID 的长度、89 前缀和校验位	請檢查 ICCID 的長度、89 前綴和校驗位	Check the ICCID length, 89 prefix and check digit
+识别到卡槽	識別到卡槽	Scan into slot

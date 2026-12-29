@@ -35,12 +35,12 @@ private data class Sealed(val format: String, val version: Int, val iterations: 
 data class ImportPlan(val fresh: List<Card>, val sameId: Int, val sameIccid: Int)
 
 object Backup {
-    const val VERSION = 7
+    const val VERSION = 8
 
     // 没有充值保号流水时仍写第 5 版，方便与 2.2.0 互导。
     fun versionFor(cards: List<Card>) = when {
         cards.any { c -> c.tags.isNotEmpty() || c.accounts.isNotEmpty() || c.storage.isNotEmpty() || c.planExpiry != null ||
-            !c.monitor || !c.remind || !c.planRemind || c.pinned || c.position != 0 || c.checkedOn != null ||
+            !c.monitor || !c.remind || !c.planRemind || c.pinned || c.position != 0 ||
             c.records.any { it.kind == Kind.ADJUST || it.kind == Kind.SPEND || (it.kind == Kind.TOPUP && it.debit != "0") } } -> VERSION
         cards.any { card -> card.records.any { it.isRecharge } } -> 6
         else -> 5
@@ -65,7 +65,6 @@ object Backup {
         root["version"] = JsonPrimitive(VERSION)
         root["includesActivation"] = JsonPrimitive(data.secrets)
         data.devices?.let { root["devices"] = JSON.encodeToJsonElement(DeviceBook.serializer(), it) }
-        root["library"] = JSON.encodeToJsonElement(Library.serializer(), Library(data.operators))
         data.prefs?.let { root["preferences"] = JSON.encodeToJsonElement(Preferences.serializer(), it) }
         val plain = JsonObject(root).toString()
         val result = if (password == null) plain else seal(plain, password)
@@ -79,10 +78,9 @@ object Backup {
             open(JSON.decodeFromString(Sealed.serializer(), text), password ?: throw PasswordRequired()) else text
         val root = JSON.parseToJsonElement(plain).jsonObject
         val cards = parse(plain)
-        val book = root["devices"]?.let { JSON.decodeFromJsonElement(DeviceBook.serializer(), it) }
-        val library = root["library"]?.let { JSON.decodeFromJsonElement(Library.serializer(), it).also(Library::check) }
+        val book = root["devices"]?.let { decodeBook(it) }
         val prefs = root["preferences"]?.let { JSON.decodeFromJsonElement(Preferences.serializer(),it).checked() }
-        return Transfer(cards,book,library?.operators.orEmpty(),prefs,root["includesActivation"]?.jsonPrimitive?.booleanOrNull ?: false)
+        return Transfer(cards,book,prefs,root["includesActivation"]?.jsonPrimitive?.booleanOrNull ?: false)
     }
 
     /** 加密意图独立于密码，在文件选择期间丢失密码必须中止。 */

@@ -17,6 +17,10 @@ internal data class SimDetails(
     val imei: String = "",
 ) {
     val label get() = (if (enabled) tr("卡 {0}", slot + 1) else tr("未启用")) + " · ${typeName(type)}  $carrier"
+    fun displayLabel(book: DeviceBook): String {
+        val known = book.byImei[imei]?.takeIf { enabled } ?: return label
+        return book.label(known) + " · ${typeName(type)}  $carrier"
+    }
     override fun toString() = "SimDetails(slot=$slot, enabled=$enabled)"
 
     val maskedNumber: String? get() {
@@ -96,6 +100,14 @@ internal object SimInfoRows {
 
 internal fun validImei(value: String) = value.length == 15 && value.all { it in '0'..'9' } && value.any { it != '0' }
 internal fun validEid(value: String) = value.length == 32 && value.all { it in '0'..'9' }
+
+internal fun validEidChecksum(value: String) = validEid(value) &&
+    value.fold(0) { remainder, c -> (remainder * 10 + (c - '0')) % 97 } == 1
+
+internal fun validIccid(raw: String): Boolean {
+    val digits = simKey(raw)
+    return digits.length in 15..22 && digits.startsWith("89") && validCheckDigit(digits)
+}
 
 /** 只使用这次在对应卡槽实际读到的 IMEI。 */
 internal fun matchSlots(rows: List<SimDetails>, imeis: Map<Int, String>) = rows.map { row ->

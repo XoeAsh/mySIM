@@ -113,7 +113,6 @@ fun DetailPage(id: String) {
                 Info(tr("套餐到期日"), c.planExpiry?.toString())
                 Info(tr("标签"), c.tags.tokens().joinToString(" · "))
                 if (c.type == PHYSICAL) Info(tr("存放位置"),c.storage)
-                if (c.archived == null) Info(tr("最近读卡状态"),c.lastRead())
                 if (c.archived == null) Info(tr("下次提醒"),c.nextNotice(Repo.today))
                 Info(tr("持有日期"), tr("{0} · 已持有 {1} 天", c.start, c.held(today)))
                 Info(tr("国家或地区"), Dial.country(c.iso))
@@ -124,7 +123,7 @@ fun DetailPage(id: String) {
                         ValuePreference(tr("eSIM 载体"), carrier?.label ?: tr("未选择"),
                             onClick = { ui.open(carrier?.let { Route.DeviceSettings(it.key) } ?: Route.Devices) })
                     }
-                    ValuePreference(tr("设备卡槽"), slot?.label ?: tr("未绑定"),
+                    ValuePreference(tr("设备卡槽"), slot?.let(Devices.book::label) ?: tr("未绑定"),
                         onClick = { ui.open(slot?.let { Route.DeviceSettings(it.key) } ?: Route.Devices) })
                 }
                 Info(tr("详细说明"), c.note)
@@ -143,18 +142,6 @@ fun DetailPage(id: String) {
                 Info(c.cycleTitle, Cycle.label(c.renew))
                 Info(tr("每期费用"), "${c.fee} ${c.currency}")
                 if (c.archived != null) Info(tr("归档日期"), c.archived.toString())
-            }
-            Repo.library.operators.singleOrNull { op ->
-                (op.name.equals(c.carrier, true) || op.alias.tokens().any { it.equals(c.carrier, true) }) &&
-                    (op.region.isBlank() || c.iso.isBlank() || op.region == c.iso)
-            }?.let { op ->
-                val fields = listOf(tr("官方网站") to op.website, tr("查询余额方式") to op.query,
-                    tr("充值地址") to op.recharge, tr("客服电话") to op.support, tr("官方应用包名") to op.appId)
-                    .filter { it.second.isNotBlank() }
-                if (fields.isNotEmpty()) Group(tr("运营商预设")) {
-                    fields.forEach { (label, text) -> CopyInfo(label, text) }
-                    Info(tr("资料更新时间"), op.updated)
-                }
             }
             Group(tr("高级信息")) {
                 CodesEntry(c)

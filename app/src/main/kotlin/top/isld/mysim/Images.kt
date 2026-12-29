@@ -87,21 +87,6 @@ object Images {
         } finally { img.recycle() }
     }
 
-    fun activationList(bytes: ByteArray): List<Activation> {
-        val image = decode(bytes, 2560)
-        return try {
-            val w=image.width
-            val h=image.height
-            val pixels=IntArray(w*h)
-            image.getPixels(pixels,0,w,0,0,w,h)
-            val source=RGBLuminanceSource(w,h,pixels)
-            val input=BinaryBitmap(HybridBinarizer(source))
-            val codes=runCatching { com.google.zxing.multi.qrcode.QRCodeMultiReader().decodeMultiple(input,
-                mapOf(DecodeHintType.TRY_HARDER to true)).map { it.text } }.getOrDefault(emptyList())
-            (codes+listOfNotNull(scan(source))).mapNotNull { runCatching { Activation.parse(it) }.getOrNull() }.distinct()
-        } finally { image.recycle() }
-    }
-
     fun activation(bytes: ByteArray): Activation {
         val img = decode(bytes, 2048)
         try {

@@ -108,7 +108,7 @@ fun SettingsPage(padding: PaddingValues) {
             }
             Group(tr("数据")) {
                 ArrowPreference(title = tr("回收站"), summary = tr("保留 30 天 · {0} 张", Repo.library.trash.size), onClick = { ui.open(Route.Panel("trash")) })
-                ArrowPreference(title = tr("设备管理"), summary = tr("{0} 个卡槽 · {1} 个载体", Devices.book.slots.size, Devices.book.carriers.size), onClick = { ui.open(Route.Devices) })
+                ArrowPreference(title = tr("设备管理"), summary = tr("{0} 台设备 · {1} 个载体", Devices.book.handsets.size, Devices.book.carriers.size), onClick = { ui.open(Route.Devices) })
                 ArrowPreference(title = tr("备份与恢复"), summary = if (Settings.backup.isEmpty()) tr("尚未备份") else if (Settings.dirty) tr("上次备份后有更改") else Settings.backup,
                     onClick = { ui.open(Route.Backup) })
                 ArrowPreference(title = tr("已归档"), summary = tr("{0} 张卡", Repo.cards.count { it.archived != null }), onClick = { ui.open(Route.Archive) })
@@ -201,13 +201,13 @@ fun BackupPage() {
                 SwitchPreference(checked = secrets, onCheckedChange = { secrets = it }, title = tr("包含 eSIM 激活信息"), summary = tr("激活码、确认码等"))
                 ArrowPreference(title = tr("导出全部卡片"), summary = if (busy) tr("处理中…") else tr("{0} 张", Repo.cards.size), enabled = !busy && Repo.ready && !Repo.writing && (Repo.canSync || Repo.damagedCount > 0), onClick = { guardExport(secrets) { if (encrypt) askNew = true else askPlain = true } })
             }
-            Hint(tr("包含卡片、流水、设备库、运营商预设、提醒与外观。回收站、PIN / PUK、授权和安全设置留在本机。"))
+            Hint(tr("包含卡片、流水、设备库、提醒与外观。回收站、保密资料、授权和安全设置留在本机。"))
             RequireBackupAccess { AutoBackupSettings() }
             Group(tr("导入")) {
                 Choice(tr("恢复方式"), modes, mode) { mode = it }
                 ArrowPreference(title = tr("导入备份"), summary = when (mode) {
                     1 -> tr("同 ID 更新，跳过不同 ID 的重复 ICCID，保留现有设备绑定")
-                    2 -> tr("替换卡包、设备与预设，恢复备份中的偏好设置")
+                    2 -> tr("替换卡包与设备，恢复备份中的偏好设置")
                     else -> tr("支持旧版备份。只新增，跳过重复 ID 和 ICCID")
                 }, enabled = !busy && Repo.canSync && !Repo.writing, onClick = { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) })
             }
@@ -223,7 +223,7 @@ fun BackupPage() {
         } else {
             val info = listOfNotNull(
                 tr("新增 {0} · 更新 {1} · 跳过 {2} · 移入回收站 {3}", result.added, result.updated, result.skipped, result.removed),
-                tr("恢复后共 {0} 个卡槽、{1} 个载体、{2} 个预设", result.state.devices.slots.size, result.state.devices.carriers.size, result.state.library.operators.size),
+                tr("恢复后共 {0} 台设备、{1} 个卡槽、{2} 个载体", result.state.devices.handsets.size, result.state.devices.slots.size, result.state.devices.carriers.size),
                 if (mode == 2) tr("同 ID 的本地资料和流水会被覆盖。请先另存当前备份。") else null,
                 if (mode == 2 && !incoming.secrets) tr("此文件可能不含激活信息，完整恢复会清除未包含的字段。") else null,
                 if (mode==1 && result.updated>0) tr("同 ID 的本地资料和流水会被覆盖。请先另存当前备份。") else null

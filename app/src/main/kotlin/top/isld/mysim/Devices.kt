@@ -50,6 +50,11 @@ private fun deviceModel(): String {
 
 internal object Devices {
     val book get() = Repo.book
+    val localKey: String by lazy {
+        Settings.prefs.getString("local_handset", null) ?: ("local:" + UUID.randomUUID()).also {
+            Settings.prefs.edit().putString("local_handset", it).apply()
+        }
+    }
 
     // 旧卡包没有 devices 时，从旧偏好迁移。
     fun legacy(c: Context, move: JsonObject?): DeviceBook {
@@ -57,7 +62,7 @@ internal object Devices {
         val rows = prefs.all.mapNotNull { (key, data) ->
             if (data !is String || (!validImei(key) && !key.startsWith("local:"))) null else Device.decode(key, data)
         }
-        var result = DeviceBook().merge(rows)
+        var result = DeviceBook().merge(rows, legacy = true)
         for ((key, name) in c.getSharedPreferences("eid_devices", Context.MODE_PRIVATE).all) {
             if (validEid(key) && name is String && key !in result.byEid)
                 result = result.put(EsimCarrier(key, name.take(64)))
@@ -82,6 +87,7 @@ internal object Devices {
             val id = cells[0]
             require(validImei(id) && cells[1].isNotBlank())
             val eid = cells.getOrNull(2).orEmpty().ifBlank { existing.bySlot[existing.byImei[id]?.key]?.eid.orEmpty() }
+            require(eid.isEmpty() || validEidChecksum(eid) || eid in existing.byEid)
             rows.add(Device(id, cells[1], eid, existing.keyFor(id)))
         }
         require(rows.isNotEmpty())
@@ -107,41 +113,53 @@ private fun ImpactList(book:DeviceBook, proposed:DeviceBook) {
 }
 
 @Composable
-private fun SlotEditor(seed: Slot, close: () -> Unit) {
+private fun HandsetEditor(seed: Handset, close: () -> Unit) {
     val ui = LocalUi.current
     val book = Devices.book
-    var group by remember(seed) { mutableStateOf(seed.group) }
-    var id by remember(seed) { mutableStateOf(seed.imei) }
-    var name by remember(seed) { mutableStateOf(seed.name) }
+    val existing = seed.key in book.handsets
+    var name by remember(seed) { mutableStateOf(if (existing || seed.name != tr("未命名设备")) seed.name else "") }
+    var zero by remember(seed) { mutableStateOf(seed.simZero) }
+    var count by remember(seed) { mutableIntStateOf(seed.slots.size) }
+    val slots = remember(seed) { List(8) { seed.slots.getOrNull(it) ?: Slot() }.toMutableStateList() }
+    var scanIndex by remember(seed) { mutableIntStateOf(0) }
     var deleting by remember { mutableStateOf(false) }
-    Sheet(true, tr("设备卡槽"), close) {
-        val groups = book.slots.values.map { it.group }.filter(String::isNotBlank).distinct()
-        if (groups.isNotEmpty()) Choice(tr("所属设备"),listOf(tr("未分组"))+groups,groups.indexOf(group)+1) {
-            group=groups.getOrNull(it-1).orEmpty()
-        }
-        Field(tr("所属设备 · 相同名称自动分组"),group,64) { group=it }
-        LinkedCards(seed.key, false, close)
-        Field(tr("设备与卡槽名称"), name, 64) { name = it }
-        Field(tr("IMEI · 可空"), id, 24, type = KeyboardType.Number) { id = it.filterNot(Char::isWhitespace) }
-        ImeiImport { id = it }
-        book.bySlot[seed.key]?.let { Hint(tr("eSIM 载体") + " · " + it.short) }
-        if (seed.key in book.slots && (id != seed.imei || name != seed.name || group != seed.group)) {
-            runCatching { book.put(seed.copy(imei=id,name=name.trim(),group=group.trim())) }.getOrNull()?.let { proposed ->
-                ImpactList(book,proposed)
-            }
-        }
-        if (seed.key in book.slots) TextButton(tr("删除卡槽"), { deleting = true }, Modifier.fillMaxWidth().padding(bottom = 12.dp))
-        Buttons(tr("取消"), tr("保存"), close, !Repo.writing) {
-            when {
-                id.isNotEmpty() && !validImei(id) -> ui.toast(tr("IMEI 需为 15 位数字"))
-                id.isEmpty() && name.isBlank() -> ui.toast(tr("请填写设备名"))
-                book.byImei[id]?.key?.let { it != seed.key } == true -> ui.toast(tr("此 IMEI 已保存，请编辑已有设备"))
-                else -> ui.saveDevices(book.put(seed.copy(imei = id, name = name.trim(), group=group.trim())), close)
-            }
+    var reducing by remember { mutableStateOf(false) }
+    fun save(confirmed: Boolean) {
+        val selected = slots.take(count)
+        val ids = selected.map { it.imei }.filter { it.isNotEmpty() }
+        when {
+            name.isBlank() -> ui.toast(tr("请填写设备名"))
+            ids.any { !validImei(it) } -> ui.toast(tr("IMEI 需为 15 位数字"))
+            ids.distinct().size != ids.size || ids.any { id ->
+                book.byImei[id]?.let { book.owner[it.key]?.key != seed.key } == true
+            } -> ui.toast(tr("此 IMEI 已保存，请编辑已有设备"))
+            count < seed.slots.size && existing && !confirmed -> reducing = true
+            else -> ui.saveDevices(book.put(seed.copy(name = name.trim(), slots = selected, simZero = zero)), close)
         }
     }
-    Confirm(deleting, tr("删除卡槽"), tr("将解除相关绑定并清除关联资料的卡槽和 IMEI，保留卡片和载体。") + book.impact(book.removeSlot(seed.key),Repo.cards).joinToString("\n",prefix="\n"),
-        tr("删除"), { deleting = false }) { ui.saveDevices(book.removeSlot(seed.key), close) }
+    Sheet(true, if (existing) tr("编辑设备") else tr("添加设备"), close) {
+        Field(tr("设备名称"), name, 64) { name = it }
+        Choice(tr("卡槽数量"), (1..8).map { it.toString() }, count - 1) { count = it + 1 }
+        Choice(tr("卡槽编号"), listOf(tr("卡1、卡2…"), "SIM0、SIM1…"), if (zero) 1 else 0) { zero = it == 1 }
+        repeat(count) { i ->
+            val slot = slots[i]
+            val title = listOf(name.trim(), slotTitle(i, zero)).filter(String::isNotBlank).joinToString("·")
+            Field(title + " · " + tr("IMEI · 可空"), slot.imei, 24, type = KeyboardType.Number) {
+                slots[i] = slot.copy(imei = it.filterNot(Char::isWhitespace))
+            }
+        }
+        val target = scanIndex.coerceAtMost(count - 1)
+        if (count > 1) Choice(tr("识别到卡槽"), List(count) { slotTitle(it, zero) }, target) { scanIndex = it }
+        ImeiImport { slots[target] = slots[target].copy(imei = it) }
+        if (existing) TextButton(tr("删除设备"), { deleting = true }, Modifier.fillMaxWidth().padding(bottom = 12.dp))
+        Buttons(tr("取消"), tr("保存"), close, !Repo.writing) { save(false) }
+    }
+    val warning = tr("将解除相关绑定并清除关联资料的卡槽和 IMEI，保留卡片和载体。")
+    Confirm(deleting, tr("删除设备"), warning, tr("删除"), { deleting = false }) {
+        ui.saveDevices(book.removeDevice(seed.key), close)
+    }
+    Confirm(reducing, tr("减少卡槽"), tr("将从末尾移除 {0} 个卡槽。", seed.slots.size - count) + warning,
+        tr("保存"), { reducing = false }) { save(true) }
 }
 
 @Composable
@@ -157,12 +175,13 @@ private fun CarrierEditor(seed: EsimCarrier, close: () -> Unit) {
     Sheet(true, tr("eSIM 载体"), close) {
         Field(tr("eSIM 载体名称"), name, 64) { name = it }
         Field(tr("EID · 可空"), eid, 40, type = KeyboardType.Number) { eid = it.filterNot(Char::isWhitespace) }
-        Choice(tr("绑定卡槽"), listOf(tr("未绑定")) + slots.map { it.short }, slots.indexOfFirst { it.key == target } + 1) {
+        if (eid.isNotBlank()) Hint(if (validEidChecksum(eid)) tr("校验通过") else tr("请检查 EID 的 32 位数字和校验位"))
+        Choice(tr("绑定卡槽"), listOf(tr("未绑定")) + slots.map(book::short), slots.indexOfFirst { it.key == target } + 1) {
             target = slots.getOrNull(it - 1)?.key.orEmpty()
         }
-        if (displaced != null) Hint(tr("解除「{0}」与卡槽「{1}」的绑定", displaced.short, book.slots.getValue(target).short))
+        if (displaced != null) Hint(tr("解除「{0}」与卡槽「{1}」的绑定", displaced.short, book.short(book.slots.getValue(target))))
         Hint(tr("更改绑定只会更新未归档的 eSIM 资料。"))
-        LinkedCards(seed.key,true,close)
+        LinkedCards(seed.key,close)
         if (target != seed.slotKey || eid != seed.eid || name != seed.name) {
             runCatching { book.put(seed.copy(eid=eid,name=name.trim(),slotKey=target)) }.getOrNull()?.let { proposed ->
                 ImpactList(book,proposed)
@@ -171,7 +190,7 @@ private fun CarrierEditor(seed: EsimCarrier, close: () -> Unit) {
         if (seed.key in book.carriers) TextButton(tr("删除载体"), { deleting = true }, Modifier.fillMaxWidth().padding(bottom = 12.dp))
         Buttons(tr("取消"), tr("保存"), close, !Repo.writing) {
             when {
-                eid.isNotEmpty() && !validEid(eid) -> ui.toast(tr("EID 需为 32 位数字"))
+                eid.isNotEmpty() && eid != seed.eid && !validEidChecksum(eid) -> ui.toast(tr("请检查 EID 的 32 位数字和校验位"))
                 eid.isEmpty() && name.isBlank() -> ui.toast(tr("请填写 eSIM 载体名称"))
                 book.byEid[eid]?.key?.let { it != seed.key } == true -> ui.toast(tr("此 EID 已保存，请编辑已有载体"))
                 else -> ui.saveDevices(book.put(seed.copy(eid = eid, name = name.trim(), slotKey = target)), close)
@@ -192,18 +211,18 @@ internal fun DevicePicker(card: Card, book: DeviceBook, select: (Card) -> Unit) 
     Group {
         if (esim) {
             ValuePreference(tr("eSIM 载体"), carrier?.label ?: tr("未选择"), onClick = { show = true })
-            ValuePreference(tr("设备卡槽"), slot?.label ?: tr("未绑定"), onClick = {
+            ValuePreference(tr("设备卡槽"), slot?.let(book::label) ?: tr("未绑定"), onClick = {
                 ui.open(carrier?.key?.takeIf { it in Devices.book.carriers }?.let { Route.DeviceSettings(it) } ?: Route.Devices)
             })
-        } else ValuePreference(tr("设备卡槽"), slot?.label ?: tr("未选择"), onClick = { show = true })
+        } else ValuePreference(tr("设备卡槽"), slot?.let(book::label) ?: tr("未选择"), onClick = { show = true })
     }
     Sheet(show, if (esim) tr("eSIM 载体") else tr("设备卡槽"), { show = false }) {
         val saved = Devices.book
         if (esim) saved.carriers.values.forEach { e ->
-            ArrowPreference(title = e.label, summary = e.summary + "\n" + (saved.slots[e.slotKey]?.short ?: tr("未绑定")),
+            ArrowPreference(title = e.label, summary = e.summary + "\n" + (saved.slots[e.slotKey]?.let(saved::short) ?: tr("未绑定")),
                 onClick = { select(card.selectCarrier(e)); show = false })
         } else saved.slots.values.forEach { s ->
-            ArrowPreference(title = s.label, summary = s.summary, onClick = { select(card.selectSlot(s)); show = false })
+            ArrowPreference(title = saved.label(s), summary = s.summary, onClick = { select(card.selectSlot(s)); show = false })
         }
         if (carrier != null || slot != null || (esim && card.eid.isNotEmpty()))
             ArrowPreference(title = tr("取消设备关联"), onClick = {
@@ -220,10 +239,10 @@ fun DevicesPage(focusKey: String = "") {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val book = Devices.book
-    var editing by remember(focusKey) { mutableStateOf(book.slots[focusKey]) }
+    var editing by remember(focusKey) { mutableStateOf(book.owner[focusKey] ?: book.handsets[focusKey]) }
     var carrier by remember(focusKey) { mutableStateOf(book.carriers[focusKey]) }
     var loading by remember { mutableStateOf(false) }
-    var candidates by remember { mutableStateOf(emptyList<Slot>()) }
+    var candidates by remember { mutableStateOf(emptyList<Handset>()) }
     var pending by remember { mutableStateOf(emptyList<Device>()) }
     val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
@@ -250,13 +269,14 @@ fun DevicesPage(focusKey: String = "") {
         item {
             Group { ArrowPreference(title=tr("设备与卡片总览"), onClick={ui.open(Route.Panel("tree"))}) }
             Group(tr("设备卡槽")) {
-                ArrowPreference(title = tr("添加卡槽"), onClick = { editing = Slot() })
+                ArrowPreference(title = tr("添加设备"), onClick = { editing = Handset(tr("未命名设备")) })
             }
         }
-        items(book.slots.values.toList(), key = { it.key }) { slot ->
+        items(book.handsets.values.toList(), key = { it.key }) { phone ->
             Group {
-                ArrowPreference(title = listOf(slot.group,slot.label).filter(String::isNotBlank).joinToString(" · "), summary = slot.summary +
-                    book.bySlot[slot.key]?.let { "\neSIM · " + it.short }.orEmpty(), onClick = { editing = slot })
+                ArrowPreference(title = phone.name, summary = phone.slots.joinToString("\n") {
+                    phone.label(it) + " · " + it.summary
+                }, onClick = { editing = phone })
             }
         }
         item {
@@ -266,13 +286,13 @@ fun DevicesPage(focusKey: String = "") {
         }
         items(book.carriers.values.toList(), key = { it.key }) { e ->
             Group {
-                ArrowPreference(title = e.label, summary = e.summary + "\n" + (book.slots[e.slotKey]?.short ?: tr("未绑定")),
+                ArrowPreference(title = e.label, summary = e.summary + "\n" + (book.slots[e.slotKey]?.let(book::short) ?: tr("未绑定")),
                     onClick = { carrier = e })
             }
         }
         item {
             Group(tr("导入")) {
-                ImeiImport { imei -> editing = book.byImei[imei] ?: Slot(imei) }
+                ImeiImport { imei -> editing = book.owner[book.byImei[imei]?.key] ?: Handset(tr("未命名设备"), listOf(Slot(imei))) }
                 ArrowPreference(title = tr("从卡片导入设备"), enabled = !loading, onClick = {
                     loading = true
                     scope.launch {
@@ -296,16 +316,17 @@ fun DevicesPage(focusKey: String = "") {
         }
     }
     Sheet(candidates.isNotEmpty(), tr("选择设备"), { candidates = emptyList() }) {
-        candidates.forEach { slot ->
-            ArrowPreference(title = slot.label, summary = slot.summary, onClick = { candidates = emptyList(); editing = slot })
+        candidates.forEach { phone ->
+            ArrowPreference(title = phone.name, summary = phone.slots.joinToString("\n") { phone.label(it) + " · " + it.summary },
+                onClick = { candidates = emptyList(); editing = phone })
         }
     }
-    editing?.let { SlotEditor(it) { editing = null } }
+    editing?.let { HandsetEditor(it) { editing = null } }
     carrier?.let { CarrierEditor(it) { carrier = null } }
     val importing = pending
     val updated = importing.count { it.imei in book.byImei }
     val changes = if (importing.isEmpty()) emptyList() else runCatching { book.impact(book.merge(importing), Repo.cards) }.getOrDefault(emptyList())
-    Confirm(importing.isNotEmpty(), tr("导入设备？"), tr("共 {0} 台，其中 {1} 台已有记录。", importing.size, updated) + changes.joinToString("\n",prefix="\n"), tr("导入"),
+    Confirm(importing.isNotEmpty(), tr("导入设备？"), tr("共 {0} 个卡槽，其中 {1} 个已有记录。同名行合并为一台设备。", importing.size, updated) + changes.joinToString("\n",prefix="\n"), tr("导入"),
         { pending = emptyList() }) {
         if (Repo.writing) return@Confirm
         runCatching { Devices.book.merge(importing) }.onSuccess { ui.saveDevices(it) }

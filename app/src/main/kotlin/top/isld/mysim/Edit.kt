@@ -71,7 +71,7 @@ data class CycleInput(val count: String, val unit: Int) {
 /** 编辑中的草稿；旋转屏幕或进程被回收后可恢复。 */
 @Serializable
 private data class Draft(val card: Card, val fee: String, val cycle: CycleInput, val balance: String = card.balance,
-    val patch: DevicePatch? = null)
+    val patch: DevicePatch? = null, val systemIccid: String = "")
 
 private val DraftSaver = Saver<Draft, String>({ JSON.encodeToString(Draft.serializer(), it) }, { JSON.decodeFromString(Draft.serializer(), it) })
 
@@ -93,6 +93,8 @@ private fun Draft.checked(book: DeviceBook): Card {
     require(!c.number.startsWith("+") && (dial.isEmpty() || zones.isNotEmpty())) { tr("请检查号码及国际区号") }
     require(Images.isEmoji(c.emoji)) { tr("自定义图标只能填写一个 emoji") }
     require(Regex("[A-Z]{3}").matches(c.currency)) { tr("币种请填写三位字母，如 CNY") }
+    require(c.iccid.isEmpty() || validIccid(c.iccid) || c.iccid == Repo.find(c.id)?.iccid ||
+        c.iccid == systemIccid) { tr("请检查 ICCID 的长度、89 前缀和校验位") }
     require(c.validNetworkIds()) { tr("Carrier ID 请填非负整数，MCC 为 3 位，MNC 为 2 或 3 位数字") }
     require(c.start <= Repo.today) { tr("持有日期不能晚于今天") }
     require(c.expiry == null || c.expiry >= c.start) { tr("到期日不能早于持有日期") }
@@ -120,12 +122,6 @@ fun EditPage(id: String) {
     val newId = rememberSaveable { java.util.UUID.randomUUID().toString() }
     val initial = remember { draftOf(original ?: Card(id = newId, type = PHYSICAL, start = Repo.today)) }
     var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf(initial) }
-    LaunchedEffect(ui.toolActivation) {
-        if (id.isBlank()) ui.toolActivation?.let { a ->
-            draft=draft.copy(card=draft.card.copy(type=ESIM,host=a.host,token=a.token,oid=a.oid,required=a.required))
-            ui.toolActivation=null
-        }
-    }
     val saved = Devices.book
     val book = remember(saved, draft.patch) { draft.patch?.apply(saved) ?: saved }
     val c = book.resolve(draft.card)
@@ -141,10 +137,7 @@ fun EditPage(id: String) {
         if (carrier.isNotEmpty()) delay(450)
         if (!canMatch()) return@LaunchedEffect
         val encoded = withContext(Dispatchers.IO) {
-            Repo.library.operators.singleOrNull { op -> op.logo.isNotBlank() &&
-                (op.region.isBlank() || c.iso.isBlank() || op.region==c.iso) &&
-                (op.name.equals(carrier,true) || op.alias.tokens().any { it.equals(carrier,true) })
-            }?.logo ?: LogoIndex.bestMatch(presets, carrier, c.iso)?.let { assets.encodedLogo(it) }
+            LogoIndex.bestMatch(presets, carrier, c.iso)?.let { assets.encodedLogo(it) }
         }
         if (canMatch() && draft.card.carrier.trim() == carrier && draft.card.iso == c.iso) {
             autoLogo = encoded != null
@@ -179,7 +172,7 @@ fun EditPage(id: String) {
         val update = draft.patch
         val devices = if (update == null) Devices.book else update.apply(Devices.book)
         if (devices == null) { ui.toast(tr("设备记录已变化，请重新读卡或选择设备")); return }
-        val newDevice = update != null && (update.slots.size > update.oldSlots.size || update.carriers.size > update.oldCarriers.size)
+        val newDevice = update != null && (update.handsets.size > update.oldHandsets.size || update.carriers.size > update.oldCarriers.size)
         Repo.saveWithDevices(card, devices) { ok ->
             if (ok) {
                 ui.back()
@@ -212,7 +205,7 @@ fun EditPage(id: String) {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     if (root) SimReader.readRoot(context).map { row ->
-                        SimSlot(row.subId ?: -1, row.slot, row.label, row)
+                        SimSlot(row.subId ?: -1, row.slot, row.displayLabel(Devices.book), row)
                     } else SimReader.slots(context)
                 }
             }
@@ -258,10 +251,6 @@ fun EditPage(id: String) {
         }
         item("basic") {
             Group(tr("卡片资料")) {
-                val presets = Repo.library.operators
-                if (presets.isNotEmpty()) Choice(tr("应用运营商预设"),listOf(tr("未选择"))+presets.map { listOf(it.name,it.region,it.network).filter(String::isNotBlank).joinToString(" · ") },0) { at ->
-                    presets.getOrNull(at-1)?.let { op -> edit { op.applyTo(this) }; autoLogo=false }
-                }
                 ArrowPreference(title = tr("运营商 Logo"), summary = if (c.logo.isEmpty()) tr("自动匹配；未匹配时显示应用图标") else tr("从预设库更换"), startAction = { Logo(c.logo) }, onClick = { ui.open(Route.Logos(c.iso, c.carrier)) })
                 if (c.logo.isNotEmpty()) ArrowPreference(title = tr("移除 Logo"), onClick = { autoLogo = false; edit { copy(logo = "") } })
                 DateRow(tr("持有日期"), c.start) { edit { copy(start = it) } }
@@ -328,6 +317,7 @@ fun EditPage(id: String) {
                     Field("MNC", c.mnc, 3, Modifier.weight(1f), KeyboardType.Number) { edit { copy(mnc = it) } }
                 }
                 Field("ICCID", c.iccid, 32) { edit { copy(iccid = it) } }
+                if (c.iccid.isNotBlank()) Hint(if (validIccid(c.iccid)) tr("校验通过") else tr("请检查 ICCID 的长度、89 前缀和校验位"))
             }
         }
         item("term") {
@@ -399,6 +389,8 @@ fun EditPage(id: String) {
                     if (warning.isNotEmpty()) Text(warning, style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.error)
                     val summary = buildList {
                         if (updates.isNotBlank()) add(updates)
+                        if (next.iccid.isNotBlank() && next.iccid != c.iccid && !validIccid(next.iccid))
+                            add(tr("系统返回的 ICCID 校验未通过，请核对。"))
                         addAll(plan.notes)
                         if (plan.patch != null) {
                             add(tr("保存卡片后才会更新设备库和关联的未归档资料。"))
@@ -412,7 +404,7 @@ fun EditPage(id: String) {
                 Spacer(Modifier.height(16.dp))
                 Buttons(tr("取消"), if (repeated.isEmpty()) tr("填入") else tr("继续填入"), ::dismissRead) {
                     confirmedIccid = if (repeated.any { it.sameIccid }) simKey(next.iccid) else ""
-                    draft = draft.copy(card = next, patch = plan.patch)
+                    draft = draft.copy(card = next, patch = plan.patch, systemIccid = if (next.iccid != c.iccid) next.iccid else draft.systemIccid)
                     dismissRead()
                 }
             }
@@ -432,7 +424,7 @@ fun EditPage(id: String) {
                         val row = slot.details ?: runCatching { SimReader.read(context, slot, draft.card) }.getOrNull()
                         if (row == null) ui.toast(tr("卡槽有变化或系统不允许读取，请重试"))
                         else {
-                            val plan = Devices.book.planRead(c, row)
+                            val plan = Devices.book.planRead(c, row, Devices.localKey)
                             val matches = row.matches(Repo.cards, draft.card)
                             if (plan.card == c && plan.patch == null && matches.isEmpty()) ui.toast(tr("没有可更新的资料"))
                             else { duplicates = matches; simUpdate = plan }

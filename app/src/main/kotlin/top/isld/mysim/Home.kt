@@ -64,6 +64,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.Hide
+import top.yukonga.miuix.kmp.icon.symbol.Filter
 import top.yukonga.miuix.kmp.icon.symbol.GridView
 import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
 import top.yukonga.miuix.kmp.icon.symbol.AppSettings
@@ -160,9 +161,11 @@ private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
 
     ListPage(tr("我的卡包"), outer = padding, actions = { behavior ->
         // 展开时与大标题齐平，折叠时随标题移到顶栏一行
+        val actionOffset = Modifier.offset { IntOffset(0, ((27.dp.toPx() + 24.sp.toPx()) * (1f - behavior.state.collapsedFraction)).roundToInt()) }
+        BarButton(MiuixIcons.Symbol.Filter, tr("筛选与排序"), actionOffset) { filtering=true }
         BarButton(
             if (show) MiuixIcons.Symbol.Show else MiuixIcons.Symbol.Hide, if (show) tr("隐藏号码") else tr("显示号码"),
-            Modifier.offset { IntOffset(0, ((27.dp.toPx() + 24.sp.toPx()) * (1f - behavior.state.collapsedFraction)).roundToInt()) },
+            actionOffset,
         ) {
             if (!show && !Protection.allowed("numbers")) activity.verification.ask {
                 Protection.passed = Protection.passed + "numbers"; Settings.showNumbers(true)
@@ -180,7 +183,6 @@ private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
                     Metric(tr("30 天内待办"), cards.count { it.dueWithin(today, 30) }) { query = ""; custom = HomeFilter(); filter = 1 }
                     Metric(tr("已过期"), cards.count { it.expired(today) }) { query = ""; custom = HomeFilter(); filter = 2 }
                 }
-                ValuePreference(tr("筛选与排序"),sorts[Options.value.sort]+if(custom!=HomeFilter()) " · "+tr("筛选中") else "") { filtering=true }
                 ArrowPreference(title = tr("持有成本"), onClick = onCost)
             }
             if (cards.any { it.isDemo }) Hint(tr("含预览示例，可在设置中移除"))

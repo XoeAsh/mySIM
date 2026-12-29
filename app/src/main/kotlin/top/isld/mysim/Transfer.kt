@@ -60,9 +60,9 @@ internal object Options {
 }
 
 internal data class Transfer(val cards: List<Card>, val devices: DeviceBook? = null,
-    val operators: List<Operator> = emptyList(), val prefs: Preferences? = null, val secrets: Boolean = true)
+    val prefs: Preferences? = null, val secrets: Boolean = true)
 internal fun currentTransfer(secrets: Boolean) =
-    Transfer(Repo.cards, Repo.book, Repo.library.operators, Options.snapshot(), secrets)
+    Transfer(Repo.cards, Repo.book, Options.snapshot(), secrets)
 
 internal data class Changes(val state: WalletState, val added: Int, val updated: Int, val skipped: Int,
     val removed: Int, val affected: List<Card>, val prefs: Preferences? = null)
@@ -101,17 +101,29 @@ internal fun Transfer.compare(local: WalletState, mode: Int): Changes {
         val ids = cards.map(Card::id).toSet()
         val discarded = local.cards.filterNot { it.id in ids }
         val trash = local.library.trash.filterNot { it.card.id in ids || it.card.id in saved }
-        return Changes(WalletState(list, book, Library(operators, trash + discarded.map { Removed(it, java.time.LocalDate.now()) })),
+        return Changes(WalletState(list, book, Library(trash + discarded.map { Removed(it, java.time.LocalDate.now()) })),
             added, updated, skipped, discarded.size, affected, prefs)
     }
     var next = local.devices
     val links = mutableMapOf<String,String>()
-    for (slot in devices?.slots?.values.orEmpty()) {
-        val hit = next.byImei[slot.imei] ?: next.slots[slot.key]
-        require(hit == null || slot.imei.isEmpty() || hit.imei == slot.imei)
-        if (hit == null) next = next.put(slot)
-        else if (mode==1) next = next.put(hit.copy(name=slot.name,group=slot.group))
-        links[slot.key] = hit?.key ?: slot.key
+    for (phone in devices?.handsets?.values.orEmpty()) {
+        val targets = mutableSetOf<String>()
+        val additions = mutableListOf<Slot>()
+        for (slot in phone.slots) {
+            val hit = next.byImei[slot.imei] ?: next.slots[slot.key]
+            require(hit == null || slot.imei.isEmpty() || hit.imei == slot.imei || hit.imei.isEmpty())
+            if (hit == null) additions += slot else {
+                targets += next.owner.getValue(hit.key).key
+                if (hit.imei.isEmpty() && slot.imei.isNotEmpty()) next = next.put(hit.copy(imei = slot.imei))
+            }
+            links[slot.key] = hit?.key ?: slot.key
+        }
+        val target = next.handsets[phone.key] ?: next.handsets[targets.singleOrNull()]
+        if (target != null) {
+            next = next.put(target.copy(slots = target.slots + additions,
+                name = if (mode == 1) phone.name else target.name,
+                simZero = if (mode == 1) phone.simZero else target.simZero))
+        } else if (additions.isNotEmpty()) next = next.put(phone.copy(slots = additions))
     }
     val media = mutableMapOf<String,String>()
     for (e in devices?.carriers?.values.orEmpty()) {
@@ -130,14 +142,13 @@ internal fun Transfer.compare(local: WalletState, mode: Int): Changes {
         val old=saved[it.id]
         val keep=old!=null && old.archived==null && it.archived==null && old.type==it.type
         existing[it.id]=when {
-            keep && it.type==ESIM && old!!.esimKey in local.devices.carriers ->
+            keep && it.type==ESIM && old.esimKey in local.devices.carriers ->
                 next.resolve(it.selectCarrier(next.carrier(old)))
-            keep && it.type==PHYSICAL && old!!.deviceKey in local.devices.slots ->
+            keep && it.type==PHYSICAL && old.deviceKey in local.devices.slots ->
                 it.selectSlot(next.device(old))
             else -> next.imported(it)
         }
     }
-    val presets = if (mode == 1) operators + local.library.operators else local.library.operators + operators
-    val lib = Library(presets.distinctBy { it.key },local.library.trash.filterNot { it.card.id in existing })
+    val lib = Library(local.library.trash.filterNot { it.card.id in existing })
     return Changes(WalletState(existing.values.toList(), next, lib), added, updated, skipped, 0, affected)
 }

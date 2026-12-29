@@ -122,7 +122,7 @@ object Repo {
         }
         val stored = root["devices"]
         if (stored != null) {
-            val devices = JSON.decodeFromJsonElement(DeviceBook.serializer(), stored)
+            val devices = decodeBook(stored)
             return Triple(good.map(devices::resolve), bad, devices)
         }
         val devices = Devices.legacy(app, root["eidMove"]?.jsonObject).register(good)

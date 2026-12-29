@@ -1,29 +1,16 @@
 package top.isld.mysim
 
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
-import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
-import kotlinx.coroutines.*
-
-import androidx.compose.foundation.Image
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 private val utilities get() = linkedMapOf(
-    "local" to tr("本机 SIM 管理"), "activation" to tr("eSIM 二维码工具"),
-    "phone" to tr("号码格式转换"),"iccid" to tr("ICCID 解析"),"imei" to tr("IMEI 校验"),
-    "network" to tr("MCC / MNC 查询"),"cycle" to tr("续期日期计算器"))
+    "local" to tr("本机 SIM 管理"), "imei" to tr("IMEI 校验"), "cycle" to tr("日期计算器"))
 private val manage get() = linkedMapOf("tree" to tr("设备与卡片总览"),"duplicate" to tr("重复资料检查"),
-    "missing" to tr("资料完整性检查"),"operators" to tr("运营商资料库"),"widgets" to tr("小组件设置"))
+    "missing" to tr("资料完整性检查"))
 
 @Composable
 internal fun Toolbox() {
@@ -38,18 +25,19 @@ internal fun Toolbox() {
 
 @Composable
 internal fun WalletPanel(route:Route.Panel) {
+    val ui = LocalUi.current
     when (val key=route.name) {
         "local" -> RequireAccess("numbers") { LocalSimPage() }
-        "activation" -> RequireAccess("activation") { CodeTool() }
         "tree" -> DeviceTree()
         "duplicate","missing" -> AuditPage(key)
-        "operators" -> OperatorPage()
         "trash" -> TrashPage()
         "security" -> SecurityPage()
         "shortcuts" -> ShortcutsPage()
         "notifications" -> NoticePage()
         "widgets" -> WidgetSettings()
-        else -> SimpleTool(key)
+        "cycle" -> DateCalculator()
+        "imei" -> ImeiTool()
+        else -> LaunchedEffect(Unit) { ui.back() }
     }
 }
 
@@ -59,103 +47,51 @@ internal fun validCheckDigit(text:String):Boolean = text.length>=2 && text.all {
         if (i%2==0) digit else (digit*2).let { if (it>9) it-9 else it }
     }.sum()%10==0
 
-private fun directory(file: String): Map<String,String> =
-    checkNotNull(Dial::class.java.getResourceAsStream("/$file.tsv")).bufferedReader().useLines { lines ->
-        lines.filterNot { it.startsWith('#') || it.isBlank() }.associate { it.substringBefore('\t') to it.substringAfter('\t') }
-    }
+internal fun daysApart(a: LocalDate, b: LocalDate) = kotlin.math.abs(ChronoUnit.DAYS.between(a,b))
 
-internal val mccRegions by lazy { directory("mcc") }
-internal val networkDirectory by lazy { (directory("networks") + directory("carriers")).toSortedMap() }
-private val issuerDirectory by lazy { directory("issuers") }
-internal fun issuerFor(raw: String): Pair<String,String>? {
-    val digits = simKey(raw)
-    if (!digits.startsWith("89") || !digits.all { it in '0'..'9' }) return null
-    for (length in minOf(10,digits.length) downTo 5) {
-        val key = digits.take(length)
-        issuerDirectory[key]?.let { return key to it }
-    }
-    return null
-}
-
-internal fun networkMatches(query: String): List<Pair<String,String>> {
-    val q = query.filterNot { it.isWhitespace() || it == '/' || it == '-' }
-    val regions = mccRegions.mapValues { (_, iso) -> Dial.country(iso) }
-    return networkDirectory.mapNotNull { (code, name) ->
-        val mcc = code.take(3)
-        val country = regions[mcc].orEmpty()
-        if (code.startsWith(q) || name.contains(query.trim(),true) || country.contains(query.trim(),true)
-            || mccRegions[mcc].equals(q,true)) code to listOf(country,name).filter(String::isNotEmpty).joinToString(" · ")
-        else null
+@Composable
+private fun DateCalculator() {
+    val ui=LocalUi.current
+    var start by remember { mutableStateOf(Repo.today) }
+    var end by remember { mutableStateOf(Repo.today.plusDays(1)) }
+    var unit by remember { mutableIntStateOf(0) }
+    var count by remember { mutableStateOf("1") }
+    var mode by remember { mutableIntStateOf(0) }
+    ListPage(tr("日期计算器"),ui::back) {
+        item {
+            Group {
+                Choice(tr("计算方式"),listOf(tr("推算日期"),tr("相隔天数")),mode) { mode=it }
+                DateRow(tr("起算日"),start) { start=it }
+                if (mode==0) Choice(tr("单位"),listOf(tr("天"),tr("月"),tr("年")),unit) { unit=it }
+                else DateRow(tr("结束日期"),end) { end=it }
+            }
+            if (mode==0) {
+                Field(tr("数量"),count,5,type=KeyboardType.Number) {count=it.filter { c -> c in '0'..'9' }}
+                val n=count.toIntOrNull() ?: 0
+                val result=Cycle.step(start,when(unit){ 0->n;1-> -n;else -> -12*n })
+                if(n>0 && result.year<=9999) Group { CopyInfo(tr("计算结果"),result.toString()) }
+            } else {
+                Group { CopyInfo(tr("相隔天数"),tr("{0} 天",daysApart(start,end))) }
+                Hint(tr("不含起算日，同一天相隔 0 天。"))
+            }
+        }
     }
 }
 
 @Composable
-private fun SimpleTool(key:String) {
+private fun ImeiTool() {
     val ui=LocalUi.current
-    val title=utilities.getValue(key)
     var input by remember { mutableStateOf("") }
-    var prefix by remember { mutableStateOf("") }
-    var day by remember { mutableStateOf(Repo.today) }
-    var unit by remember { mutableIntStateOf(0) }
-    var count by remember { mutableStateOf("1") }
-    val text=input.filterNot { it.isWhitespace() || it=='-' || it=='(' || it==')' }
-    ListPage(title,ui::back) {
-        if(key=="cycle") item {
-            Group {
-                DateRow(tr("起算日"),day) {day=it}
-                Choice(tr("单位"),listOf(tr("天"),tr("月"),tr("年")),unit) { unit=it }
-            }
-            Field(tr("数量"),count,5,type=KeyboardType.Number) {count=it}
-            val n=count.toIntOrNull() ?: 0
-            val result=runCatching { Cycle.step(day,when(unit){ 0->n;1-> -n;else -> -12*n }) }.getOrNull()
-            if(n>0 && result!=null && result.year<=9999) Group { CopyInfo(tr("到期日期"),result.toString()) }
-        } else item {
-            if(key=="imei") ImeiImport { input=it }
-            if(key=="phone") Field(tr("国际区号 · 本地号码适用"),prefix,5,type=KeyboardType.Phone){prefix=it}
-            Field(when(key){"phone"->tr("号码");"network"->"MCC / MNC";else->key.uppercase()},input,48,
-                type=if(key=="phone") KeyboardType.Phone else KeyboardType.Text) {input=it}
-            if(text.isNotBlank()) when(key) {
-                "network" -> {
-                    val matches=remember(input,Language.option) { networkMatches(input) }
-                    val region=mccRegions[text.take(3)]
-                    if(region!=null) Group { Info(tr("国家或地区"),Dial.country(region)) }
-                    Hint(tr("离线名称来自 Android 运营商与 APN 表，可能包含历史名称和共享网络。"))
-                    if(matches.isEmpty()) Hint(tr("没有匹配项"))
-                    var limit by remember(input) { mutableIntStateOf(30) }
-                    Group { matches.take(limit).forEach { (code,name)-> Info(code.take(3)+" / "+code.drop(3),name) } }
-                    if(matches.size>limit) TextButton(tr("显示更多"),{limit+=30},sheetField)
-                }
-                "imei" -> Group {
-                    Info(tr("校验结果"),if(validImei(text)&&validCheckDigit(text)) tr("校验通过") else tr("格式或校验位有误"))
-                    if(validImei(text)) {
-                        CopyInfo("TAC",text.take(8))
-                        Repo.book.byImei[text]?.let { Info(tr("设备卡槽"),it.short) }
-                    }
-                }
-                "iccid" -> Group {
-                    val clean=simKey(text)
-                    val dial=if(clean.startsWith("89")) Dial.split("+"+clean.drop(2))?.first else null
-                    Info(tr("校验结果"),if(clean.startsWith("89") && clean.length in 15..22 && validCheckDigit(clean)) tr("校验通过") else tr("格式或校验位有误"))
-                    CopyInfo("ICCID",clean)
-                    val issuer = issuerFor(clean)
-                    if (issuer!=null) {
-                        CopyInfo("IIN",issuer.first)
-                        Info(tr("登记发行方"),issuer.second)
-                        Hint(tr("发行方为历史登记资料，实际运营商品牌可能不同。"))
-                    } else Info(tr("登记发行方"),tr("没有匹配项"))
-                    Info(tr("可能的发行地区"),dial?.let { Dial.countries(it).joinToString("、") { iso -> Dial.country(iso) } })
-                    Info(tr("已录入运营商"),Repo.cards.filter { simKey(it.iccid)==clean }.joinToString("、") { it.carrier })
-                }
-                else -> {
-                    val value=if(text.startsWith("00")) "+"+text.drop(2) else text
-                    val parts=if(value.startsWith("+")) Dial.split(value) else Dial.normalize(prefix) to value
-                    if(parts==null || Dial.countries(parts.first).isEmpty() || !parts.second.all(Char::isDigit)) Hint(tr("请检查号码及国际区号"))
-                    else Group {
-                        CopyInfo(tr("国际号码"),parts.first+parts.second)
-                        CopyInfo(tr("本地号码"),parts.second)
-                        CopyInfo(tr("区号"),parts.first)
-                        Info(tr("国家或地区"),Dial.countries(parts.first).joinToString("、") { Dial.country(it) })
-                    }
+    ListPage(tr("IMEI 校验"),ui::back) {
+        item {
+            ImeiImport { input=it }
+            Field("IMEI",input,48,type=KeyboardType.Number) { input=it }
+            val text=input.filterNot { it.isWhitespace() || it=='-' }
+            if(text.isNotBlank()) Group {
+                Info(tr("校验结果"),if(validImei(text)&&validCheckDigit(text)) tr("校验通过") else tr("格式或校验位有误"))
+                if(validImei(text)) {
+                    CopyInfo("TAC",text.take(8))
+                    Repo.book.byImei[text]?.let { Info(tr("设备卡槽"),Repo.book.label(it)) }
                 }
             }
         }
@@ -194,52 +130,5 @@ private fun AuditPage(key:String) {
         items(pairs) { (c,desc)-> Group {
             ArrowPreference(title=c.listTitle(),summary=desc+" · "+c.status(Repo.today),onClick={ui.open(Route.Detail(c.id))})
         } }
-    }
-}
-
-@Composable
-private fun CodeTool() {
-    val ui=LocalUi.current
-    val context=LocalContext.current
-    val scope=rememberCoroutineScope()
-    var raw by remember { mutableStateOf("") }
-    var results by remember { mutableStateOf(emptyList<Activation>()) }
-    var working by remember { mutableStateOf(false) }
-    var scanning by remember { mutableStateOf(false) }
-    val camera=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){scanning=it}
-    val images=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if(uris.isNotEmpty()) scope.launch {
-            working=true
-            results=withContext(Dispatchers.IO) { uris.take(30).flatMap { uri ->
-                runCatching { Images.activationList(Images.read(context,uri)) }.getOrDefault(emptyList())
-            }.distinct() }
-            raw=results.firstOrNull()?.code().orEmpty()
-            working=false
-            if(results.isEmpty()) ui.toast(tr("没有识别到二维码，请换一张清晰的图片"))
-        }
-    }
-    val code=remember(raw) { runCatching { Activation.parse(raw) }.getOrNull() }
-    ListPage(tr("eSIM 二维码工具"),ui::back) {
-        item {
-            Group {
-                ArrowPreference(title=tr("扫描二维码"),onClick={if(scanning) scanning=false else camera.launch(android.Manifest.permission.CAMERA)})
-                ArrowPreference(title=tr("批量识别图片"),summary=if(working) tr("处理中…") else tr("支持单图多码，最多 30 张图片"),enabled=!working,onClick={images.launch(arrayOf("image/*"))})
-            }
-            if(scanning) CameraCode(false) { text ->
-                runCatching { raw=Activation.parse(text).code();scanning=false }.isSuccess
-            }
-            Field(tr("激活码"),raw,700,multiline=true) { raw=it }
-            if(code!=null) Group {
-                val image=remember(code) { Images.qr(code.code()).asImageBitmap() }
-                Image(image,tr("激活二维码"),Modifier.fillMaxWidth().heightIn(max=300.dp))
-                CopyInfo("SM-DP+",code.host)
-                CopyInfo("LPA",code.code())
-                ArrowPreference(title=tr("新建 eSIM 资料"),onClick={ui.toolActivation=code;ui.open(Route.Edit(""))})
-            } else if(raw.isNotBlank()) Hint(tr("不是支持的 eSIM 激活码"))
-        }
-        items(results.size) { i ->
-            val a=results[i]
-            Group { ArrowPreference(title="${i+1} · "+a.host,summary="••••"+a.token.takeLast(4),onClick={raw=a.code()}) }
-        }
     }
 }

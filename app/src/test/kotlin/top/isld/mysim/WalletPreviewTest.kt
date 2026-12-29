@@ -49,12 +49,12 @@ class WalletPreviewTest {
     }
 
     @Test fun encryptedRoundTripAndNamedSlots() {
-        val slot = Slot(name = "SIM 1", group = "Demo")
+        val slot = Slot()
         val e = EsimCarrier(name = "Test", slotKey = slot.key)
-        val devices = DeviceBook().put(slot).put(e)
+        val devices = DeviceBook().put(Handset("Demo", listOf(slot))).put(e)
         val card = devices.resolve(base.selectCarrier(e)).copy(tags = "a,b", accounts = "sample")
         val archived = card.copy(id = Card(start = day).id).archiveOn(day)
-        val input = Transfer(listOf(card, archived), devices, listOf(Operator(name = "Test")), Preferences(sort = 3))
+        val input = Transfer(listOf(card, archived), devices, Preferences(sort = 3))
         val restored = Backup.unpack(Backup.pack(input, "trial-passphrase"), "trial-passphrase")
         assertEquals(input, restored)
         for (mode in 0..2) {
@@ -105,20 +105,19 @@ class WalletPreviewTest {
         val updated = plan.state.cards.single()
         assertEquals(card.number, updated.number)
         assertEquals("New", updated.carrier)
-        assertTrue(updated.profileActive == true)
         assertFails { compareSims(listOf(item(card), item(card)), empty.copy(cards = listOf(card)), setOf(0)) }
     }
 
-    @Test fun offlineValidationAndPreset() {
+    @Test fun offlineValidation() {
         assertTrue(validCheckDigit("490154203237518"))
         assertFalse(validCheckDigit("490154203237519"))
         assertFalse(validCheckDigit("000000000000000"))
-        assertTrue(networkDirectory.size > 500)
-        val preset = Operator(name = "Test", region = "HK", network = "45400", method = "Test")
-        val card = preset.applyTo(base)
-        assertEquals("00", card.mnc)
-        assertEquals("454", card.mcc)
-        assertEquals("+852", card.dial)
-        assertEquals("Test", card.keepMethod)
+        val eid = "89111111111111111111111111111136"
+        assertTrue(validEidChecksum(eid))
+        assertFalse(validEidChecksum(eid.dropLast(1)))
+        assertFalse(validEidChecksum("1".repeat(32)))
+        assertTrue(validIccid("89 12345678901234562" + "F"))
+        assertFalse(validIccid("8912345678901234568"))
+        assertFalse(validIccid("490154203237518"))
     }
 }
