@@ -253,7 +253,7 @@ fun EditPage(id: String) {
                 DateRow(tr("持有日期"), c.start) { edit { copy(start = it) } }
                 Choice(tr("卡片类型"), listOf(ESIM, typeName(PHYSICAL)), if (c.type == ESIM) 0 else 1) { index ->
                     val type = if (index == 0) ESIM else PHYSICAL
-                    if (type != c.type) draft = draft.copy(card = c.selectSlot(null).copy(type = type,
+                    if (type != c.type) draft = draft.copy(card = (if (book.managed) c.selectSlot(null) else c).copy(type = type,
                         eid = if (draft.patch == null) c.eid else original?.eid.orEmpty(),
                         esimKey = if (draft.patch == null) c.esimKey else original?.esimKey.orEmpty()), patch = null)
                 }
@@ -264,11 +264,21 @@ fun EditPage(id: String) {
             Field(tr("备注 · 可空"), c.name, 60) { edit { copy(name = it) } }
             PhoneFields(c) { dial, iso, number -> edit { copy(dial = dial, iso = iso, number = number) } }
             Field(tr("自定义 emoji，留空使用国旗"), c.emoji, 64) { edit { copy(emoji = it) } }
-            DevicePicker(c, book) { draft = draft.copy(card = it, patch = null) }
+            if (!book.managed) {
+                Field(tr("设备名称"), c.manualDevice, 64) { edit { copy(manualDevice = it) } }
+                if (c.type == ESIM) {
+                    Field(tr("eSIM 载体名称"), c.manualMedium, 64) { edit { copy(manualMedium = it) } }
+                    Field("EID", c.eid, 40, type = KeyboardType.Number) { edit { copy(eid = it.filterNot(Char::isWhitespace)) } }
+                    if (c.eid.isNotEmpty()) Hint(if (validEidChecksum(c.eid)) tr("校验通过") else tr("请检查 EID 的 32 位数字和校验位"))
+                }
+                Field("IMEI", c.imei, 24, type = KeyboardType.Number) { edit { copy(imei = it.filterNot(Char::isWhitespace)) } }
+                if (c.imei.isNotEmpty()) Hint(if (validImei(c.imei) && validCheckDigit(c.imei)) tr("校验通过") else tr("请检查 IMEI 的 15 位数字和校验位"))
+                ImeiImport { edit { copy(imei = it) } }
+            } else DevicePicker(c, book) { draft = draft.copy(card = it, patch = null) }
             if (draft.patch != null) Hint(if (book === saved) tr("设备记录已变化，请重新读卡或选择设备")
                 else tr("设备变更将在保存卡片时生效。重新选设备将取消本次设备变更。"))
             Field(tr("套餐信息 · 可空"), c.plan, 500, multiline = true) { edit { copy(plan = it) } }
-            Field(tr("详细说明 · 可空"), c.note, 4000, multiline = true) { edit { copy(note = it) } }
+            Field(tr("其他备注 · 可空"), c.note, 4000, multiline = true) { edit { copy(note = it) } }
         }
         item("organize") {
             Group(tr("管理与提醒")) {
@@ -292,17 +302,12 @@ fun EditPage(id: String) {
                     }
                 }
             }
-            Hint(tr("每行填一项，例如 Google | 工作账户 | 备用号码。请勿填写密码。"))
-            Field(tr("绑定服务与账户别名 · 每行一项"),c.accounts,4000,multiline=true) { edit { copy(accounts=it) } }
             if (c.type==PHYSICAL) Field(tr("存放位置"),c.storage,120) { edit { copy(storage=it) } }
-            Field(tr("排序编号 · 小的在前"),if(c.position==0) "" else c.position.toString(),8,type=KeyboardType.Number) {
-                edit { copy(position=it.filter(Char::isDigit).toIntOrNull() ?: 0) }
-            }
         }
         item("advanced") {
             Group {
                 ValuePreference(tr("高级信息"), if (advanced) tr("收起") else tr("展开")) { advanced = !advanced }
-                if (advanced) {
+                if (advanced && book.managed) {
                     if (c.type == ESIM) Info("EID", c.eid.ifBlank { tr("未填写") })
                     Info("IMEI", c.imei.ifBlank { if (c.type == ESIM && book.device(c) == null) tr("未绑定") else tr("未填写") })
                 }

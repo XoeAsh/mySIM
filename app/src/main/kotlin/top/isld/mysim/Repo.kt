@@ -164,7 +164,7 @@ object Repo {
     }
     fun remove(id: String, done: (Boolean) -> Unit) = discard(setOf(id), done)
     private fun discard(ids: Set<String>, done: (Boolean) -> Unit) {
-        val removed = cards.filter { it.id in ids }.map { Removed(it, today) }
+        val removed = if (!library.recycle) emptyList() else cards.filter { it.id in ids }.map { Removed(it, today) }
         write(cards.filterNot { it.id in ids }, done, data = library.copy(trash = library.trash.filterNot { it.card.id in ids } + removed))
     }
     internal fun saveLibrary(data: Library, done: (Boolean) -> Unit) = write(cards, done, data = data)
@@ -174,9 +174,9 @@ object Repo {
         val recovered = book.recoverDeleted(card, today)
         write(cards + recovered, done, data = library.copy(trash = library.trash - item))
     }
-    internal fun replace(state: WalletState, preferences: Preferences? = null, done: (Boolean) -> Unit) {
+    internal fun replace(state: WalletState, preferences: Preferences? = null, portable: Portable? = null, done: (Boolean) -> Unit) {
         if (!canSync) { done(false); return }
-        write(state.cards, done, state.devices, state.library, stamp = false, preferences = preferences)
+        write(state.cards, done, state.devices, state.library, stamp = false, preferences = preferences, portable = portable)
     }
     internal fun snapshot() = WalletState(cards, book, library.fresh(today))
     fun add(list: List<Card>, done: (Boolean) -> Unit) {
@@ -188,6 +188,11 @@ object Repo {
         if (archive) write(batchChanges(cards, ids, true, today), done) else discard(ids, done)
     }
     fun removeDemo(done: (Boolean) -> Unit) = write(cards.filterNot { it.isDemo }, done)
+
+    internal fun applyDeviceMode(plan: ModePlan, done: (Boolean) -> Unit) {
+        if (!canSync || plan.initial != snapshot()) { done(false); return }
+        write(plan.state.cards, done, plan.state.devices, plan.state.library, stamp = false)
+    }
 
     internal fun mergeDevices(original: DeviceBook, plan: DeviceMerge, done: (Boolean) -> Unit) {
         if (!canSync || book != original) { done(false); return }
@@ -201,7 +206,7 @@ object Repo {
     }
 
     private fun write(requested: List<Card>, done: (Boolean) -> Unit, devices: DeviceBook = book,
-                      data: Library = library, stamp: Boolean = true, preferences: Preferences? = null) {
+                      data: Library = library, stamp: Boolean = true, preferences: Preferences? = null, portable: Portable? = null) {
         if (writing || readOnly || !ready) { done(false); return }
         val old = cards
         val index = old.associateBy { it.id }
@@ -218,7 +223,10 @@ object Repo {
                     next.forEach(Backup::check)
                     require(next.distinctBy { it.id }.size == next.size)
                     fresh.check()
-                    store.commit(WalletState(next, devices, fresh, broken), old)
+                    val state = WalletState(next, devices, fresh, broken)
+                    val editor = portable?.prepare(state, Settings.prefs)
+                    store.commit(state, old)
+                    editor?.apply()
                 }.isSuccess
             }
             writing = false
@@ -231,7 +239,12 @@ object Repo {
                 library = fresh
                 revision++
                 Settings.changed()
-                if (preferences!=null) Options.restore(preferences) else refresh()
+                if (portable != null) {
+                    Protection.passed = emptySet()
+                    runCatching { AutoBackup.resetAfterRestore() }
+                }
+                if (preferences != null) Options.restore(preferences)
+                refresh()
             }
             done(saved)
         }
@@ -294,7 +307,7 @@ object Settings {
         Repo.refresh()
     }
     fun hour(v: Int) { hour = v; prefs.edit().putInt("hour", v).apply(); changed(); Repo.refresh() }
-    fun showNumbers(v: Boolean) { showNumbers = v; prefs.edit().putBoolean("numbers", v).apply(); Repo.updateWidgets() }
-    fun rootSim(v: Boolean) { rootSim = v; prefs.edit().putBoolean("rootSimDb", v).apply() }
-    fun secure(v: Boolean) { secure = v; prefs.edit().putBoolean("secure", v).apply(); Repo.updateWidgets() }
+    fun showNumbers(v: Boolean) { changed(); showNumbers = v; prefs.edit().putBoolean("numbers", v).apply(); Repo.updateWidgets() }
+    fun rootSim(v: Boolean) { changed(); rootSim = v; prefs.edit().putBoolean("rootSimDb", v).apply() }
+    fun secure(v: Boolean) { changed(); secure = v; prefs.edit().putBoolean("secure", v).apply(); Repo.updateWidgets() }
 }

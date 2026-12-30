@@ -52,7 +52,7 @@ class WalletPreviewTest {
         val slot = Slot()
         val e = EsimCarrier(name = "Test", slotKey = slot.key)
         val devices = DeviceBook().put(Handset("Demo", listOf(slot))).put(e)
-        val card = devices.resolve(base.selectCarrier(e)).copy(tags = "a,b", accounts = "sample")
+        val card = devices.resolve(base.selectCarrier(e)).copy(tags = "a,b", note = "sample")
         val archived = card.copy(id = Card(start = day).id).archiveOn(day)
         val input = Transfer(listOf(card, archived), devices, Preferences(sort = 3))
         val restored = Backup.unpack(Backup.pack(input, "trial-passphrase"), "trial-passphrase")
@@ -83,7 +83,7 @@ class WalletPreviewTest {
     }
 
     @Test fun homeSearchFilterAndTrash() {
-        val card = base.copy(tags = "Hong Kong，旅行,旅行", accounts = "sample", balance = "1")
+        val card = base.copy(tags = "Hong Kong，旅行,旅行", note = "sample", balance = "1")
         assertEquals(listOf("Hong Kong", "旅行"), card.tags.tokens())
         assertTrue(HomeFilter(tag = "旅行", insufficient = true, unbound = true).accept(card, empty.devices))
         assertTrue(card.matches("sample"))

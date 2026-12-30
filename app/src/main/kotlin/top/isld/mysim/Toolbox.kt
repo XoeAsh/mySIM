@@ -19,7 +19,7 @@ internal fun Toolbox() {
         utilities.forEach { (route,title) -> ArrowPreference(title=title,onClick={ui.open(Route.Panel(route))}) }
     }
     Group(tr("资料管理")) {
-        manage.forEach { (route,title) -> ArrowPreference(title=title,onClick={ui.open(Route.Panel(route))}) }
+        manage.filterKeys { it != "tree" || Repo.book.managed }.forEach { (route,title) -> ArrowPreference(title=title,onClick={ui.open(Route.Panel(route))}) }
     }
 }
 
@@ -28,7 +28,8 @@ internal fun WalletPanel(route:Route.Panel) {
     val ui = LocalUi.current
     when (val key=route.name) {
         "local" -> RequireAccess("numbers") { LocalSimPage() }
-        "tree" -> DeviceTree()
+        "features" -> FeaturePage()
+        "tree" -> if (Repo.book.managed) DeviceTree() else LaunchedEffect(Unit) { ui.back() }
         "duplicate","missing" -> AuditPage(key)
         "trash" -> TrashPage()
         "security" -> SecurityPage()
@@ -98,7 +99,7 @@ private fun AuditPage(key:String) {
                     if(c.iccid.isBlank()) add("ICCID")
                     if(c.expiry==null) add(tr("未设到期日，长期有效可忽略"))
                     if(c.type==ESIM && c.eid.isBlank()) add("EID")
-                    if(c.deviceKey.isBlank() && c.storage.isBlank()) add(tr("设备卡槽"))
+                    if(Repo.book.managed && c.deviceKey.isBlank() && c.storage.isBlank()) add(tr("设备卡槽"))
                 }
             }
             if(hints.isEmpty()) null else c to hints.joinToString(" · ")

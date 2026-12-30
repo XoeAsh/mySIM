@@ -89,6 +89,7 @@ fun AboutPage() {
                 Column(Modifier.fillParentMaxHeight().padding(horizontal = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     GlassCard(Modifier.fillMaxWidth()) {
+                        UpdateCheck { open("/releases/latest") }
                         ValuePreference(tr("查看源代码"), "GitHub") { open("") }
                         ArrowPreference(title = tr("使用指南"), onClick = { open(if (Language.english) "/blob/main/docs/guide.en.md" else "/blob/main/docs/guide.md") })
                         ArrowPreference(title = tr("反馈问题"), onClick = { open("/issues") })

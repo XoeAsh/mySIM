@@ -55,6 +55,7 @@ internal object Protection {
         rules = if (enabled) rules + key else rules - key
         passed = passed - key
         Settings.prefs.edit().putStringSet("locks",rules).apply()
+        Settings.changed()
         if (key == "numbers" || key == "app") Settings.showNumbers(false)
         Repo.updateWidgets()
     }
@@ -157,7 +158,7 @@ internal fun CodesEntry(card: Card) {
     var values by remember(card.id) { mutableStateOf<List<String>?>(null) }
     val label = "codes." + card.id
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { values = null }
-    ArrowPreference(title=tr("PIN / PUK 与保密资料"),summary=tr("仅本机加密保存，不随备份导出"),onClick={
+    ArrowPreference(title=tr("PIN / PUK 与保密资料"),summary=tr("仅完整加密备份包含保密资料"),onClick={
         activity.verification.ask {
             runCatching {
                 Settings.prefs.getString(label,null)?.let { decodePrivateFields(LocalSecrets.read(label,it)) } ?: List(6) { "" }
@@ -179,14 +180,14 @@ internal fun CodesEntry(card: Card) {
             values = list.toMutableList().apply { this[5] = text }
         }
         if (card.archived!=null) Hint(tr("已归档，恢复卡片后可修改。"))
-        Hint(tr("可留空。PIN 为 4 至 8 位数字，PUK 为 8 位数字。保密资料仅在此设备上保存。"))
+        Hint(tr("可留空。PIN 为 4 至 8 位数字，PUK 为 8 位数字。完整导出时需再次验证身份。"))
         Buttons(tr("取消"),tr("保存"),{values=null},validPrivateFields(list) && card.archived==null) {
             runCatching {
                 check(Repo.find(card.id)?.let { it.archived==null } == true)
                 val edit = Settings.prefs.edit()
                 if (list.all(String::isBlank)) edit.remove(label) else edit.putString(label,LocalSecrets.seal(label,JSON.encodeToString(list)))
                 check(edit.commit())
-            }.onSuccess { values=null; ui.toast(tr("已保存")) }.onFailure { ui.toast(tr("保存失败")) }
+            }.onSuccess { Settings.changed(); values=null; ui.toast(tr("已保存")) }.onFailure { ui.toast(tr("保存失败")) }
         }
     }
 }

@@ -31,6 +31,10 @@ internal data class DevicePatch(
 internal class ReadPlan(val card: Card, val patch: DevicePatch?, val notes: List<String>)
 
 internal fun DeviceBook.planRead(c: Card, row: SimDetails, localKey: String? = null): ReadPlan {
+    if (!managed) {
+        val read = row.applyTo(c).detachDevice()
+        return ReadPlan(read.copy(imei = row.imei.ifBlank { c.imei }), null, emptyList())
+    }
     var next = this
     val notes = mutableListOf<String>()
     // 再次读卡以已保存设备库为准，不能沿用上一次尚未保存的临时载体。

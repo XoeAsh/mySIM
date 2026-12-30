@@ -40,11 +40,15 @@ Go to **Tools → Add widget** to see the next card due on your home screen. The
 
 **Tools** shows the icons from your installed copies of [EasyEUICC](https://github.com/moon-cacke/OpenEUICC#readme) and [SIM Air](https://github.com/ken-0819/SIM-Air). Tap to launch the app. If it’s missing, mySIM shows a bundled icon and links to the project page. Logging a renewal in mySIM does not make a payment. Device links only affect the local wallet.
 
+## Feature switches
+
+Device management and trash are enabled by default. Under **Settings → Features → Feature switches**, turn off device management for independent card fields. Keep deleted cards for 7 or 30 days, or disable trash for immediate permanent deletion.
+
 ## Privacy and backups
 
-- mySIM does not request internet access. Phone numbers are partially hidden by default. You can block screenshots throughout the app. A browser or another app handles external links.
+- Only **Settings → About → Check for updates** contacts GitHub. No card data is sent. Phone numbers are partially hidden by default. You can block screenshots throughout the app. A browser or another app handles external links.
 - Calendar sync is off by default. When enabled, it writes the card title and expiry date to the selected Android calendar. The calendar account may sync these events to the cloud.
-- Before upgrading or switching phones, export your cards in **Settings → Backup & restore**. You can encrypt the file with a password and choose whether to include activation details. Keep the password safe. The device library stays local. Card backups contain saved IMEIs and EIDs, so check device links after import.
+- Before upgrading or switching phones, export your cards in **Settings → Backup & restore**. You can encrypt the file with a password and choose whether to include activation details. Keep the password safe. For phone transfers choose **Export all cards and settings**, then **Full restore**. The encrypted file includes devices, trash, private data and preferences.
 
 The stable package is `top.isld.mysim`. It updates earlier releases signed with the same key. Preview uses `top.isld.mysim.preview` and has independent data and permissions.
 

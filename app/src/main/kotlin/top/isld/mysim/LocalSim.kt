@@ -66,7 +66,7 @@ internal fun compareSims(selected:List<Comparison>,local:WalletState,flags:Set<I
             mcc=if(all || 3 in flags) read.mcc else base.mcc,mnc=if(all || 3 in flags) read.mnc else base.mnc,
             carrierId=if(all || 3 in flags) read.carrierId else base.carrierId,
         )
-        val final=if(setDevice && row.type==PHYSICAL && row.imei !in book.byImei && !validImei(row.imei) && base.type==PHYSICAL) next.selectSlot(book.device(base)) else next
+        val final=if(book.managed && setDevice && row.type==PHYSICAL && row.imei !in book.byImei && !validImei(row.imei) && base.type==PHYSICAL) next.selectSlot(book.device(base)) else next
         require(item.card!=null || final.carrier.isNotEmpty() || final.number.isNotEmpty() || final.iccid.isNotEmpty()) { tr("资料缺少可识别字段") }
         cards[final.id]=if(final==base && !all) base else final.copy(modified=System.currentTimeMillis())
         notes += listOf((if (all) tr("新增") else tr("更新"))+" · "+final.listTitle()) + differences(base,final)
@@ -139,7 +139,7 @@ internal fun LocalSimPage() {
                 if(rows.isNotEmpty()) ArrowPreference(title=tr("选择全部未录入资料"),onClick={chosen=rows.indices.filter { rows[it].hits.isEmpty() && it !in systemDuplicates }.toSet()})
             }
             if(chosen.any { rows.getOrNull(it)?.card!=null }) Group(tr("更新已有资料的字段")) {
-                listOf(tr("运营商"),tr("号码与地区"),"ICCID","MCC / MNC · Carrier ID",tr("卡片类型与设备绑定")).forEachIndexed { i,label->
+                listOf(tr("运营商"),tr("号码与地区"),"ICCID","MCC / MNC · Carrier ID",if (Repo.book.managed) tr("卡片类型与设备绑定") else tr("卡片类型") + " · EID / IMEI").forEachIndexed { i,label->
                     SwitchPreference(title=label,checked=i in flags,onCheckedChange={flags=if(it) flags+i else flags-i})
                 }
             }

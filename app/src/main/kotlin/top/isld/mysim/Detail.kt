@@ -116,6 +116,10 @@ fun DetailPage(id: String) {
                 Info(tr("持有日期"), tr("{0} · 已持有 {1} 天", c.start, c.held(today)))
                 Info(tr("国家或地区"), Dial.country(c.iso))
                 if (c.archived == null) {
+                    if (!Devices.book.managed) {
+                        Info(tr("设备名称"), c.manualDevice.ifBlank { tr("未填写") })
+                        if (c.type == ESIM) Info(tr("eSIM 载体"), c.manualMedium.ifBlank { tr("未填写") })
+                    } else {
                     val slot = Devices.book.device(c)
                     if (c.type == ESIM) {
                         val carrier = Devices.book.carrier(c)
@@ -125,13 +129,9 @@ fun DetailPage(id: String) {
                     } else ValuePreference(tr("设备卡槽"), slot?.let(Devices.book::label) ?: tr("未绑定")) {
                         if (slot == null) binding = true else ui.open(Route.DeviceSettings(slot.key))
                     }
+                    }
                 }
-                Info(tr("详细说明"), c.note)
-            }
-            if (c.services.isNotEmpty()) Group(tr("绑定服务（{0}）",c.services.size)) {
-                c.services.forEach { (service,details) ->
-                    BasicComponent(title=service,summary=details.replace("|"," · ").ifBlank { null })
-                }
+                Info(tr("其他备注"), c.note)
             }
             Group(c.termTitle) {
                 Info(tr("到期日期"), c.expiry?.toString() ?: tr("长期有效"))
@@ -149,10 +149,10 @@ fun DetailPage(id: String) {
                 CopyInfo("MCC / MNC", c.networkCode)
                 CopyInfo("ICCID", c.iccid)
                 if (c.type == ESIM) {
-                    if (c.archived == null) CopyInfo("EID", c.eid, onRow = { binding = true })
+                    if (Devices.book.managed && c.archived == null) CopyInfo("EID", c.eid, onRow = { binding = true })
                     else CopyInfo("EID", c.eid)
                 }
-                CopyInfo("IMEI", c.imei, if (c.archived == null && c.type == ESIM && Devices.book.device(c) == null) tr("未绑定") else tr("未填写"))
+                CopyInfo("IMEI", c.imei, if (Devices.book.managed && c.archived == null && c.type == ESIM && Devices.book.device(c) == null) tr("未绑定") else tr("未填写"))
             }
             Group {
                 ArrowPreference(title = tr("流水记录"), summary = tr("共 {0} 条", c.records.size),
@@ -177,7 +177,7 @@ fun DetailPage(id: String) {
     val restore = if (archive && c.archived != null) Devices.book.restore(c) else null
     Confirm(archive, if (restore != null) tr("恢复卡片？") else tr("归档卡片？"),
         when {
-            restore == null -> c.serviceWarning + tr("保留卡片和流水，暂停提醒。归档时的 EID 和 IMEI 将固定保存，不再跟随设备变更。")
+            restore == null -> tr("保留卡片和流水，暂停提醒。归档时的 EID 和 IMEI 将固定保存，不再跟随设备变更。")
             restore.needsSetup -> tr("原设备不存在或绑定已变更。恢复时将清空本卡的设备编号，请重新选择设备。卡片和流水会保留。")
             else -> tr("恢复后将按全局设置提醒到期，有效卡片将纳入持有成本统计。")
         },
@@ -212,7 +212,7 @@ fun DetailPage(id: String) {
         TextButton(tr("管理设备"), { binding = false; ui.open(Route.Devices) }, Modifier.fillMaxWidth())
     }
     UsageSheet(usage, c, { usage = false }) { save(it, tr("已更新")) { usage = false } }
-    Confirm(delete, tr("删除卡片？"), c.serviceWarning + tr("卡片及流水将移入回收站，保留 30 天。"), tr("删除"), { delete = false }) {
+    Confirm(delete, tr("删除卡片？"), Repo.library.deleteHint, Repo.library.deleteAction, { delete = false }) {
         Repo.remove(c.id) { ok -> if (ok) { ui.home(); ui.toast(tr("已删除")) } else ui.toast(tr("删除失败")) }
     }
     OverlayDialog(show = qr, title = tr("eSIM 激活二维码"),

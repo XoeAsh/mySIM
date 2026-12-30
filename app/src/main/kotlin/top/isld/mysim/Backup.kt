@@ -35,12 +35,12 @@ private data class Sealed(val format: String, val version: Int, val iterations: 
 data class ImportPlan(val fresh: List<Card>, val sameId: Int, val sameIccid: Int)
 
 object Backup {
-    const val VERSION = 8
+    const val VERSION = 9
 
     // 没有充值保号流水时仍写第 5 版，方便与 2.2.0 互导。
     fun versionFor(cards: List<Card>) = when {
-        cards.any { c -> c.tags.isNotEmpty() || c.accounts.isNotEmpty() || c.storage.isNotEmpty() || c.planExpiry != null ||
-            !c.monitor || !c.remind || !c.planRemind || c.pinned || c.position != 0 ||
+        cards.any { c -> c.tags.isNotEmpty() || c.manualDevice.isNotEmpty() || c.manualMedium.isNotEmpty() || c.storage.isNotEmpty() || c.planExpiry != null ||
+            !c.monitor || !c.remind || !c.planRemind || c.pinned ||
             c.records.any { it.kind == Kind.ADJUST || it.kind == Kind.SPEND || (it.kind == Kind.TOPUP && it.debit != "0") } } -> VERSION
         cards.any { card -> card.records.any { it.isRecharge } } -> 6
         else -> 5
@@ -61,11 +61,16 @@ object Backup {
     }
 
     internal fun pack(data: Transfer, password: String?): String {
+        data.portable?.let {
+            require(!password.isNullOrEmpty() && data.secrets && data.prefs != null && data.devices != null)
+            it.check(data.cards)
+        }
         val root = JSON.parseToJsonElement(export(data.cards, null, data.secrets)).jsonObject.toMutableMap()
         root["version"] = JsonPrimitive(VERSION)
         root["includesActivation"] = JsonPrimitive(data.secrets)
         data.devices?.let { root["devices"] = JSON.encodeToJsonElement(DeviceBook.serializer(), it) }
         data.prefs?.let { root["preferences"] = JSON.encodeToJsonElement(Preferences.serializer(), it) }
+        data.portable?.let { root["portable"] = JSON.encodeToJsonElement(Portable.serializer(), it) }
         val plain = JsonObject(root).toString()
         val result = if (password == null) plain else seal(plain, password)
         require(result.toByteArray().size <= MAX) { tr("备份超过 16 MiB") }
@@ -80,7 +85,12 @@ object Backup {
         val cards = parse(plain)
         val book = root["devices"]?.let { decodeBook(it) }
         val prefs = root["preferences"]?.let { JSON.decodeFromJsonElement(Preferences.serializer(),it).checked() }
-        return Transfer(cards,book,prefs,root["includesActivation"]?.jsonPrimitive?.booleanOrNull ?: false)
+        val secrets = root["includesActivation"]?.jsonPrimitive?.booleanOrNull ?: false
+        val portable = root["portable"]?.let {
+            require(raw["format"]?.jsonPrimitive?.contentOrNull == SEALED && secrets && prefs != null && book != null)
+            JSON.decodeFromJsonElement(Portable.serializer(), it).also { config -> config.check(cards) }
+        }
+        return Transfer(cards,book,prefs,secrets,portable)
     }
 
     /** 加密意图独立于密码，在文件选择期间丢失密码必须中止。 */
@@ -175,7 +185,7 @@ object Backup {
             ok(canonical(before.stripTrailingZeros().toPlainString()))
         }
         ok(c.records.distinctBy { it.id }.size == c.records.size)
-        ok(c.tags.length <= 400 && c.accounts.length <= 4000 && c.storage.length <= 120)
+        ok(c.tags.length <= 400 && c.manualDevice.length <= 64 && c.manualMedium.length <= 64 && c.storage.length <= 120)
         ok(c.planExpiry == null || c.planExpiry.year in years)
         ok(c.name.length <= 60 && c.carrier.length <= 80 && c.note.length <= 4000 && c.number.length <= 32 && c.data.length <= 40 && c.plan.length <= 500)
         ok(c.iccid.length <= 32 && c.eid.length <= 40 && c.emoji.length <= 64 && c.logo.length <= 80_000)

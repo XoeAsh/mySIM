@@ -58,13 +58,12 @@ fun BatchPage(first: String) {
     val archive = action == true
     val count = selected.size
     val preview = selected.joinToString("\n") { c ->
-        c.listTitle() + if (c.accounts.isNotBlank()) " · "+c.services.joinToString("、") { it.first } else ""
+        c.listTitle()
     }
     if (action != null) Sheet(true,if (archive) tr("归档 {0} 张卡？",count) else tr("删除 {0} 张卡？",count),{action=null}) {
-        if (selected.any { it.accounts.isNotBlank() }) Hint(tr("部分卡片有关联账户，请先核对。"))
         Hint(preview)
-        Hint(if (archive) tr("将暂停到期提醒，固定保存当前 EID 和 IMEI。可在设置中恢复。") else tr("卡片及流水将移入回收站，保留 30 天。"))
-        Buttons(tr("取消"),if (archive) tr("归档") else tr("移入回收站"),{action=null},!Repo.writing) {
+        Hint(if (archive) tr("将暂停到期提醒，固定保存当前 EID 和 IMEI。可在设置中恢复。") else Repo.library.deleteHint)
+        Buttons(tr("取消"),if (archive) tr("归档") else Repo.library.deleteAction,{action=null},!Repo.writing) {
             action=null
             Repo.batch(ids, archive) { ok ->
                 if (ok) ui.back() else ui.toast(tr("未能完成批量操作，请重试"))

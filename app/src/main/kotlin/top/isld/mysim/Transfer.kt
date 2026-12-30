@@ -17,7 +17,7 @@ internal data class Preferences(
         require(milestones.size <= 20 && milestones.all { it in 0..365 })
         widget?.let { require(it.valid()) }
         require(language in 0..3 && hour in 0..23 && lead in Milestone.leads)
-        return if (2 in menu) copy(menu = (menu - 2).ifEmpty { listOf(3) }) else this
+        return copy(sort = if (sort == 5) 0 else sort, menu = (menu - 2).ifEmpty { listOf(3) })
     }
 }
 
@@ -48,7 +48,7 @@ internal object Options {
                 else -> edit.putBoolean(k,s.toBoolean())
             }
         }
-        config.widget?.let { edit.putString("widget.0", JSON.encodeToString(WidgetConfig.serializer(),it.copy(visibility=1))) }
+        config.widget?.let { edit.putString("widget.0", JSON.encodeToString(WidgetConfig.serializer(),it)) }
         edit.putInt("language",config.language).putInt("hour",config.hour).putInt("lead",config.lead)
             .putString("options", JSON.encodeToString(Preferences.serializer(),config)).apply()
         Settings.init(Repo.context)
@@ -60,7 +60,7 @@ internal object Options {
 }
 
 internal data class Transfer(val cards: List<Card>, val devices: DeviceBook? = null,
-    val prefs: Preferences? = null, val secrets: Boolean = true)
+    val prefs: Preferences? = null, val secrets: Boolean = true, val portable: Portable? = null)
 internal fun currentTransfer(secrets: Boolean) =
     Transfer(Repo.cards, Repo.book, Options.snapshot(), secrets)
 
@@ -71,6 +71,10 @@ internal fun Transfer.compare(local: WalletState, mode: Int): Changes {
     require(mode in 0..2)
     devices?.let { book ->
         require(cards.all { c -> c.archived!=null || book.resolve(c)==c })
+    }
+    if (mode != 2 && devices?.managed == false && local.devices.managed) {
+        val rebuilt = WalletState(cards,devices).switchManagement().state
+        return copy(cards = rebuilt.cards, devices = rebuilt.devices).compare(local, mode)
     }
     val saved = local.cards.associateBy { it.id }
     val existing = saved.toMutableMap()
@@ -96,13 +100,24 @@ internal fun Transfer.compare(local: WalletState, mode: Int): Changes {
         affected += candidate
     }
     if (mode == 2) {
-        val book = devices ?: DeviceBook().register(cards)
+        val book = devices ?: DeviceBook(managed = local.devices.managed).register(cards)
         val list = cards.map { if (devices == null) book.imported(it) else book.resolve(it) }
         val ids = cards.map(Card::id).toSet()
         val discarded = local.cards.filterNot { it.id in ids }
-        val trash = local.library.trash.filterNot { it.card.id in ids || it.card.id in saved }
-        return Changes(WalletState(list, book, Library(trash + discarded.map { Removed(it, java.time.LocalDate.now()) })),
+        val base = portable?.library ?: local.library
+        val trash = base.trash.filterNot { it.card.id in ids || (portable == null && it.card.id in saved) }
+        val present = trash.mapTo(hashSetOf()) { it.card.id }
+        val today = java.time.LocalDate.now()
+        val library = base.copy(trash = trash + discarded.filterNot { it.id in present }.map { Removed(it, today) }).fresh(today)
+        return Changes(WalletState(list, book, library),
             added, updated, skipped, discarded.size, affected, prefs)
+    }
+    if (!local.devices.managed) {
+        val manual = affected.map { devices?.manual(it) ?: it.detachDevice() }
+        manual.forEach { existing[it.id] = it }
+        return Changes(local.copy(cards = existing.values.toList(),
+            library = local.library.copy(trash = local.library.trash.filterNot { it.card.id in existing })),
+            added, updated, skipped, 0, manual)
     }
     var next = local.devices
     val links = mutableMapOf<String,String>()
@@ -149,6 +164,6 @@ internal fun Transfer.compare(local: WalletState, mode: Int): Changes {
             else -> next.imported(it)
         }
     }
-    val lib = Library(local.library.trash.filterNot { it.card.id in existing })
+    val lib = local.library.copy(trash = local.library.trash.filterNot { it.card.id in existing })
     return Changes(WalletState(existing.values.toList(), next, lib), added, updated, skipped, 0, affected)
 }

@@ -63,9 +63,12 @@ fun SettingsPage(padding: PaddingValues) {
     ListPage(tr("设置"), outer = padding, gap = 0.dp) {
         item {
             Group(tr("外观")) {
-                ArrowPreference(title = tr("长按快捷操作"), onClick = { ui.open(Route.Panel("shortcuts")) })
                 Choice(tr("语言"), listOf(tr("跟随系统"), "简体中文", "繁體中文", "English"), Language.option, onSelect = Settings::language)
                 ArrowPreference(title = tr("主题设置"), summary = Settings.theme.summary, onClick = { ui.open(Route.Theme) })
+            }
+            Group(tr("功能")) {
+                ArrowPreference(title = tr("功能开关"), onClick = { ui.open(Route.Panel("features")) })
+                ArrowPreference(title = tr("长按快捷操作"), onClick = { ui.open(Route.Panel("shortcuts")) })
             }
             Group(tr("提醒")) {
                 ArrowPreference(title = tr("通知权限"), summary = if (notified) tr("已开启") else tr("未开启，点按授权"), onClick = {
@@ -107,8 +110,8 @@ fun SettingsPage(padding: PaddingValues) {
                 SwitchPreference(checked = Settings.secure, onCheckedChange = { Settings.secure(it) }, title = tr("始终禁止截屏"), summary = tr("开启后所有页面禁止截屏。扫码页面始终禁止截屏"))
             }
             Group(tr("数据")) {
-                ArrowPreference(title = tr("回收站"), summary = tr("保留 30 天 · {0} 张", Repo.library.trash.size), onClick = { ui.open(Route.Panel("trash")) })
-                ArrowPreference(title = tr("设备管理"), summary = tr("{0} 台设备 · {1} 个载体", Devices.book.handsets.size, Devices.book.carriers.size), onClick = { ui.open(Route.Devices) })
+                if (Repo.library.recycle) ArrowPreference(title = tr("回收站"), summary = tr("保留 {0} 天 · {1} 张", Repo.library.days, Repo.library.trash.size), onClick = { ui.open(Route.Panel("trash")) })
+                if (Repo.book.managed) ArrowPreference(title = tr("设备管理"), summary = tr("{0} 台设备 · {1} 个载体", Devices.book.handsets.size, Devices.book.carriers.size), onClick = { ui.open(Route.Devices) })
                 ArrowPreference(title = tr("备份与恢复"), summary = if (Settings.backup.isEmpty()) tr("尚未备份") else if (Settings.dirty) tr("上次备份后有更改") else Settings.backup,
                     onClick = { ui.open(Route.Backup) })
                 ArrowPreference(title = tr("已归档"), summary = tr("{0} 张卡", Repo.cards.count { it.archived != null }), onClick = { ui.open(Route.Archive) })
@@ -132,6 +135,7 @@ fun BackupPage() {
     var secrets by rememberSaveable { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     // 请求只驻留在内存。页面重建后没有请求时必须重新确认，不能降级为明文。
+    var full by remember { mutableStateOf(false) }
     var askNew by remember { mutableStateOf(false) }
     var askPlain by remember { mutableStateOf(false) }
     var locked by remember { mutableStateOf<String?>(null) }
@@ -161,7 +165,13 @@ fun BackupPage() {
     }
     fun parse(text: String, pass: String?) = work({ try { Backup.unpack(text, pass) } catch (_: PasswordRequired) { null } }) { cards ->
         if (cards == null) { locked = text; askOld = true }
-        else { locked = null; plan = cards; askImport = true }
+        else {
+            locked = null
+            plan = cards
+            if (cards.portable != null && Repo.cards.isEmpty() && Repo.library.trash.isEmpty() &&
+                Repo.book.handsets.isEmpty() && Repo.book.carriers.isEmpty()) mode = 2
+            askImport = true
+        }
     }
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
         val request = ui.pendingExport
@@ -180,16 +190,28 @@ fun BackupPage() {
             val whenSaved = java.time.LocalDateTime.now().withNano(0).withSecond(0).toString().replace('T', ' ')
             val format = if (request.encrypt) tr("加密") else tr("明文")
             val secretNote = if (request.secrets && request.data.cards.any { it.hasActivation }) tr("含激活信息") else tr("不含激活信息")
-            Settings.backedUp("$whenSaved · $format · $secretNote", request.data != currentTransfer(request.secrets) || Repo.damagedCount > 0)
+            val changed = request.data.cards != Repo.cards || request.data.devices != Repo.book ||
+                request.data.portable?.let { it.library != Repo.library.fresh(Repo.today) } == true
+            Settings.backedUp("$whenSaved · $format · $secretNote", changed || Repo.damagedCount > 0)
             ui.toast(tr("已校验 {0} 张卡片", request.data.cards.size) + if (Repo.damagedCount > 0) tr("，另有 {0} 条无法导出", Repo.damagedCount) else "")
         }
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) work({ Images.read(context, uri).decodeToString() }) { parse(it, null) }
     }
-    fun export(pass: String?) = guardExport(secrets) {
-        ui.pendingExport = ExportRequest(encrypt, pass, secrets, currentTransfer(secrets))
-        create.launch(tr("mySIM-{0}{1}.json", Repo.today, if (pass == null) "" else tr("-加密")))
+    fun export(pass: String?) {
+        if (full) {
+            if (pass.isNullOrBlank() || !Repo.canSync || Repo.writing) return
+            val snapshot = currentTransfer(true)
+            val library = Repo.library.fresh(Repo.today)
+            work({ fullTransfer(snapshot, library) }) { data ->
+                ui.pendingExport = ExportRequest(true, pass, true, data)
+                create.launch("mySIM-full-${Repo.today}.json")
+            }
+        } else guardExport(secrets) {
+            ui.pendingExport = ExportRequest(encrypt, pass, secrets, currentTransfer(secrets).copy(prefs = null))
+            create.launch(tr("mySIM-{0}{1}.json", Repo.today, if (pass == null) "" else tr("-加密")))
+        }
     }
 
     ListPage(tr("备份与恢复"), ui::back) {
@@ -199,10 +221,21 @@ fun BackupPage() {
             Group(tr("导出")) {
                 SwitchPreference(checked = encrypt, onCheckedChange = { encrypt = it }, title = tr("用密码加密"), summary = tr("忘记密码将无法恢复"))
                 SwitchPreference(checked = secrets, onCheckedChange = { secrets = it }, title = tr("包含 eSIM 激活信息"), summary = tr("激活码、确认码等"))
-                ArrowPreference(title = tr("导出全部卡片"), summary = if (busy) tr("处理中…") else tr("{0} 张", Repo.cards.size), enabled = !busy && Repo.ready && !Repo.writing && (Repo.canSync || Repo.damagedCount > 0), onClick = { guardExport(secrets) { if (encrypt) askNew = true else askPlain = true } })
+                ArrowPreference(title = tr("导出全部卡片"), summary = if (busy) tr("处理中…") else tr("{0} 张", Repo.cards.size), enabled = !busy && Repo.ready && !Repo.writing && (Repo.canSync || Repo.damagedCount > 0), onClick = { full = false; guardExport(secrets) { if (encrypt) askNew = true else askPlain = true } })
             }
-            Hint(tr("包含卡片、流水、设备库、提醒与外观。回收站、保密资料、授权和安全设置留在本机。"))
-            RequireBackupAccess { AutoBackupSettings() }
+            Hint(tr("卡片导出包含流水和设备库，不包含设置、回收站和保密资料。"))
+            Group(tr("换机备份")) {
+                ArrowPreference(title = tr("导出所有卡片及设置"),
+                    summary = tr("强制加密，包含激活信息、回收站、PIN / PUK、自动备份密码和应用设置。"),
+                    enabled = !busy && Repo.canSync && !Repo.writing, onClick = {
+                        val begin = { full = true; askNew = true }
+                        if (Protection.rules.isNotEmpty() || Settings.prefs.contains("auto-secret") ||
+                            Settings.prefs.all.keys.any { it.startsWith("codes.") }) host.verification.ask(begin)
+                        else begin()
+                    })
+            }
+            Hint(tr("换机时请选择完整恢复。系统权限、日历和备份目录需重新授权，小组件可在新机套用原样式。"))
+            androidx.compose.runtime.key(Repo.revision) { RequireBackupAccess { AutoBackupSettings() } }
             Group(tr("导入")) {
                 Choice(tr("恢复方式"), modes, mode) { mode = it }
                 ArrowPreference(title = tr("导入备份"), summary = when (mode) {
@@ -222,13 +255,19 @@ fun BackupPage() {
             LaunchedEffect(incoming) { askImport = false; ui.toast(tr("备份中的设备关系无效")) }
         } else {
             val info = listOfNotNull(
-                tr("新增 {0} · 更新 {1} · 跳过 {2} · 移入回收站 {3}", result.added, result.updated, result.skipped, result.removed),
+                tr("新增 {0} · 更新 {1} · 跳过 {2} · 移除 {3}", result.added, result.updated, result.skipped, result.removed),
+                if (mode == 2 && !result.state.library.recycle) tr("备份已关闭回收站，本机未保留的卡片及流水会被永久删除。") else null,
+                if (incoming.portable != null && mode != 2) tr("仅完整恢复会导入设置、回收站和保密资料。") else null,
+                if (incoming.portable != null && mode == 2) tr("将替换本机设置、回收站和同 ID 保密资料。恢复后需重新选择备份目录和系统日历。") else null,
+                if (incoming.portable?.requestRoot == true && mode == 2) tr("原设备使用 Root 读卡，请在新机重新授权。") else null,
+                if (mode == 2 && !incoming.portable?.calendar.isNullOrBlank()) tr("原日历为 {0}", incoming.portable?.calendar) else null,
                 tr("恢复后共 {0} 台设备、{1} 个卡槽、{2} 个载体", result.state.devices.handsets.size, result.state.devices.slots.size, result.state.devices.carriers.size),
                 if (mode == 2) tr("同 ID 的本地资料和流水会被覆盖。请先另存当前备份。") else null,
                 if (mode == 2 && !incoming.secrets) tr("此文件可能不含激活信息，完整恢复会清除未包含的字段。") else null,
                 if (mode==1 && result.updated>0) tr("同 ID 的本地资料和流水会被覆盖。请先另存当前备份。") else null
             ).joinToString("\n")
             Sheet(true,modes[mode],{askImport=false}) {
+                if (incoming.portable != null) Choice(tr("恢复方式"), modes, mode, enabled = !Repo.writing) { mode = it }
                 Hint(info)
                 val old = Repo.cards.associateBy(Card::id)
                 val included=result.affected.map { it.id }.toSet()
@@ -238,7 +277,7 @@ fun BackupPage() {
                     val count=final[c.id]?.records?.size ?: 0
                     val change=if (c.id in included) " · "+tr("流水 {0} → {1} 条",old[c.id]?.records?.size ?: 0,count) else ""
                     "$action · ${c.listTitle()}$change"
-                } + old.values.filterNot { it.id in final }.map { tr("移入回收站")+" · "+it.listTitle() }
+                } + old.values.filterNot { it.id in final }.map { result.state.library.deleteAction+" · "+it.listTitle() }
                 Hint(rows.joinToString("\n"))
                 val links = old.values.mapNotNull { c ->
                     val incomingCard=final[c.id] ?: return@mapNotNull null
@@ -249,13 +288,22 @@ fun BackupPage() {
                 }
                 if(links.isNotEmpty()) { Hint(tr("设备绑定变更")); Hint(links.joinToString("\n")) }
                 Buttons(tr("取消"),tr("确认导入"),{askImport=false},!Repo.writing) {
-                    Repo.replace(result.state,result.prefs) { ok ->
-                        if (ok) {
-                            askImport=false
-                            plan=null
+                    val portable = incoming.portable.takeIf { mode == 2 }
+                    val revision = Repo.revision
+                    fun restore() {
+                        if (revision != Repo.revision) { ui.toast(tr("资料已变化，请重新核对")); return }
+                        Repo.replace(result.state,result.prefs,portable) { ok ->
+                            if (ok) {
+                                askImport=false
+                                plan=null
+                            }
+                            ui.toast(if (ok) tr("已恢复卡包") else tr("写入失败，请检查存储空间"))
                         }
-                        ui.toast(if (ok) tr("已恢复卡包") else tr("写入失败，请检查存储空间"))
                     }
+                    if (portable != null && (portable.locks.isNotEmpty() || portable.privateFields.isNotEmpty() || portable.autoPassword != null ||
+                            Protection.rules.isNotEmpty() || Settings.prefs.all.keys.any { it.startsWith("codes.") }))
+                        host.verification.ask(::restore)
+                    else restore()
                 }
             }
         }

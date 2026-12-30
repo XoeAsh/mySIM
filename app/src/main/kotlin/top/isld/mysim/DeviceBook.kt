@@ -113,6 +113,7 @@ internal class RestorePlan(val card: Card, val needsSetup: Boolean)
 internal data class DeviceBook(
     val handsets: Map<String, Handset> = emptyMap(),
     val carriers: Map<String, EsimCarrier> = emptyMap(),
+    val managed: Boolean = true,
 ) {
     @Transient val owner = handsets.values.flatMap { h -> h.slots.map { it.key to h } }.toMap()
     @Transient val slots = handsets.values.flatMap { it.slots }.associateBy { it.key }
@@ -131,20 +132,21 @@ internal data class DeviceBook(
         require(bySlot.size == carriers.values.count { it.slotKey.isNotEmpty() })
     }
 
-    fun carrier(c: Card) = if (c.archived == null && c.type == ESIM)
+    fun carrier(c: Card) = if (managed && c.archived == null && c.type == ESIM)
         carriers[c.esimKey] ?: byEid[c.eid.trim()] else null
     fun device(c: Card) = when {
-        c.archived != null -> null
+        !managed || c.archived != null -> null
         c.type == ESIM -> slots[carrier(c)?.slotKey]
         else -> slots[c.deviceKey] ?: byImei[c.imei]
     }
     fun label(s: Slot) = owner.getValue(s.key).label(s)
     fun short(s: Slot) = label(s) + if (s.imei.isEmpty()) "" else " ····" + s.imei.takeLast(4)
-    fun name(c: Card) = device(c)?.let(::label).orEmpty()
+    fun name(c: Card) = if (!managed && c.archived == null) c.manualDevice else device(c)?.let(::label).orEmpty()
 
     // 只匹配当前设备库。恢复历史资料不能建立新绑定或挤掉另一个载体。
     fun restore(c: Card): RestorePlan {
         require(c.archived != null)
+        if (!managed) return RestorePlan(c.detachDevice().copy(archived = null), false)
         val active = c.copy(archived = null, deviceKey = "", esimKey = "", imei = "", eid = "")
         val slot = byImei[c.imei]
         if (c.type == PHYSICAL) return RestorePlan(active.selectSlot(slot), c.imei.isNotBlank() && slot == null)
@@ -160,14 +162,14 @@ internal data class DeviceBook(
     }
 
     fun recoverDeleted(card: Card, today: Day): Card {
-        if (card.archived != null) return card.detachDevice()
+        if (!managed || card.archived != null) return card.detachDevice()
         val unchanged = resolve(card)
         if (unchanged == card) return card
         return restore(card.archiveOn(today)).card
     }
 
     fun resolve(c: Card): Card {
-        if (c.archived != null) return c.detachDevice()
+        if (!managed || c.archived != null) return c.detachDevice()
         val e = carrier(c)
         val s = device(c)
         if (c.deviceKey == s?.key.orEmpty() && c.imei == s?.imei.orEmpty() &&
@@ -183,7 +185,7 @@ internal data class DeviceBook(
     private fun replace(key: String, phone: Handset?): DeviceBook {
         val removed = handsets[key]?.slots.orEmpty().map { it.key }.toSet() - phone?.slots.orEmpty().map { it.key }.toSet()
         val updated = if (phone == null) handsets - key else handsets + (key to phone)
-        return DeviceBook(updated, if (removed.isEmpty()) carriers else carriers.mapValues { (_, e) ->
+        return copy(handsets = updated, carriers = if (removed.isEmpty()) carriers else carriers.mapValues { (_, e) ->
             if (e.slotKey in removed) e.copy(slotKey = "") else e
         })
     }
@@ -205,6 +207,7 @@ internal data class DeviceBook(
 
     // 仅旧版迁移和导入使用。保留本地已有的绑定（包括主动解绑），有歧义时不猜测。
     fun register(input: List<Card>): DeviceBook {
+        if (!managed) return this
         val cards = input.filter { it.archived == null }
         val phones = handsets.toMutableMap()
         val identifiers = byImei.toMutableMap()
@@ -238,7 +241,7 @@ internal data class DeviceBook(
     }
 
     fun imported(c: Card): Card {
-        if (c.archived != null) return c.detachDevice()
+        if (!managed || c.archived != null) return c.detachDevice()
         if (c.type == ESIM && c.eid.isBlank() && c.esimKey !in carriers) {
             val s = slots[c.deviceKey] ?: byImei[c.imei]
             val placeholder = bySlot[s?.key]?.takeIf { it.eid.isBlank() }

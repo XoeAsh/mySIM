@@ -7,8 +7,12 @@ import kotlinx.serialization.Serializable
 internal data class Removed(val card: Card, val day: Day)
 
 @Serializable
-internal data class Library(val trash: List<Removed> = emptyList()) {
-    fun fresh(day: Day) = copy(trash = trash.filter { it.day > day.minusDays(30) })
+internal data class Library(val trash: List<Removed> = emptyList(), val recycle: Boolean = true, val days: Int = 30) {
+    init { require(days == 7 || days == 30) }
+    fun fresh(day: Day) = copy(trash = if (!recycle) emptyList() else trash.filter { it.day > day.minusDays(days.toLong()) })
+    val deleteHint get() = if (recycle) tr("卡片及流水将移入回收站，保留 {0} 天。", days)
+        else tr("回收站已关闭。卡片和流水会被永久删除，无法恢复。")
+    val deleteAction get() = if (recycle) tr("移入回收站") else tr("永久删除")
     fun check() {
         require(trash.distinctBy { it.card.id }.size == trash.size)
         trash.forEach { Backup.check(it.card) }
@@ -16,10 +20,6 @@ internal data class Library(val trash: List<Removed> = emptyList()) {
 }
 
 internal fun String.tokens() = split(',', '，', '、', '\n', ';', '；').map { it.trim() }.filter { it.isNotBlank() }.distinct()
-// 兼容早期每行一条自由文本。只在第一个竖线处区分服务与备注。
-internal val Card.services get() = accounts.lineSequence().map(String::trim).filter(String::isNotBlank)
-    .map { it.substringBefore('|').trim() to it.substringAfter('|', "").trim() }.toList()
-internal val Card.serviceWarning get() = if (accounts.isBlank()) "" else tr("请先检查绑定服务：{0}", accounts.take(180)) + "\n"
 internal val Card.availableCycles: Long? get() =
     if (!monitor || expiry == null || balance.isBlank() || fee.toBigDecimal().signum() == 0) null
     else balance.toBigDecimal().divideToIntegralValue(fee.toBigDecimal()).toLong()
@@ -59,12 +59,11 @@ internal fun Card.transact(kind: Kind, raw: String, date: Day, memo: String): Ca
 @Serializable
 internal data class HomeFilter(
     val region: String = "", val carrier: String = "", val device: String = "", val medium: String = "",
-    val group: String = "", val service: String = "", val tag: String = "", val unbound: Boolean = false, val insufficient: Boolean = false,
+    val group: String = "", val tag: String = "", val unbound: Boolean = false, val insufficient: Boolean = false,
 ) {
     fun accept(c: Card, book: DeviceBook) =
         (region.isEmpty() || region == c.iso) && (carrier.isEmpty() || carrier == c.carrier) &&
         (group.isEmpty() || group == book.owner[c.deviceKey]?.key) &&
-        (service.isEmpty() || c.services.any { it.first == service }) &&
         (device.isEmpty() || device == book.device(c)?.key) && (medium.isEmpty() || medium == book.carrier(c)?.key) &&
         (tag.isEmpty() || tag in c.tags.tokens()) && (!unbound || book.device(c) == null) && (!insufficient || c.lowBalance)
 }
@@ -74,7 +73,6 @@ internal fun homeOrder(sort: Int): Comparator<Card> {
         2 -> compareBy { it.carrier.lowercase() }
         3 -> compareBy { it.iso }
         4 -> compareByDescending { it.modified }
-        5 -> compareBy { it.position }
         else -> Card.displayOrder
     }
     return compareByDescending<Card> { it.pinned }.then(order)

@@ -41,6 +41,11 @@ internal fun WidgetSettings() {
     ListPage(tr("小组件设置"),ui::back) {
         item {
             Group {
+                val presets = remember { widgetPresets() }
+                if (presets.isNotEmpty()) Choice(tr("套用换机前的小组件样式"),
+                    listOf(tr("未选择")) + presets.indices.map { "mySIM #" + (it + 1) }, 0) { i ->
+                    presets.getOrNull(i - 1)?.let { config = it }
+                }
                 Choice(tr("选择小组件"),ids.map { if(it==0) tr("默认设置") else "mySIM #$it" },index){index=it}
                 Choice(tr("显示内容"),listOf(tr("最近到期"),tr("指定卡片"),tr("多卡列表"),tr("卡包概览")),config.mode){config=config.copy(mode=it)}
                 if(config.mode==1) Choice(tr("指定卡片"),listOf(tr("未选择"))+cards.map{it.listTitle()+" "+it.number.takeLast(4)},cards.indexOfFirst{it.id==config.cardId}+1) {
@@ -63,7 +68,7 @@ internal fun WidgetSettings() {
             },sheetField.padding(horizontal=12.dp))
             TextButton(tr("保存并刷新"),{
                 Settings.prefs.edit().putString("widget.$id",JSON.encodeToString(WidgetConfig.serializer(),config)).apply()
-                if (id==0) Settings.changed()
+                Settings.changed()
                 Repo.updateWidgets()
                 ui.toast(tr("已刷新"))
             },sheetField.padding(horizontal=12.dp),enabled=config.mode!=1||cards.any{it.id==config.cardId},colors=ButtonDefaults.textButtonColorsPrimary())

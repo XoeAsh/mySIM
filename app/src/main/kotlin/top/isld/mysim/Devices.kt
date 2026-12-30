@@ -111,6 +111,13 @@ private fun Ui.saveDevices(next: DeviceBook, done: () -> Unit = {}) {
 }
 
 @Composable
+private fun LinkedHint(key: String, medium: Boolean) {
+    val names = Repo.cards.filter { it.archived == null && (if (medium) it.esimKey else it.deviceKey) == key }
+        .joinToString("、") { it.listTitle() }
+    Hint(if (names.isEmpty()) tr("暂无关联资料") else tr("关联资料有 {0}。如需编辑，请前往对应卡片。", names))
+}
+
+@Composable
 private fun ImpactList(book:DeviceBook, proposed:DeviceBook) {
     val cards = Repo.cards
     val lines = remember(book,proposed,cards,Language.option) { book.impact(proposed,cards) }
@@ -204,6 +211,7 @@ private fun HandsetEditor(seed: Handset, close: () -> Unit) {
                 if (slot.imei.isNotBlank()) Hint(if (validImei(slot.imei) && validCheckDigit(slot.imei))
                     tr("校验通过") else tr("请检查 IMEI 的 15 位数字和校验位"))
                 else androidx.compose.foundation.layout.Spacer(Modifier.size(12.dp))
+                LinkedHint(slot.key, false)
             }
         }
         ImeiImport { scanned = it }
@@ -257,7 +265,7 @@ private fun CarrierEditor(seed: EsimCarrier, close: () -> Unit) {
         }
         if (displaced != null) Hint(tr("解除「{0}」与卡槽「{1}」的绑定", displaced.short, book.short(book.slots.getValue(target))))
         Hint(tr("更改绑定只会更新未归档的 eSIM 资料。"))
-        LinkedCards(seed.key,close)
+        LinkedHint(seed.key, true)
         if (target != seed.slotKey || eid != seed.eid || name != seed.name) {
             runCatching { book.put(seed.copy(eid=eid,name=name.trim(),slotKey=target)) }.getOrNull()?.let { proposed ->
                 ImpactList(book,proposed)
@@ -312,6 +320,7 @@ internal fun DevicePicker(card: Card, book: DeviceBook, select: (Card) -> Unit) 
 fun DevicesPage(focusKey: String = "") {
     val ui = LocalUi.current
     val context = LocalContext.current
+    if (!Devices.book.managed) { LaunchedEffect(Unit) { ui.back() }; return }
     val scope = rememberCoroutineScope()
     val book = Devices.book
     var editing by remember(focusKey) { mutableStateOf(book.owner[focusKey] ?: book.handsets[focusKey]) }

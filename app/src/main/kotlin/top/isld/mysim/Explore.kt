@@ -13,7 +13,7 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 import kotlinx.coroutines.*
 
 internal val shortcuts get() = linkedMapOf(0 to tr("复制号码"),1 to tr("快速续期"),3 to tr("编辑"),4 to tr("置顶"),5 to tr("批量管理"))
-internal val sorts get() = listOf(tr("到期日期"),tr("持有日期"),tr("运营商"),tr("国家或地区"),tr("最近更新"),tr("自定义排序"))
+internal val sorts get() = listOf(tr("到期日期"),tr("持有日期"),tr("运营商"),tr("国家或地区"),tr("最近更新"))
 
 @Composable
 internal fun FilterSheet(value: HomeFilter, close: () -> Unit, apply: (HomeFilter) -> Unit) {
@@ -23,19 +23,19 @@ internal fun FilterSheet(value: HomeFilter, close: () -> Unit, apply: (HomeFilte
     val book=Devices.book
     Sheet(true,tr("筛选与排序"),close) {
         Choice(tr("排序"),sorts,sort) { sort=it }
-        if(sort==5) Hint(tr("可在编辑卡片中填写排序编号。"))
         fun entries(values: List<String>)=values.filter(String::isNotBlank).distinct().sorted().associateWith { it }
         FilterChoice(tr("国家或地区"),entries(cards.map { it.iso }).mapValues { Dial.country(it.key) },f.region) { f=f.copy(region=it) }
         FilterChoice(tr("运营商"),entries(cards.map { it.carrier }),f.carrier) { f=f.copy(carrier=it) }
+        if (book.managed) {
         FilterChoice(tr("所属设备"),book.handsets.mapValues { it.value.name },f.group) {
             f=f.copy(group=it,device="",unbound=false)
         }
         val slots=book.slots.filterValues { f.group.isEmpty() || book.owner[it.key]?.key==f.group }
         FilterChoice(tr("设备卡槽"),slots.mapValues { book.short(it.value) },f.device) { f=f.copy(device=it,unbound=false) }
-        FilterChoice(tr("绑定服务"),entries(cards.flatMap { it.services.map { pair -> pair.first } }),f.service) { f=f.copy(service=it) }
         FilterChoice(tr("eSIM 载体"),book.carriers.mapValues { it.value.short },f.medium) { f=f.copy(medium=it) }
+        }
         FilterChoice(tr("标签"),entries(cards.flatMap { it.tags.tokens() }),f.tag) { f=f.copy(tag=it) }
-        SwitchPreference(checked=f.unbound,onCheckedChange={f=f.copy(unbound=it,device="",group="")},title=tr("未关联设备"))
+        if (book.managed) SwitchPreference(checked=f.unbound,onCheckedChange={f=f.copy(unbound=it,device="",group="")},title=tr("未关联设备"))
         SwitchPreference(checked=f.insufficient,onCheckedChange={f=f.copy(insufficient=it)},title=tr("余额不足"))
         Buttons(tr("重置"),tr("应用"),{ f=HomeFilter(); sort=0 }) {
             if (sort!=Options.value.sort) Options.set(Options.value.copy(sort=sort))
@@ -95,20 +95,20 @@ internal fun TrashPage() {
     val ui=LocalUi.current
     var selected by remember { mutableStateOf<Removed?>(null) }
     val bin=Repo.library.trash
+    if (!Repo.library.recycle) { LaunchedEffect(Unit) { ui.back() }; return }
     ListPage(tr("回收站"),ui::back) {
-        item { Hint(if(bin.isEmpty()) tr("回收站为空") else tr("保留 30 天，点按可恢复或永久删除。")) }
+        item { Hint(if(bin.isEmpty()) tr("回收站为空") else tr("保留 {0} 天，点按可恢复或永久删除。", Repo.library.days)) }
         items(bin.sortedByDescending { it.day },key={it.card.id}) { item ->
-            Group { ArrowPreference(title=item.card.listTitle(),summary=tr("清理日期 {0}",item.day.plusDays(30)),onClick={selected=item}) }
+            Group { ArrowPreference(title=item.card.listTitle(),summary=tr("清理日期 {0}",item.day.plusDays(Repo.library.days.toLong())),onClick={selected=item}) }
         }
     }
     selected?.let { item ->
         var purge by remember { mutableStateOf(false) }
         val done:(Boolean)->Unit={ ok -> if(ok) selected=null else ui.toast(tr("保存失败")) }
-        if (purge) Confirm(true,tr("永久删除"),item.card.serviceWarning+tr("此操作无法撤销"),tr("永久删除"),{purge=false}) {
+        if (purge) Confirm(true,tr("永久删除"),tr("此操作无法撤销"),tr("永久删除"),{purge=false}) {
             Repo.saveLibrary(Repo.library.copy(trash=bin-item),done)
         } else Sheet(true,item.card.listTitle(),{selected=null}) {
             if(item.card.archived==null && Repo.book.restore(item.card.archiveOn(Repo.today)).needsSetup) Hint(tr("设备已变化，恢复后请重新选择。"))
-            if (item.card.accounts.isNotBlank()) Hint(item.card.serviceWarning)
             ArrowPreference(title=tr("恢复"),onClick={Repo.restoreRemoved(item,done)})
             ArrowPreference(title=tr("永久删除"),onClick={purge=true})
         }

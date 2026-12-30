@@ -18,6 +18,7 @@ internal data class SimDetails(
 ) {
     val label get() = (if (enabled) tr("卡 {0}", slot + 1) else tr("未启用")) + " · ${typeName(type)}  $carrier"
     fun displayLabel(book: DeviceBook): String {
+        if (!book.managed) return label
         val known = book.byImei[imei]?.takeIf { enabled } ?: return label
         return book.label(known) + " · ${typeName(type)}  $carrier"
     }

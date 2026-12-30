@@ -133,14 +133,14 @@ data class Card(
     val keepMethod: String = "",
     val archived: Day? = null,
     val tags: String = "",
-    val accounts: String = "",
+    val manualDevice: String = "",
+    val manualMedium: String = "",
     val storage: String = "",
     val planExpiry: Day? = null,
     val remind: Boolean = true,
     val planRemind: Boolean = true,
     val monitor: Boolean = true,
     val pinned: Boolean = false,
-    val position: Int = 0,
     val modified: Long = 0L,
 ) {
     val title: String
@@ -254,7 +254,7 @@ data class Card(
         val q = query.trim()
         if (q.isEmpty()) return true
         val digits = q.filter { it.isDigit() }
-        return listOf(name, carrier, note, tags, accounts, storage, keepMethod, "$dial$number", "$dial $number", Dial.country(iso), iccid, eid, imei, carrierId, mcc, mnc, mcc + mnc, plan)
+        return listOf(name, carrier, note, tags, manualDevice, manualMedium, storage, keepMethod, "$dial$number", "$dial $number", Dial.country(iso), iccid, eid, imei, carrierId, mcc, mnc, mcc + mnc, plan)
             .plus(records.map { it.note }).any { it.contains(q, true) } ||
             (digits.length >= 3 && q.all { it.isDigit() || it in "+ -()" } && (dial + number).filter { it.isDigit() }.contains(digits))
     }

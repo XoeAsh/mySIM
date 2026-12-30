@@ -44,9 +44,15 @@ internal object AutoBackup {
         private set
     private const val secret = "auto-secret"
     val directory get() = prefs.getString("auto-dir",null)
+    fun resetAfterRestore() {
+        lastSuccess = ""
+        status = ""
+        schedule(true)
+    }
     fun interval() = prefs.getInt("auto-period",0)
     fun password(value: String) {
         prefs.edit().putString(secret,LocalSecrets.seal(secret,value)).apply()
+        Settings.changed()
     }
     fun schedule(restart: Boolean = false, retry: Boolean = false) {
         if (lastSuccess.isBlank()) {
@@ -174,13 +180,13 @@ internal fun AutoBackupSettings() {
             onClick={ picker.launch(null) })
         ArrowPreference(title=tr("自动备份密码"),summary=if (configured) tr("已配置") else tr("未设置"),onClick={pass=true})
         Choice(tr("备份频率"),listOf(tr("关闭"),tr("每天"),tr("每周"),tr("每月")),period,enabled=dir!=null && configured) {
-            period=it; prefs.edit().putInt("auto-period",it).apply(); AutoBackup.schedule(true)
+            period=it; prefs.edit().putInt("auto-period",it).apply(); Settings.changed(); AutoBackup.schedule(true)
         }
         val counts=listOf(3,5,10,20)
         Choice(tr("保留份数"),counts.map(Int::toString),counts.indexOf(keep)) {
-            keep=counts[it]; prefs.edit().putInt("auto-keep",keep).apply()
+            keep=counts[it]; prefs.edit().putInt("auto-keep",keep).apply(); Settings.changed()
         }
-        SwitchPreference(checked=changes,onCheckedChange={ changes=it; prefs.edit().putBoolean("auto-changes",it).apply() },title=tr("仅在资料变更后备份"))
+        SwitchPreference(checked=changes,onCheckedChange={ changes=it; prefs.edit().putBoolean("auto-changes",it).apply(); Settings.changed() },title=tr("仅在资料变更后备份"))
         Info(tr("上次自动备份成功"),AutoBackup.lastSuccess.replace('T',' ').ifBlank { tr("暂无") })
         if (period!=0 && AutoBackup.nextAt>0L) {
             val next=java.time.Instant.ofEpochMilli(AutoBackup.nextAt).atZone(ZoneId.systemDefault())

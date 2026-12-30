@@ -11,7 +11,7 @@ class CompletionTest {
     private val book = DeviceBook().put(Handset("Demo", listOf(slot, second))).put(medium)
     private val card = book.resolve(Card(start = today.minusDays(20), carrier = "Example",
         expiry = today, planExpiry = today.plusDays(4), balance = "12", fee = "3",
-        tags = "A,B", accounts = "Google | Work | Main\nBank").selectCarrier(medium))
+        tags = "A,B", note = "Work").selectCarrier(medium))
 
     @Test fun ledgerDatesNotesAndPlanStayIndependent() {
         val whenPaid = today.minusDays(1)
@@ -37,12 +37,11 @@ class CompletionTest {
         assertEquals("",book.relink(card,book.removeCarrier(medium.key)).eid)
     }
 
-    @Test fun groupTagAndServiceFiltersApplyAcrossSlots() {
-        val filter = HomeFilter(group=book.handsets.keys.single(),tag="B",service="Google")
+    @Test fun groupAndTagFiltersApplyAcrossSlots() {
+        val filter = HomeFilter(group=book.handsets.keys.single(),tag="B")
         assertTrue(filter.accept(card,book))
         assertTrue(filter.accept(card.copy(type=PHYSICAL).selectSlot(second),book))
         assertFalse(filter.copy(group="Other").accept(card,book))
-        assertEquals(listOf("Google","Bank"),card.services.map { it.first })
         assertTrue(card.matches("Work"))
         assertEquals(card.id,listOf(card.copy(id="b"),card.copy(pinned=true)).sortedWith(homeOrder(1)).first().id)
     }

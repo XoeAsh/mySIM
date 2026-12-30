@@ -123,8 +123,18 @@ Under **Tools → External tools**, installed apps use their own icons. Tap to o
 - [EasyEUICC](https://github.com/moon-cacke/OpenEUICC#readme) manages profiles on compatible removable eSIMs. See the [upstream releases](https://gitea.angry.im/PeterCxy/OpenEUICC/releases) for downloads.
 - [SIM Air](https://github.com/ken-0819/SIM-Air) lets you view, change or restore the SIM country code and carrier name for each slot.
 
+## Feature switches
+
+Both features are enabled by default under **Settings → Features → Feature switches**. Trash keeps cards for 7 or 30 days. Shortening the period can remove expired items after confirmation. Disabling trash clears it and makes future deletions permanent.
+
+Turning off device management copies device names, IMEIs, eSIM media names and EIDs into each card. The library stays intact. Card edits and SIM reads are independent. Turn management back on to match identifiers and create missing devices and media. Review conflicts before confirming. Archived identifiers stay unchanged.
+
 ## Backup and transfer
 
-In **Settings → Backup & restore**, choose whether to include activation details. Consider password encryption and keep both the file and password safe. The app does not store the password.
+Use **Export all cards** to save cards, transactions and the device library. For a new phone use **Export all cards and settings**. This export requires a password. It includes archived cards, trash, activation details, private fields including PINs and PUKs, the automatic backup password, app preferences and widget styles. Verify your identity to export private data.
 
-Import adds new cards only. It skips matching IDs and ICCIDs, ignoring spaces, hyphens and a trailing padding F on long numeric ICCIDs. Backups with top-up renewals require mySIM 2.2.1 or later. The device library stays local. Import matches unarchived cards against the local library and preserves existing links. Check ambiguous matches in **Manage devices**. Stable and Preview have independent devices, reminders and permissions.
+Choose **Full restore** on the new phone. Check the proposed replacements before confirming. Add-only and merge modes leave settings and private fields alone. Grant permissions and root access again if needed. Select a calendar and backup folder and add widgets to the launcher. Saved styles can be reapplied. System credentials and widget positions stay on the original phone.
+
+## Updates
+
+Tap **Settings → About → Check for updates** to query GitHub for the latest stable release. No card data is sent. Use the release page to review changes and download the APK.

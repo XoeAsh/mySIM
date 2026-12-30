@@ -144,6 +144,9 @@ private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
             restore={ JSON.decodeFromString(HomeFilter.serializer(),it) })
     }
     var custom by rememberSaveable(stateSaver=filterSaver) { mutableStateOf(HomeFilter()) }
+    LaunchedEffect(Devices.book.managed) {
+        if (!Devices.book.managed) custom = custom.copy(group="",device="",medium="",unbound=false)
+    }
     var filtering by remember { mutableStateOf(false) }
     if (filtering) FilterSheet(custom,{ filtering=false }) { custom=it; filtering=false }
     var menu by remember { mutableStateOf<Card?>(null) }
@@ -174,7 +177,7 @@ private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
     }) {
         item("search") {
             val focus = LocalFocusManager.current
-            InputField(query, { query = it }, { focus.clearFocus() }, false, {}, Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), label = tr("搜索号码、运营商、标签、绑定服务等"))
+            InputField(query, { query = it }, { focus.clearFocus() }, false, {}, Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp), label = tr("搜索号码、运营商、标签等"))
         }
         item("summary") {
             Group {

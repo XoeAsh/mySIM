@@ -49,7 +49,6 @@ SM-DP+ 请填域名，不含 https://	SM-DP+ 請填域名，不含 https://	Ente
 持有日期	持有日期	Acquired
 {0} · 已持有 {1} 天	{0} · 已持有 {1} 天	{0} · Held for {1} days
 国家或地区	國家或地區	Country or region
-详细说明	詳細說明	Details
 到期日期	到期日期	Expiry date
 长期有效	長期有效	No expiry
 续期逻辑	續期邏輯	Renewal basis
@@ -164,7 +163,6 @@ Carrier ID 请填非负整数，MCC 为 3 位，MNC 为 2 或 3 位数字	Carrie
 未指定	未指定	Unspecified
 自定义 emoji，留空使用国旗	自定義 emoji，留空使用國旗	Emoji (leave blank for flag)
 套餐信息 · 可空	套餐資訊 · 可空	Plan (optional)
-详细说明 · 可空	詳細說明 · 可空	Details (optional)
 续期周期	續期週期	Renewal cycle
 有到期日	有到期日	Has expiry date
 关闭表示长期有效	關閉表示長期有效	Turn off for no expiry
@@ -513,7 +511,6 @@ eSIM 载体名称	eSIM 載體名稱	eSIM medium name
 添加小组件	新增小工具	Add widget
 外部工具	外部工具	External tools
 请长按桌面空白处，在小组件列表中选择 mySIM	請長按主畫面空白處，在小工具列表中選擇 mySIM	Touch and hold an empty area of your home screen, then select mySIM from the widgets list.
-IMEI 校验	IMEI 校驗	IMEI check
 Root 模式 · 停用记录可能包含已移除的卡	Root 模式 · 停用記錄可能包含已移除的卡	Root mode · Inactive records can include removed SIMs
 {0} 次	{0} 次	{0} renewals
 下次提醒	下次提醒	Next reminder
@@ -521,7 +518,6 @@ Root 模式 · 停用记录可能包含已移除的卡	Root 模式 · 停用記�
 仅列出系统允许访问的启用卡	僅列出系統允許訪問的啓用卡	Only active SIMs accessible to Android apps are listed
 仅在资料变更后备份	僅在資料變更後備份	Back up only after changes
 仅新增	僅新增	Add new only
-仅本机加密保存，不随备份导出	僅本機加密保存，不隨備份導出	Encrypted on this device only and excluded from backups
 余额不足	餘額不足	Low balance
 余额不足以支付下一期费用	餘額不足以支付下一期費用	Insufficient funds for the next renewal
 余额没有变化	餘額沒有變化	Balance unchanged
@@ -529,19 +525,15 @@ Root 模式 · 停用记录可能包含已移除的卡	Root 模式 · 停用記�
 使用指纹或系统锁屏密码	使用指紋或系統鎖屏密碼	Use a fingerprint or the screen lock
 保存失败	保存失敗	Could not save
 保存并刷新	保存並刷新	Save and refresh
-保留 30 天 · {0} 张	保留 30 天 · {0} 張	Kept for 30 days · {0} cards
-保留 30 天，点按可恢复或永久删除。	保留 30 天，點按可恢復或永久刪除。	Kept for 30 days. Tap to restore or permanently delete.
 保留份数	保留份數	Backups to keep
 关联资料 · {0} 张	關聯資料 · {0} 張	Linked cards · {0}
 切到后台后重新验证。启用应用锁或号码验证时，桌面小组件始终遮挡号码。	切到後台後重新驗證。啓用應用程式鎖或號碼驗證時，桌面小組件始終遮擋號碼。	Verify again after leaving the app. Widgets always mask numbers when app lock or number protection is on.
 别名	別名	Aliases
 卡包概览	卡包概覽	Wallet overview
-卡片及流水将移入回收站，保留 30 天。	卡片及流水將移入回收站，保留 30 天。	Cards and transactions will stay in Trash for 30 days.
 卡片工具	卡片工具	SIM tools
 卡片数量	卡片數量	Number of cards
 卡片类型与设备绑定	卡片類型與設備綁定	SIM type and device links
 取消置顶	取消置頂	Unpin
-可在编辑卡片中填写排序编号。	可在編輯卡片中填寫排序編號。	Set a sort number when editing a card.
 可续期次数	可續期次數	Renewals remaining
 可能重复	可能重復	Possible duplicate
 号码与地区	號碼與地區	Number and region
@@ -585,7 +577,6 @@ Root 模式 · 停用记录可能包含已移除的卡	Root 模式 · 停用記�
 指定卡片	指定卡片	Selected card
 按 ID 合并	按 ID 合併	Merge by ID
 排序	排序	Sort by
-排序编号 · 小的在前	排序編號 · 小的在前	Sort number · Lower first
 提醒可能延迟，点按查看系统设置	提醒可能延遲，點按查看系統設定	Reminders may be delayed. Tap for system settings.
 提醒节点与运行状态	提醒節點與運行狀態	Reminder schedule and status
 操作	操作	Action
@@ -633,19 +624,15 @@ Root 模式 · 停用记录可能包含已移除的卡	Root 模式 · 停用記�
 立即备份	立即備份	Back up now
 筛选与排序	篩選與排序	Filter and sort
 管理与提醒	管理與提醒	Management and reminders
-绑定服务	綁定服務	Linked services
-绑定服务与账户别名 · 每行一项	綁定服務與帳戶別名 · 每行一項	Linked services and account aliases, one per line
 置顶	置頂	Pin
 背景不透明度	背景不透明度	Background opacity
 自动加密备份	自動加密備份	Automatic encrypted backups
 自动备份包含激活资料。密码由本机密钥加密保存，换机恢复仍需原密码。系统省电可能延后执行。	自動備份包含啟用資料。密碼由本機密鑰加密保存，換機恢復仍需原密碼。系統省電可能延後執行。	Automatic backups include activation details. The password is encrypted on this device. Keep it for restores on other devices. Power saving can delay backups.
 自动备份密码	自動備份密碼	Automatic backup password
-自定义排序	自定義排序	Custom order
 自定义提前天数	自定義提前天數	Custom lead times in days
 至少 8 位，本机加密保存，请自行记住密码。	至少 8 位，本機加密保存，請自行記住密碼。	Use at least 8 characters. The password is encrypted locally. Keep a copy.
 设备与卡片总览	設備與卡片總覽	Devices and cards
 设备已变化，恢复后请重新选择。	設備已變化，恢復後請重新選擇。	Device links have changed. Select a device again after restoring.
-请先检查绑定服务：{0}	請先檢查綁定服務：{0}	Review linked services first · {0}
 请先设置系统锁屏密码	請先設定系統鎖屏密碼	Set up a screen lock first
 请填写 0 至 365 的整数	請填寫 0 至 365 的整數	Enter whole numbers from 0 to 365
 请输入正数金额	請輸入正數金額	Enter a positive amount
@@ -682,15 +669,12 @@ SIM 卡序列号	SIM 卡序列號	SIM serial number
 已启用（{0}）	已啓用（{0}）	Enabled ({0})
 已归档，恢复卡片后可修改。	已歸檔，恢復卡片後可修改。	Restore this archived card to edit it.
 所属设备	所屬設備	Device
-搜索号码、运营商、标签、绑定服务等	搜索號碼、運營商、標籤、綁定服務等	Search numbers, carriers, tags or linked services
 未启用的配置（{0}）	未啓用的配置（{0}）	Inactive profiles ({0})
 未设到期日，长期有效可忽略	未設到期日，長期有效可忽略	No expiry date. Ignore for permanent cards.
-每行填一项，例如 Google | 工作账户 | 备用号码。请勿填写密码。	每行填一項，例如 Google | 工作帳戶 | 備用號碼。請勿填寫密碼。	One entry per line, e.g. Google | Work | Backup number. Do not enter passwords.
 流水 {0} → {1} 条	流水 {0} → {1} 條	Transactions {0} → {1}
 添加已有标签	添加已有標籤	Add an existing tag
 立即刷新全部小组件	立即刷新全部小組件	Refresh all widgets now
 系统内有重复记录	系統內有重復記錄	Duplicate system records
-绑定服务（{0}）	綁定服務（{0}）	Linked services ({0})
 设备库包含在完整备份中。每个 IMEI 可绑定一个 EID。	設備庫包含在完整備份中。每個 IMEI 可綁定一個 EID。	Full backups include devices. Each IMEI can link to one EID.
 设备绑定变更	設備綁定變更	Device link changes
 跳过	跳過	Skip
@@ -701,7 +685,6 @@ SIM 卡序列号	SIM 卡序列號	SIM serial number
 共 {0} 个卡槽，其中 {1} 个已有记录。同名行合并为一台设备。	共 {0} 個卡槽，其中 {1} 個已有記錄。同名行合併為一台設備。	{0} slots, including {1} existing slots. Rows with the same name are grouped into one device.
 减少卡槽	減少卡槽	Reduce slot count
 删除设备	刪除設備	Delete device
-包含卡片、流水、设备库、提醒与外观。回收站、保密资料、授权和安全设置留在本机。	包含卡片、流水、設備庫、提醒與外觀。回收站、保密資料、授權和安全設定留在本機。	Includes cards, transactions, devices, reminders and appearance. Trash, private data, permissions and security settings stay on this device.
 卡1、卡2…	卡1、卡2…	Card 1, Card 2…
 卡{0}	卡{0}	Card {0}
 卡槽数量	卡槽數量	Slot count
@@ -750,3 +733,50 @@ SIM 卡序列号	SIM 卡序列號	SIM serial number
 自动补齐至此卡槽	自動補齊至此卡槽	Add slots up to this position
 覆盖	覆蓋	Overwrite
 请先保存本次编辑，再合并设备。	請先保存本次編輯，再合併設備。	Save your edits before merging devices.
+30 天	30 天	30 days
+7 天	7 天	7 days
+仅完整加密备份包含保密资料	僅完整加密備份包含保密資料	Only full encrypted backups include private data
+仅完整恢复会导入设置、回收站和保密资料。	僅完整恢復會導入設定、回收站和保密資料。	Only a full restore imports settings, trash and private data.
+仅点击时访问 GitHub，不发送卡片资料。	僅點擊時訪問 GitHub，不發送卡片資料。	Contacts GitHub only when tapped. No card data is sent.
+以下资料的绑定冲突，将按载体统一关联，其他设备保留在库中。可取消并修改编号。	以下資料的綁定衝突，將按載體統一關聯，其他設備保留在庫中。可取消並修改編號。	These profiles have conflicting links. The medium determines their slot. Other devices stay in the library. Cancel to edit identifiers.
+保留 {0} 天 · {1} 张	保留 {0} 天 · {1} 張	Keep for {0} days · {1} cards
+保留 {0} 天，点按可恢复或永久删除。	保留 {0} 天，點按可恢復或永久刪除。	Keep for {0} days. Tap to restore or delete permanently.
+保留时间	保留時間	Retention
+关联资料有 {0}。如需编辑，请前往对应卡片。	關聯資料有 {0}。如需編輯，請前往對應卡片。	Linked cards include {0}. Edit them in the card details.
+关闭后保留设备库，将设备信息复制到各卡片，之后可独立编辑。	關閉後保留設備庫，將設備資訊複製到各卡片，之後可獨立編輯。	Keep the device library and copy current device details into each card for independent editing.
+关闭并清空回收站？	關閉並清空回收站？	Turn off and empty trash?
+关闭设备管理？	關閉設備管理？	Turn off device management?
+其他备注	其他備注	Other notes
+其他备注 · 可空	其他備注 · 可空	Other notes · Optional
+删除卡片后立即永久删除。	刪除卡片後立即永久刪除。	Deleted cards are immediately removed permanently.
+前往 GitHub 查看更新说明和安装包。	前往 GitHub 查看更新說明和安裝包。	Open GitHub to see the release notes and download the APK.
+功能	功能	Features
+功能开关	功能開關	Feature switches
+卡片及流水将移入回收站，保留 {0} 天。	卡片及流水將移入回收站，保留 {0} 天。	Cards and transactions stay in trash for {0} days.
+卡片导出包含流水和设备库，不包含设置、回收站和保密资料。	卡片導出包含流水和設備庫，不包含設定、回收站和保密資料。	Card exports include transactions and devices. Settings, trash and private data are excluded.
+原日历为 {0}	原日曆為 {0}	Previous calendar was {0}
+原设备使用 Root 读卡，请在新机重新授权。	原設備使用 Root 讀卡，請在新機重新授權。	Root SIM reading was enabled. Authorize it again on the new phone.
+发现新版本 {0}	發現新版本 {0}	New version {0} available
+可留空。PIN 为 4 至 8 位数字，PUK 为 8 位数字。完整导出时需再次验证身份。	可留空。PIN 為 4 至 8 位數字，PUK 為 8 位數字。完整導出時需再次驗證身份。	Optional. PINs have 4 to 8 digits and PUKs have 8. Verify your identity again for a full export.
+回收站已关闭。卡片和流水会被永久删除，无法恢复。	回收站已關閉。卡片和流水會被永久刪除，無法恢復。	Trash is off. Cards and transactions will be permanently deleted.
+备份已关闭回收站，本机未保留的卡片及流水会被永久删除。	備份已關閉回收站，本機未保留的卡片及流水會被永久刪除。	Trash is off in this backup. Local cards and transactions missing from the backup will be permanently deleted.
+套用换机前的小组件样式	套用換機前的小組件樣式	Apply a previous widget style
+导出所有卡片及设置	導出所有卡片及設定	Export all cards and settings
+将替换本机设置、回收站和同 ID 保密资料。恢复后需重新选择备份目录和系统日历。	將替換本機設定、回收站和同 ID 保密資料。恢復後需重新選擇備份目錄和系統日曆。	Replaces settings, trash and private data for matching IDs. Select the backup folder and calendar again after restoring.
+将永久删除回收站中的 {0} 张卡片及其流水和保密资料，无法恢复。	將永久刪除回收站中的 {0} 張卡片及其流水和保密資料，無法恢復。	Permanently delete {0} cards in trash, including transactions and private data. This cannot be undone.
+开启设备管理？	開啓設備管理？	Turn on device management?
+强制加密，包含激活信息、回收站、PIN / PUK、自动备份密码和应用设置。	強制加密，包含啟用資訊、回收站、PIN / PUK、自動備份密碼和應用設定。	Encrypted. Includes activation details, trash, PINs, PUKs, automatic backup password and app settings.
+换机备份	換機備份	Transfer to another phone
+换机时请选择完整恢复。系统权限、日历和备份目录需重新授权，小组件可在新机套用原样式。	換機時請選擇完整恢復。系統權限、日曆和備份目錄需重新授權，小組件可在新機套用原樣式。	Choose Full restore on the new device. Grant permissions and select the calendar and backup folder again. Saved widget styles can be reapplied.
+搜索号码、运营商、标签等	搜索號碼、運營商、標籤等	Search numbers, carriers, tags and more
+新增 {0} · 更新 {1} · 跳过 {2} · 移除 {3}	新增 {0} · 更新 {1} · 跳過 {2} · 移除 {3}	Add {0} · Update {1} · Skip {2} · Remove {3}
+暂无关联资料	暫無關聯資料	No linked cards
+暂无更新，最新发布为 {0}	暫無更新，最新發佈為 {0}	No update available. Latest release is {0}
+查看发布页	查看發佈頁	View release
+检查中…	檢查中…	Checking…
+检查失败，请稍后重试或查看发布页。	檢查失敗，請稍後重試或查看發佈頁。	Check failed. Try again later or visit the release page.
+检查更新	檢查更新	Check for updates
+确认	確認	Confirm
+缩短保留时间？	縮短保留時間？	Shorten retention?
+资料已变化，请重新核对	資料已變化，請重新核對	Data has changed. Review again.
+重新匹配 IMEI 和 EID，新增 {0} 台设备、{1} 个载体。	重新匹配 IMEI 和 EID，新增 {0} 台設備、{1} 個載體。	Match IMEI and EID again. Add {0} devices and {1} eSIM media.
