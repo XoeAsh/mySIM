@@ -280,18 +280,7 @@ fun EditPage(id: String) {
             Field(tr("套餐信息 · 可空"), c.plan, 500, multiline = true) { edit { copy(plan = it) } }
             Field(tr("其他备注 · 可空"), c.note, 4000, multiline = true) { edit { copy(note = it) } }
         }
-        item("organize") {
-            Group(tr("管理与提醒")) {
-                if(c.expiry!=null) SwitchPreference(title=tr("此卡到期提醒"),checked=c.remind,onCheckedChange={ on -> edit { copy(remind=on) } })
-                if(c.expiry!=null) SwitchPreference(title=tr("余额预警与续期预测"),checked=c.monitor,onCheckedChange={ on -> edit { copy(monitor=on) } })
-                SwitchPreference(title=tr("套餐单独到期"),checked=c.planExpiry!=null,onCheckedChange={ on ->
-                    edit { copy(planExpiry=if (on) Repo.today.plusMonths(1) else null) }
-                })
-                c.planExpiry?.let { day ->
-                    DateRow(tr("套餐到期日"),day) { date -> edit { copy(planExpiry=date) } }
-                    SwitchPreference(title=tr("套餐提醒"),checked=c.planRemind,onCheckedChange={ on -> edit { copy(planRemind=on) } })
-                }
-            }
+        item("tags") {
             Field(tr("标签 · 用逗号分隔"),c.tags,400) { edit { copy(tags=it) } }
             val knownTags = Repo.cards.flatMap { it.tags.tokens() }.distinct().filterNot { it in c.tags.tokens() }
             if (knownTags.isNotEmpty()) Group {
@@ -320,6 +309,19 @@ fun EditPage(id: String) {
                 }
                 Field("ICCID", c.iccid, 32) { edit { copy(iccid = it) } }
                 if (c.iccid.isNotBlank()) Hint(if (validIccid(c.iccid)) tr("校验通过") else tr("请检查 ICCID 的长度、89 前缀和校验位"))
+            }
+        }
+        item("reminders") {
+            Group(tr("提醒")) {
+                if(c.expiry!=null) SwitchPreference(title=tr("此卡到期提醒"),checked=c.remind,onCheckedChange={ on -> edit { copy(remind=on) } })
+                if(c.expiry!=null) SwitchPreference(title=tr("余额预警与续期预测"),checked=c.monitor,onCheckedChange={ on -> edit { copy(monitor=on) } })
+                SwitchPreference(title=tr("套餐单独到期"),checked=c.planExpiry!=null,onCheckedChange={ on ->
+                    edit { copy(planExpiry=if (on) Repo.today.plusMonths(1) else null) }
+                })
+                c.planExpiry?.let { day ->
+                    DateRow(tr("套餐到期日"),day) { date -> edit { copy(planExpiry=date) } }
+                    SwitchPreference(title=tr("套餐提醒"),checked=c.planRemind,onCheckedChange={ on -> edit { copy(planRemind=on) } })
+                }
             }
         }
         item("term") {
