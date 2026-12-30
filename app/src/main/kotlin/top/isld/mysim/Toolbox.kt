@@ -8,7 +8,7 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 private val utilities get() = linkedMapOf(
-    "local" to tr("本机 SIM 管理"), "imei" to tr("IMEI 校验"), "cycle" to tr("日期计算器"))
+    "local" to tr("本机 SIM 管理"), "cycle" to tr("日期计算器"))
 private val manage get() = linkedMapOf("tree" to tr("设备与卡片总览"),"duplicate" to tr("重复资料检查"),
     "missing" to tr("资料完整性检查"))
 
@@ -36,7 +36,6 @@ internal fun WalletPanel(route:Route.Panel) {
         "notifications" -> NoticePage()
         "widgets" -> WidgetSettings()
         "cycle" -> DateCalculator()
-        "imei" -> ImeiTool()
         else -> LaunchedEffect(Unit) { ui.back() }
     }
 }
@@ -73,26 +72,6 @@ private fun DateCalculator() {
             } else {
                 Group { CopyInfo(tr("相隔天数"),tr("{0} 天",daysApart(start,end))) }
                 Hint(tr("不含起算日，同一天相隔 0 天。"))
-            }
-        }
-    }
-}
-
-@Composable
-private fun ImeiTool() {
-    val ui=LocalUi.current
-    var input by remember { mutableStateOf("") }
-    ListPage(tr("IMEI 校验"),ui::back) {
-        item {
-            ImeiImport { input=it }
-            Field("IMEI",input,48,type=KeyboardType.Number) { input=it }
-            val text=input.filterNot { it.isWhitespace() || it=='-' }
-            if(text.isNotBlank()) Group {
-                Info(tr("校验结果"),if(validImei(text)&&validCheckDigit(text)) tr("校验通过") else tr("格式或校验位有误"))
-                if(validImei(text)) {
-                    CopyInfo("TAC",text.take(8))
-                    Repo.book.byImei[text]?.let { Info(tr("设备卡槽"),Repo.book.label(it)) }
-                }
             }
         }
     }

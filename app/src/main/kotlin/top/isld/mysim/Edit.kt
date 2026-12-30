@@ -71,7 +71,7 @@ data class CycleInput(val count: String, val unit: Int) {
 /** 编辑中的草稿；旋转屏幕或进程被回收后可恢复。 */
 @Serializable
 private data class Draft(val card: Card, val fee: String, val cycle: CycleInput, val balance: String = card.balance,
-    val patch: DevicePatch? = null, val systemIccid: String = "")
+    val patch: DevicePatch? = null)
 
 private val DraftSaver = Saver<Draft, String>({ JSON.encodeToString(Draft.serializer(), it) }, { JSON.decodeFromString(Draft.serializer(), it) })
 
@@ -93,15 +93,12 @@ private fun Draft.checked(book: DeviceBook): Card {
     require(!c.number.startsWith("+") && (dial.isEmpty() || zones.isNotEmpty())) { tr("请检查号码及国际区号") }
     require(Images.isEmoji(c.emoji)) { tr("自定义图标只能填写一个 emoji") }
     require(Regex("[A-Z]{3}").matches(c.currency)) { tr("币种请填写三位字母，如 CNY") }
-    require(c.iccid.isEmpty() || validIccid(c.iccid) || c.iccid == Repo.find(c.id)?.iccid ||
-        c.iccid == systemIccid) { tr("请检查 ICCID 的长度、89 前缀和校验位") }
     require(c.validNetworkIds()) { tr("Carrier ID 请填非负整数，MCC 为 3 位，MNC 为 2 或 3 位数字") }
     require(c.start <= Repo.today) { tr("持有日期不能晚于今天") }
     require(c.expiry == null || c.expiry >= c.start) { tr("到期日不能早于持有日期") }
     require(c.planExpiry == null || c.planExpiry >= c.start) { tr("套餐到期日不能早于持有日期") }
     require(c.records.none { it.date < c.start }) { tr("持有日期不能晚于已有流水") }
     if (c.host.isNotEmpty()) c.activation().code()
-    require(c.imei.isEmpty() || validImei(c.imei)) { tr("IMEI 需为 15 位数字") }
     val resolved = book.resolve(c)
     val changed = resolved.withEditedBalance(balance, Repo.today)
     return if (Repo.find(c.id) != null && changed.balance != resolved.balance)
@@ -404,7 +401,7 @@ fun EditPage(id: String) {
                 Spacer(Modifier.height(16.dp))
                 Buttons(tr("取消"), if (repeated.isEmpty()) tr("填入") else tr("继续填入"), ::dismissRead) {
                     confirmedIccid = if (repeated.any { it.sameIccid }) simKey(next.iccid) else ""
-                    draft = draft.copy(card = next, patch = plan.patch, systemIccid = if (next.iccid != c.iccid) next.iccid else draft.systemIccid)
+                    draft = draft.copy(card = next, patch = plan.patch)
                     dismissRead()
                 }
             }

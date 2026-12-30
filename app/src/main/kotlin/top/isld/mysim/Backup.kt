@@ -152,7 +152,7 @@ object Backup {
             runCatching { "local:" + UUID.fromString(c.deviceKey.removePrefix("local:")) == c.deviceKey }.getOrDefault(false)))
         ok(c.esimKey.isEmpty() || (c.esimKey.startsWith("local:") &&
             runCatching { "local:" + UUID.fromString(c.esimKey.removePrefix("local:")) == c.esimKey }.getOrDefault(false)))
-        ok(c.validNetworkIds() && (c.imei.isEmpty() || validImei(c.imei)))
+        ok(c.validNetworkIds() && c.imei.length <= 24)
         ok(Regex("[A-Z]{3}").matches(c.currency) && c.lead in Milestone.leads)
         val years = 1..9999
         ok(c.start.year in years && (c.expiry == null || (c.expiry >= c.start && c.expiry.year in years)))

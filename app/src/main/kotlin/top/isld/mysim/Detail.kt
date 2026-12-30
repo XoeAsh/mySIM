@@ -73,6 +73,7 @@ fun DetailPage(id: String) {
     val c = last ?: return
     var reveal by remember { mutableStateOf(false) }
     var qr by remember { mutableStateOf(false) }
+    var binding by remember { mutableStateOf(false) }
     var usage by remember { mutableStateOf(false) }
     var archive by remember { mutableStateOf(false) }
     var delete by remember { mutableStateOf(false) }
@@ -94,17 +95,15 @@ fun DetailPage(id: String) {
     }) {
         item {
             NumberCard(c, today)
-            if (c.archived == null) Group(tr("快捷操作")) {
-                if (c.expiry != null) {
-                    QuickRenew(c, c.expiry) { save(it, tr("已续期至 {0}", it.expiry)) }
-                    ArrowPreference(title = tr("记录续期"),
-                        summary = listOf(tr("到期日 {0}", c.expiry), c.keepMethod).filter { it.isNotBlank() }.joinToString(" · "),
-                        onClick = { renew = true }, holdDownState = renew)
-                }
-                ArrowPreference(title = tr("更新余额"), onClick = { usage = true }, holdDownState = usage)
+            if (c.archived == null && c.expiry != null) Group(tr("快捷操作")) {
+                QuickRenew(c, c.expiry) { save(it, tr("已续期至 {0}", it.expiry)) }
+                ArrowPreference(title = tr("记录续期"),
+                    summary = listOf(tr("到期日 {0}", c.expiry), c.keepMethod).filter { it.isNotBlank() }.joinToString(" · "),
+                    onClick = { renew = true }, holdDownState = renew)
             }
             Group(tr("卡片资料")) {
-                Info(tr("当前余额"), c.balanceLabel)
+                if (c.archived == null) ValuePreference(tr("当前余额"), c.balanceLabel) { usage = true }
+                else Info(tr("当前余额"), c.balanceLabel)
                 c.availableCycles?.takeIf { c.archived==null }?.let { count ->
                     Info(tr("可续期次数"), if (count == 0L) tr("余额不足") else tr("{0} 次",count))
                     if (count>0) Info(tr("预计可维持至"),remember(c,today){c.forecast(today)}?.toString())
@@ -120,11 +119,12 @@ fun DetailPage(id: String) {
                     val slot = Devices.book.device(c)
                     if (c.type == ESIM) {
                         val carrier = Devices.book.carrier(c)
-                        ValuePreference(tr("eSIM 载体"), carrier?.label ?: tr("未选择"),
-                            onClick = { ui.open(carrier?.let { Route.DeviceSettings(it.key) } ?: Route.Devices) })
+                        ValuePreference(tr("eSIM 载体"), carrier?.label ?: tr("未选择")) { binding = true }
+                        Info(tr("设备卡槽"), slot?.let(Devices.book::label)
+                            ?: tr("未绑定。请在设备管理中编辑 eSIM 载体，修改所属设备。"))
+                    } else ValuePreference(tr("设备卡槽"), slot?.let(Devices.book::label) ?: tr("未绑定")) {
+                        if (slot == null) binding = true else ui.open(Route.DeviceSettings(slot.key))
                     }
-                    ValuePreference(tr("设备卡槽"), slot?.let(Devices.book::label) ?: tr("未绑定"),
-                        onClick = { ui.open(slot?.let { Route.DeviceSettings(it.key) } ?: Route.Devices) })
                 }
                 Info(tr("详细说明"), c.note)
             }
@@ -148,7 +148,10 @@ fun DetailPage(id: String) {
                 CopyInfo("Carrier ID", c.carrierId)
                 CopyInfo("MCC / MNC", c.networkCode)
                 CopyInfo("ICCID", c.iccid)
-                if (c.type == ESIM) CopyInfo("EID", c.eid)
+                if (c.type == ESIM) {
+                    if (c.archived == null) CopyInfo("EID", c.eid, onRow = { binding = true })
+                    else CopyInfo("EID", c.eid)
+                }
                 CopyInfo("IMEI", c.imei, if (c.archived == null && c.type == ESIM && Devices.book.device(c) == null) tr("未绑定") else tr("未填写"))
             }
             Group {
@@ -189,6 +192,25 @@ fun DetailPage(id: String) {
     if (c.expiry != null && c.archived == null) RenewSheet(renew, c, c.expiry, { renew = false }) {
         save(it, tr("已续期至 {0}", it.expiry)) { renew = false }
     }
+    Sheet(binding, if (c.type == ESIM) tr("eSIM 载体") else tr("绑定卡槽"), { binding = false }) {
+        val book = Devices.book
+        if (c.type == ESIM) {
+            book.carriers.values.forEach { carrier ->
+                ArrowPreference(title = carrier.label, summary = carrier.summary + "\n" +
+                    (book.slots[carrier.slotKey]?.let(book::label) ?: tr("未绑定")), enabled = !Repo.writing,
+                    onClick = { save(c.selectCarrier(carrier), tr("已更新")) { binding = false } })
+            }
+            if (book.carrier(c) != null || c.eid.isNotBlank()) {
+                ArrowPreference(title = tr("取消设备关联"), onClick = {
+                    save(c.selectCarrier(null), tr("已更新")) { binding = false }
+                })
+            }
+        } else book.slots.values.forEach { slot ->
+            ArrowPreference(title = Devices.book.label(slot), summary = slot.summary, enabled = !Repo.writing,
+                onClick = { save(c.selectSlot(slot), tr("已更新")) { binding = false } })
+        }
+        TextButton(tr("管理设备"), { binding = false; ui.open(Route.Devices) }, Modifier.fillMaxWidth())
+    }
     UsageSheet(usage, c, { usage = false }) { save(it, tr("已更新")) { usage = false } }
     Confirm(delete, tr("删除卡片？"), c.serviceWarning + tr("卡片及流水将移入回收站，保留 30 天。"), tr("删除"), { delete = false }) {
         Repo.remove(c.id) { ok -> if (ok) { ui.home(); ui.toast(tr("已删除")) } else ui.toast(tr("删除失败")) }
@@ -206,21 +228,24 @@ fun DetailPage(id: String) {
 }
 
 @Composable
-internal fun CopyInfo(label: String, value: String, missing: String = tr("未填写")) {
+internal fun CopyInfo(label: String, value: String, missing: String = tr("未填写"), onRow: (() -> Unit)? = null) {
     val ui = LocalUi.current
     val context = LocalContext.current
     if (value.isBlank()) {
-        Info(label, missing)
+        if (onRow == null) Info(label, missing) else ValuePreference(label, missing, onRow)
         return
     }
-    BasicComponent(title = label, summary = value, endActions = {
-        Icon(rememberSymbolPainter(MiuixIcons.Symbol.Copy), tr("复制"), tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
-    }, onClick = {
+    fun copyValue() {
         val clip = ClipData.newPlainText(label, value)
         clip.description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
         ui.toast(tr("已复制"))
-    })
+    }
+    BasicComponent(title = label, summary = value, endActions = {
+        val action = if (onRow == null) Modifier else Modifier.clickable(onClick = ::copyValue).padding(10.dp)
+        Icon(rememberSymbolPainter(MiuixIcons.Symbol.Copy), tr("复制"), modifier = action,
+            tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
+    }, onClick = onRow ?: ::copyValue)
 }
 
 /** 点按复制号码：触感、图标切换与提示。 */
@@ -251,7 +276,7 @@ private fun NumberCard(c: Card, today: LocalDate) {
 
 /** 先展示本次变动，4 秒内再次点按才保存。 */
 @Composable
-internal fun QuickRenew(c: Card, expiry: LocalDate, onSave: (Card) -> Unit) {
+internal fun QuickRenew(c: Card, expiry: LocalDate, asRow: Boolean = false, onSave: (Card) -> Unit) {
     val ui = LocalUi.current
     val haptic = LocalHapticFeedback.current
     var pending by remember(c) { mutableStateOf<Card?>(null) }
@@ -271,7 +296,7 @@ internal fun QuickRenew(c: Card, expiry: LocalDate, onSave: (Card) -> Unit) {
         requireNotNull(next.expiry) < expiry -> tr("确认缩短有效期至 {0}", next.expiry)
         else -> tr("确认续期至 {0}", next.expiry)
     }
-    TextButton(label, onClick = {
+    val activate: () -> Unit = {
         val now = SystemClock.elapsedRealtime()
         val today = LocalDate.now()
         if (next == null || now - since >= 4000 || next.records.last().date != today) {
@@ -288,7 +313,9 @@ internal fun QuickRenew(c: Card, expiry: LocalDate, onSave: (Card) -> Unit) {
             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
             onSave(next)
         }
-    }, enabled = !Repo.writing,
+    }
+    if (asRow) ArrowPreference(title = label, enabled = !Repo.writing, onClick = activate)
+    else TextButton(label, onClick = activate, enabled = !Repo.writing,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 4.dp),
         colors = ButtonDefaults.textButtonColors(color = back, textColor = front))
     if (next != null) {
@@ -360,7 +387,7 @@ internal fun UsageSheet(show: Boolean, c: Card, onDismiss: () -> Unit, onSave: (
     Sheet(true, tr("更新余额"), onDismiss) {
         val ui = LocalUi.current
         val kinds=listOf(Kind.TOPUP,Kind.SPEND,Kind.ADJUST)
-        var kind by remember { mutableStateOf(Kind.TOPUP) }
+        var kind by remember(c.id) { mutableStateOf(if (c.balance.isBlank()) Kind.ADJUST else Kind.TOPUP) }
         var value by remember { mutableStateOf("") }
         var date by remember { mutableStateOf(Repo.today) }
         var memo by remember { mutableStateOf("") }

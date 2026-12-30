@@ -75,7 +75,7 @@ class CardToolsTest {
         assertEquals(listOf(Triple(imei, "Phone", eid), Triple(other, "Watch", "")),
             Devices.parse("\uFEFFIMEI,name,EID\r\n\"$imei\",Phone,$eid\r\n$other，Watch\n").map { Triple(it.imei, it.name, it.eid) })
         assertFailsWith<IllegalArgumentException> { Devices.parse("$imei,A\n$imei,B") }
-        assertFailsWith<IllegalArgumentException> { Devices.parse("$imei,A\n1,Short") }
+        assertEquals("1", Devices.parse("$imei,A\n1,Short").last().imei)
         assertFailsWith<IllegalArgumentException> { Devices.parse("$imei,  ") }
         assertFailsWith<IllegalArgumentException> { Devices.parse("$imei,A,$eid\n$other,B,$eid") }
     }
@@ -92,8 +92,8 @@ class CardToolsTest {
         assertEquals(imei, card.imei)
         assertEquals(local, card.deviceKey)
         assertEquals("Tablet", book.carrier(card)?.label)
-        assertEquals("Tablet·卡1", book.name(card))
-        assertEquals("Phone·卡1", book.name(card.copy(type = PHYSICAL, deviceKey = "", imei = other)))
+        assertEquals("Tablet 卡1", book.name(card))
+        assertEquals("Phone 卡1", book.name(card.copy(type = PHYSICAL, deviceKey = "", imei = other)))
         assertFailsWith<IllegalArgumentException> { book.merge(listOf(Device(other, "Other", original.eid))) }
         assertEquals(local, Devices.parse("$imei,Updated", book).single().key)
         assertEquals(original.eid, Devices.parse("$imei,Updated", book).single().eid)
@@ -108,12 +108,12 @@ class CardToolsTest {
         assertEquals(2, next.slots.size)
         assertEquals(2, next.carriers.size)
         assertTrue(next.bySlot.isEmpty())
-        assertEquals("Phone·卡1", next.label(next.byImei.getValue(imei)))
-        assertEquals("未命名设备·卡1", next.label(next.byImei.getValue(other)))
+        assertEquals("Phone 卡1", next.label(next.byImei.getValue(imei)))
+        assertEquals("未命名设备 卡1", next.label(next.byImei.getValue(other)))
         assertSame(next, next.register(cards))
         val legacy = original.copy(eid = "", imei = imei)
         val placeholder = book.register(listOf(legacy))
-        assertEquals("Phone·卡1", placeholder.name(placeholder.imported(legacy)))
+        assertEquals("Phone 卡1", placeholder.name(placeholder.imported(legacy)))
     }
 
     @Test fun selectedBlankRecordsAreFilledWithoutRenaming() {
@@ -144,7 +144,7 @@ class CardToolsTest {
         val empty = DeviceBook()
         val plan = empty.planRead(original.copy(eid = ""), read())
         val book = plan.patch!!.apply(empty)!!
-        assertEquals("未命名设备·卡1", book.name(plan.card))
+        assertEquals("未命名设备 卡1", book.name(plan.card))
         assertEquals("未命名设备", book.carrier(plan.card)?.label)
         assertEquals(imei, plan.card.imei)
         assertTrue(empty.slots.isEmpty())
@@ -199,7 +199,7 @@ class CardToolsTest {
         val rows = listOf(slot, slot.copy(slot = 1, imei = other, eid = ""))
         val book = DeviceBook().register(listOf(original.copy(imei = imei)))
         val choices = DeviceBook().candidates(rows, emptyList(), "Xiaomi 13").single()
-        assertEquals(listOf("Xiaomi 13·卡1", "Xiaomi 13·卡2"), choices.slots.map(choices::label))
+        assertEquals(listOf("Xiaomi 13 卡1", "Xiaomi 13 卡2"), choices.slots.map(choices::label))
         val renamed = book.put(book.handsets.values.single().copy(name = "Personal"))
         assertEquals("Personal", renamed.candidates(rows, emptyList(), "Phone").first().name)
         assertEquals("未命名设备", book.candidates(emptyList(), listOf(original.copy(imei = imei)), "Other").single().name)
@@ -239,7 +239,7 @@ class CardToolsTest {
         val next = plan.patch!!.apply(book)!!
         assertEquals(2, plan.notes.count { "解除" in it })
         assertEquals(listOf(other,imei,imei,""), cards.map { next.resolve(it).imei })
-        assertEquals(listOf("B·卡1","","A·卡1",""), cards.map(next::name))
+        assertEquals(listOf("B 卡1","","A 卡1",""), cards.map(next::name))
         assertEquals(2, next.carriers.size)
         assertEquals(1, next.bySlot.size)
         assertEquals(other, Backup.parse(Backup.export(listOf(next.resolve(a)), null)).single().imei)

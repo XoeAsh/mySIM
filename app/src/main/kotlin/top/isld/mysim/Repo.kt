@@ -189,6 +189,11 @@ object Repo {
     }
     fun removeDemo(done: (Boolean) -> Unit) = write(cards.filterNot { it.isDemo }, done)
 
+    internal fun mergeDevices(original: DeviceBook, plan: DeviceMerge, done: (Boolean) -> Unit) {
+        if (!canSync || book != original) { done(false); return }
+        write(cards.map(plan::relink), done, plan.book)
+    }
+
     internal fun updateDevices(devices: DeviceBook, done: (Boolean) -> Unit) {
         if (!canSync) { done(false); return }
         val updated = cards.map { book.relink(it, devices) }

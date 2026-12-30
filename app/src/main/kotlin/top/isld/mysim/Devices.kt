@@ -2,6 +2,16 @@ package top.isld.mysim
 
 import android.content.Context
 import android.os.Build
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import top.yukonga.miuix.kmp.basic.Text
 import java.util.UUID
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -50,11 +60,9 @@ private fun deviceModel(): String {
 
 internal object Devices {
     val book get() = Repo.book
-    val localKey: String by lazy {
-        Settings.prefs.getString("local_handset", null) ?: ("local:" + UUID.randomUUID()).also {
+    val localKey: String get() = Settings.prefs.getString("local_handset", null) ?: ("local:" + UUID.randomUUID()).also {
             Settings.prefs.edit().putString("local_handset", it).apply()
         }
-    }
 
     // 旧卡包没有 devices 时，从旧偏好迁移。
     fun legacy(c: Context, move: JsonObject?): DeviceBook {
@@ -85,9 +93,9 @@ internal object Devices {
             if (i == 0 && cells.first().equals("imei", true)) return@forEachIndexed
             require(cells.size >= 2)
             val id = cells[0]
-            require(validImei(id) && cells[1].isNotBlank())
+            require(id.length in 1..24 && cells[1].isNotBlank())
             val eid = cells.getOrNull(2).orEmpty().ifBlank { existing.bySlot[existing.byImei[id]?.key]?.eid.orEmpty() }
-            require(eid.isEmpty() || validEidChecksum(eid) || eid in existing.byEid)
+            require(eid.length <= 40)
             rows.add(Device(id, cells[1], eid, existing.keyFor(id)))
         }
         require(rows.isNotEmpty())
@@ -121,44 +129,112 @@ private fun HandsetEditor(seed: Handset, close: () -> Unit) {
     var zero by remember(seed) { mutableStateOf(seed.simZero) }
     var count by remember(seed) { mutableIntStateOf(seed.slots.size) }
     val slots = remember(seed) { List(8) { seed.slots.getOrNull(it) ?: Slot() }.toMutableStateList() }
-    var scanIndex by remember(seed) { mutableIntStateOf(0) }
+    var merging by remember(seed) { mutableStateOf(false) }
+    var scanned by remember(seed) { mutableStateOf("") }
+    var overwrite by remember(seed) { mutableStateOf<Slot?>(null) }
+    var dragging by remember(seed) { mutableStateOf<String?>(null) }
+    fun move(from: Int, to: Int): Boolean {
+        if (from !in 0 until count || to !in 0 until count || from == to) return false
+        slots.add(to, slots.removeAt(from))
+        return true
+    }
+    fun fill(key: String) {
+        val index = slots.indexOfFirst { it.key == key }
+        if (index in 0 until count) slots[index] = slots[index].copy(imei = scanned)
+        scanned = ""
+        overwrite = null
+    }
     var deleting by remember { mutableStateOf(false) }
     var reducing by remember { mutableStateOf(false) }
+    val removedCount = seed.slots.count { old -> slots.take(count).none { it.key == old.key } }
     fun save(confirmed: Boolean) {
         val selected = slots.take(count)
         val ids = selected.map { it.imei }.filter { it.isNotEmpty() }
         when {
             name.isBlank() -> ui.toast(tr("请填写设备名"))
-            ids.any { !validImei(it) } -> ui.toast(tr("IMEI 需为 15 位数字"))
             ids.distinct().size != ids.size || ids.any { id ->
                 book.byImei[id]?.let { book.owner[it.key]?.key != seed.key } == true
             } -> ui.toast(tr("此 IMEI 已保存，请编辑已有设备"))
-            count < seed.slots.size && existing && !confirmed -> reducing = true
+            removedCount > 0 && existing && !confirmed -> reducing = true
             else -> ui.saveDevices(book.put(seed.copy(name = name.trim(), slots = selected, simZero = zero)), close)
         }
+    }
+    if (merging) {
+        MergeSheet(seed) { merging = false; if (seed.key !in Devices.book.handsets) close() }
+        return
     }
     Sheet(true, if (existing) tr("编辑设备") else tr("添加设备"), close) {
         Field(tr("设备名称"), name, 64) { name = it }
         Choice(tr("卡槽数量"), (1..8).map { it.toString() }, count - 1) { count = it + 1 }
         Choice(tr("卡槽编号"), listOf(tr("卡1、卡2…"), "SIM0、SIM1…"), if (zero) 1 else 0) { zero = it == 1 }
+        if (count > 1) Hint(tr("拖动右侧手柄调整卡槽顺序，关联的卡片和载体一起移动。"))
         repeat(count) { i ->
             val slot = slots[i]
-            val title = listOf(name.trim(), slotTitle(i, zero)).filter(String::isNotBlank).joinToString("·")
-            Field(title + " · " + tr("IMEI · 可空"), slot.imei, 24, type = KeyboardType.Number) {
-                slots[i] = slot.copy(imei = it.filterNot(Char::isWhitespace))
+            key(slot.key) {
+                val title = listOf(name.trim(), slotTitle(i, zero)).filter(String::isNotBlank).joinToString(" ")
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Field(title + " · " + tr("IMEI · 可空"), slot.imei, 24, Modifier.weight(1f), type = KeyboardType.Number) {
+                        val index = slots.indexOfFirst { s -> s.key == slot.key }
+                        if (index >= 0) slots[index] = slot.copy(imei = it.filterNot(Char::isWhitespace))
+                    }
+                    if (count > 1) Box(Modifier.size(52.dp).semantics {
+                        customActions = listOf(
+                            CustomAccessibilityAction(tr("上移")) { move(i, i - 1) },
+                            CustomAccessibilityAction(tr("下移")) { move(i, i + 1) })
+                    }.pointerInput(slot.key, count) {
+                        var distance = 0f
+                        val step = 86.dp.toPx()
+                        detectVerticalDragGestures(
+                            onDragStart = { distance = 0f; dragging = slot.key },
+                            onDragEnd = { dragging = null }, onDragCancel = { dragging = null }
+                        ) { change, dy ->
+                            change.consume()
+                            distance += dy
+                            while (kotlin.math.abs(distance) >= step * 0.6f) {
+                                val current = slots.indexOfFirst { it.key == slot.key }
+                                val direction = if (distance > 0) 1 else -1
+                                if (!move(current, current + direction)) { distance = 0f; break }
+                                distance -= direction * step
+                            }
+                        }
+                    }, contentAlignment = Alignment.Center) {
+                        Text(if (dragging == slot.key) "↕" else "☰")
+                    }
+                }
+                if (slot.imei.isNotBlank()) Hint(if (validImei(slot.imei) && validCheckDigit(slot.imei))
+                    tr("校验通过") else tr("请检查 IMEI 的 15 位数字和校验位"))
+                else androidx.compose.foundation.layout.Spacer(Modifier.size(12.dp))
             }
         }
-        val target = scanIndex.coerceAtMost(count - 1)
-        if (count > 1) Choice(tr("识别到卡槽"), List(count) { slotTitle(it, zero) }, target) { scanIndex = it }
-        ImeiImport { slots[target] = slots[target].copy(imei = it) }
+        ImeiImport { scanned = it }
+        if (existing && book.handsets.size > 1) {
+            val changed = name.trim() != seed.name || zero != seed.simZero || slots.take(count) != seed.slots
+            ArrowPreference(title = tr("合并到其他设备"), enabled = !changed && !Repo.writing,
+                summary = if (changed) tr("请先保存本次编辑，再合并设备。") else null,
+                onClick = { merging = true })
+        }
         if (existing) TextButton(tr("删除设备"), { deleting = true }, Modifier.fillMaxWidth().padding(bottom = 12.dp))
         Buttons(tr("取消"), tr("保存"), close, !Repo.writing) { save(false) }
+    }
+    Sheet(scanned.isNotEmpty() && overwrite == null, tr("保存至哪个卡槽？"), { scanned = "" }) {
+        Hint("IMEI $scanned")
+        slots.take(count).forEachIndexed { i, slot ->
+            ArrowPreference(title = slotTitle(i, zero), summary = slot.summary, onClick = {
+                if (slot.imei.isNotEmpty() && slot.imei != scanned) overwrite = slot else fill(slot.key)
+            })
+        }
+        TextButton(tr("取消"), { scanned = "" }, Modifier.fillMaxWidth())
+    }
+    overwrite?.let { slot ->
+        Confirm(true, tr("替换已有 IMEI？"), "${slot.imei} → $scanned", tr("替换"), { overwrite = null }) {
+            fill(slot.key)
+        }
     }
     val warning = tr("将解除相关绑定并清除关联资料的卡槽和 IMEI，保留卡片和载体。")
     Confirm(deleting, tr("删除设备"), warning, tr("删除"), { deleting = false }) {
         ui.saveDevices(book.removeDevice(seed.key), close)
     }
-    Confirm(reducing, tr("减少卡槽"), tr("将从末尾移除 {0} 个卡槽。", seed.slots.size - count) + warning,
+    Confirm(reducing, tr("减少卡槽"), tr("将从末尾移除 {0} 个卡槽。", removedCount) + warning,
         tr("保存"), { reducing = false }) { save(true) }
 }
 
@@ -190,7 +266,6 @@ private fun CarrierEditor(seed: EsimCarrier, close: () -> Unit) {
         if (seed.key in book.carriers) TextButton(tr("删除载体"), { deleting = true }, Modifier.fillMaxWidth().padding(bottom = 12.dp))
         Buttons(tr("取消"), tr("保存"), close, !Repo.writing) {
             when {
-                eid.isNotEmpty() && eid != seed.eid && !validEidChecksum(eid) -> ui.toast(tr("请检查 EID 的 32 位数字和校验位"))
                 eid.isEmpty() && name.isBlank() -> ui.toast(tr("请填写 eSIM 载体名称"))
                 book.byEid[eid]?.key?.let { it != seed.key } == true -> ui.toast(tr("此 EID 已保存，请编辑已有载体"))
                 else -> ui.saveDevices(book.put(seed.copy(eid = eid, name = name.trim(), slotKey = target)), close)
@@ -325,8 +400,11 @@ fun DevicesPage(focusKey: String = "") {
     carrier?.let { CarrierEditor(it) { carrier = null } }
     val importing = pending
     val updated = importing.count { it.imei in book.byImei }
+    val warnings = importing.count { !validImei(it.imei) || !validCheckDigit(it.imei) ||
+        (it.eid.isNotBlank() && !validEidChecksum(it.eid)) }
+    val notice = if (warnings == 0) "" else "\n" + tr("有 {0} 行编号未通过校验，仍可导入。", warnings)
     val changes = if (importing.isEmpty()) emptyList() else runCatching { book.impact(book.merge(importing), Repo.cards) }.getOrDefault(emptyList())
-    Confirm(importing.isNotEmpty(), tr("导入设备？"), tr("共 {0} 个卡槽，其中 {1} 个已有记录。同名行合并为一台设备。", importing.size, updated) + changes.joinToString("\n",prefix="\n"), tr("导入"),
+    Confirm(importing.isNotEmpty(), tr("导入设备？"), tr("共 {0} 个卡槽，其中 {1} 个已有记录。同名行合并为一台设备。", importing.size, updated) + notice + changes.joinToString("\n",prefix="\n"), tr("导入"),
         { pending = emptyList() }) {
         if (Repo.writing) return@Confirm
         runCatching { Devices.book.merge(importing) }.onSuccess { ui.saveDevices(it) }

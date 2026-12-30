@@ -20,7 +20,7 @@ Tap **Read system SIM** on the add or edit page. Select a profile, review the ch
 - mySIM prefers the name on the SIM over the current network name. When available, the root list shows the calling code and last four digits of the phone number and ICCID. Inactive profiles may include removed cards.
 - If a phone number or ICCID matches another card, review the matching names and fields. The check includes archived cards and excludes the card being edited. Sharing an EID or IMEI alone does not trigger a duplicate warning.
 - If both EID and IMEI are available, the confirmation shows new records, empty fields to fill, and any links to remove or create. A partial read does not automatically change an eSIM link.
-- Expand **Advanced information** to edit Carrier ID, MCC, MNC and ICCID. EID and IMEI come from the device library on active profiles. Tap a populated field on the details page to copy it.
+- Expand **Advanced information** to edit Carrier ID, MCC, MNC and ICCID. EID and IMEI come from the device library on active profiles. Tap the copy icon beside the EID to copy it. Tap the row to change the eSIM medium.
 
 <details>
 <summary>How root access works</summary>
@@ -33,12 +33,15 @@ Only reading a system SIM or importing devices from cards uses this database wor
 
 ## Slots, IMEIs and eSIM media
 
-Open **Settings → Manage devices**. Name a slot or medium first and add the identifier later if needed.
+Open **Settings → Manage devices**. Give each device a name and one to eight slots numbered from Card 1 or SIM0. Each IMEI is optional. After scanning a barcode or reading an image, select the destination slot. Drag the handle to move a slot together with its cards and eSIM medium.
 
-- A **device slot** has a name and an IMEI. For a dual-SIM phone, create separate records such as “Phone, slot 1” and “Phone, slot 2”. Enter an IMEI manually, scan a barcode, read an image or import it from cards. Physical SIMs select a slot directly.
-- An **eSIM medium** is the chip or removable adapter that holds eSIM profiles. Its identifier is the EID. Each medium can link to one slot, and each slot can link to one medium. Either may remain unlinked. Selecting a medium on an eSIM profile shows the linked slot and IMEI.
+- For a **physical SIM**, tap the unbound slot in card details to link it.
+- For an **eSIM**, tap the medium or EID in card details to switch media. Edit the medium in device management to change its slot. A slot can hold one medium.
+- IMEI, EID and ICCID validation warnings allow saving and do not affect matching.
 
-When reading a SIM, mySIM first looks up the identifier. For an unfamiliar identifier it fills an empty field on the selected record where possible. Otherwise it adds an unnamed record that you can rename later.
+### Merge devices
+
+Open the source device, tap **Merge into another device** and pick the destination. Assign a different destination position to each source slot. Missing slots are created automatically. Cancel an overwrite prompt to pick another position. A blank source IMEI preserves the destination IMEI. If both slots have an eSIM medium, accepting the change unlinks the previous destination medium. Review all positions before confirming the merge. Archived cards keep their identifiers.
 
 ### Move a removable eSIM
 
@@ -54,8 +57,8 @@ Use a UTF-8 CSV or TXT file. Each row contains the 15-digit IMEI, device name an
 
 ```csv
 IMEI,name,EID
-123456789012345,Phone slot 1,
-123456789012346,Phone slot 2,89000000000000000000000000000001
+123456789012345,Phone,
+123456789012346,Phone,89000000000000000000000000000001
 ```
 
 A blank EID preserves an existing link. To unlink a medium, edit it in **Manage devices**.
@@ -81,6 +84,8 @@ Calendar sync is optional. After you grant permission and choose a writable cale
 Events may include the carrier and card nickname. The calendar account may sync them to other devices. Changing a calendar event does not change the card.
 
 ## Renewals, balances and holding costs
+
+Tap the current balance in card details to adjust it, top up or record spending. A blank balance starts in adjustment mode. A recorded balance, including zero, starts in top-up mode. Quick renewal is available from the long-press menu. The filter icon to the left of the eye highlights when filters are active. Sorting alone keeps its usual color.
 
 The renewal method describes what to do, such as sending a text or topping up. The renewal rule chooses the starting date. Days are fixed intervals. Months and years follow the calendar.
 

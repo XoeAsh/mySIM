@@ -162,7 +162,7 @@ private fun HomePage(padding: PaddingValues, onCost: () -> Unit) {
     ListPage(tr("我的卡包"), outer = padding, actions = { behavior ->
         // 展开时与大标题齐平，折叠时随标题移到顶栏一行
         val actionOffset = Modifier.offset { IntOffset(0, ((27.dp.toPx() + 24.sp.toPx()) * (1f - behavior.state.collapsedFraction)).roundToInt()) }
-        BarButton(MiuixIcons.Symbol.Filter, tr("筛选与排序"), actionOffset) { filtering=true }
+        BarButton(MiuixIcons.Symbol.Filter, tr("筛选与排序"), actionOffset, active = custom != HomeFilter() || filter != 0) { filtering=true }
         BarButton(
             if (show) MiuixIcons.Symbol.Show else MiuixIcons.Symbol.Hide, if (show) tr("隐藏号码") else tr("显示号码"),
             actionOffset,

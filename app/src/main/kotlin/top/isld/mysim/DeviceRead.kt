@@ -38,8 +38,8 @@ internal fun DeviceBook.planRead(c: Card, row: SimDetails, localKey: String? = n
     val raw = row.applyTo(source)
     if (row.eid.isNotBlank() && !validEidChecksum(row.eid)) notes += tr("系统返回的 EID 校验未通过，请核对。")
     val current = carrier(source)
-    val eid = row.eid.takeIf { row.type == ESIM && validEid(it) }
-    val imei = row.imei.takeIf { row.enabled && validImei(it) }
+    val eid = row.eid.takeIf { row.type == ESIM && it.isNotBlank() && (it in byEid || validEid(it)) }
+    val imei = row.imei.takeIf { row.enabled && it.isNotBlank() && (it in byImei || validImei(it)) }
     var e = if (row.type == ESIM) current else null
     if (eid != null) {
         val known = byEid[eid]

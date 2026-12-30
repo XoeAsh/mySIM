@@ -66,7 +66,7 @@ internal fun compareSims(selected:List<Comparison>,local:WalletState,flags:Set<I
             mcc=if(all || 3 in flags) read.mcc else base.mcc,mnc=if(all || 3 in flags) read.mnc else base.mnc,
             carrierId=if(all || 3 in flags) read.carrierId else base.carrierId,
         )
-        val final=if(setDevice && row.type==PHYSICAL && !validImei(row.imei) && base.type==PHYSICAL) next.selectSlot(book.device(base)) else next
+        val final=if(setDevice && row.type==PHYSICAL && row.imei !in book.byImei && !validImei(row.imei) && base.type==PHYSICAL) next.selectSlot(book.device(base)) else next
         require(item.card!=null || final.carrier.isNotEmpty() || final.number.isNotEmpty() || final.iccid.isNotEmpty()) { tr("资料缺少可识别字段") }
         cards[final.id]=if(final==base && !all) base else final.copy(modified=System.currentTimeMillis())
         notes += listOf((if (all) tr("新增") else tr("更新"))+" · "+final.listTitle()) + differences(base,final)

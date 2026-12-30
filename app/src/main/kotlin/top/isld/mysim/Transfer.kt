@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 internal data class Preferences(
-    val sort: Int = 0, val menu: List<Int> = (0..5).toList(),
+    val sort: Int = 0, val menu: List<Int> = listOf(0,1,3,4,5),
     val milestones: List<Int> = emptyList(), val repeatDays: Int = 0,
     val language: Int = 0, val hour: Int = 9, val lead: Int = 7,
     val appearance: Map<String,String> = emptyMap(),
@@ -17,7 +17,7 @@ internal data class Preferences(
         require(milestones.size <= 20 && milestones.all { it in 0..365 })
         widget?.let { require(it.valid()) }
         require(language in 0..3 && hour in 0..23 && lead in Milestone.leads)
-        return this
+        return if (2 in menu) copy(menu = (menu - 2).ifEmpty { listOf(3) }) else this
     }
 }
 

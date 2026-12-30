@@ -79,8 +79,8 @@ fun rememberBlurBackdrop(): LayerBackdrop? = if (Settings.theme.blur && isRuntim
 
 /** 顶栏按钮：放在 GlassTopAppBar 里，滚动后由 miuix 自动变为液态玻璃。 */
 @Composable
-fun BarButton(icon: VariableSymbol, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
-    GlassIconButton(onClick, modifier) { Icon(rememberSymbolPainter(icon), label, tint = MiuixTheme.colorScheme.onBackground) }
+fun BarButton(icon: VariableSymbol, label: String, modifier: Modifier = Modifier, active: Boolean = false, onClick: () -> Unit) =
+    GlassIconButton(onClick, modifier) { Icon(rememberSymbolPainter(icon), label, tint = if (active) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onBackground) }
 
 /** miuix 标准页面：可折叠大标题 + 磨砂渐变顶栏 + 回弹列表。[gap] 是标题与首个组件的间距，首个组件是小标题时不需要。 */
 @Composable

@@ -30,7 +30,7 @@ android {
         applicationId = "top.isld.mysim"
         minSdk = 26
         targetSdk = 36
-        versionCode = 30002
+        versionCode = 30003
         versionName = "3.0.0"
     }
     buildFeatures { compose = true; buildConfig = true }

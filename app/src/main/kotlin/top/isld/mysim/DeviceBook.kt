@@ -25,7 +25,7 @@ internal data class Handset(
     fun label(slot: Slot): String {
         val i = slots.indexOfFirst { it.key == slot.key }
         require(i >= 0)
-        return "$name·" + slotTitle(i, simZero)
+        return "$name " + slotTitle(i, simZero)
     }
 
     override fun toString() = "Handset(redacted)"
@@ -123,9 +123,9 @@ internal data class DeviceBook(
         require(handsets.all { (k, h) -> k == h.key && k.isNotEmpty() })
         require(slots.size == handsets.values.sumOf { it.slots.size })
         require(slots.all { (k, s) -> k == s.key && k.isNotEmpty() &&
-            (s.imei.isEmpty() || validImei(s.imei)) })
+            s.imei.length <= 24 })
         require(carriers.all { (k, e) -> k == e.key && k.startsWith("local:") && e.name.length <= 64 &&
-            (e.eid.isEmpty() || validEid(e.eid)) && (e.slotKey.isEmpty() || e.slotKey in slots) })
+            e.eid.length <= 40 && (e.slotKey.isEmpty() || e.slotKey in slots) })
         require(byImei.size == slots.values.count { it.imei.isNotEmpty() })
         require(byEid.size == carriers.values.count { it.eid.isNotEmpty() })
         require(bySlot.size == carriers.values.count { it.slotKey.isNotEmpty() })
@@ -209,7 +209,7 @@ internal data class DeviceBook(
         val phones = handsets.toMutableMap()
         val identifiers = byImei.toMutableMap()
         for (card in cards) {
-            if (card.deviceKey in slots || !validImei(card.imei) || card.imei in identifiers) continue
+            if (card.deviceKey in slots || card.imei.isBlank() || card.imei in identifiers) continue
             val s = Slot(imei = card.imei)
             val phone = Handset(tr("未命名设备"), listOf(s))
             phones[phone.key] = phone
@@ -219,7 +219,7 @@ internal data class DeviceBook(
         val used = bySlot.keys.toMutableSet()
         val missing = cards.filter { it.type == ESIM && it.esimKey !in carriers && it.eid.trim() !in byEid }
         fun slot(c: Card) = slots[c.deviceKey] ?: identifiers[c.imei]
-        val groups = missing.filter { validEid(it.eid.trim()) }.groupBy { it.eid.trim() }
+        val groups = missing.filter { it.eid.isNotBlank() }.groupBy { it.eid.trim() }
         val candidates = groups.mapValues { (_, rows) -> rows.mapNotNull(::slot).distinct().singleOrNull() }
         val counts = candidates.values.filterNotNull().groupingBy { it.key }.eachCount()
         for ((eid, s) in candidates) {
@@ -277,7 +277,7 @@ internal data class DeviceBook(
 
     fun candidates(rows: List<SimDetails>, cards: List<Card>, model: String): List<Handset> {
         val active = rows.filter { it.enabled && it.slot in 0..7 && validImei(it.imei) }.distinctBy { it.imei }
-        val ids = (active.map { it.imei } + cards.filter { it.archived == null }.map { it.imei }).filter(::validImei).distinct()
+        val ids = (active.map { it.imei } + cards.filter { it.archived == null }.map { it.imei }).filter(String::isNotBlank).distinct()
         val known = ids.mapNotNull { owner[byImei[it]?.key] }.distinct()
         val missing = active.filter { it.imei !in byImei }.distinctBy { it.slot }.associateBy { it.slot }
         val device = if (missing.isEmpty()) null else Handset(model.take(64).ifBlank { tr("未命名设备") },

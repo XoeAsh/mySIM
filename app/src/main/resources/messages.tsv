@@ -727,3 +727,26 @@ SIM 卡序列号	SIM 卡序列號	SIM serial number
 请检查 EID 的 32 位数字和校验位	請檢查 EID 的 32 位數字和校驗位	Check the 32 digits and check digits of the EID
 请检查 ICCID 的长度、89 前缀和校验位	請檢查 ICCID 的長度、89 前綴和校驗位	Check the ICCID length, 89 prefix and check digit
 识别到卡槽	識別到卡槽	Scan into slot
+上移	上移	Move up
+下移	下移	Move down
+保存至哪个卡槽？	保存至哪個卡槽？	Which slot should receive this IMEI?
+拖动右侧手柄调整卡槽顺序，关联的卡片和载体一起移动。	拖動右側手柄調整卡槽順序，關聯的卡片和載體一起移動。	Drag the handle on the right to reorder slots. Linked cards and eSIM carriers move with the slot.
+替换已有 IMEI？	替換已有 IMEI？	Replace existing IMEI?
+请检查 IMEI 的 15 位数字和校验位	請檢查 IMEI 的 15 位數字和校驗位	Check the 15 digits and check digit of the IMEI
+上一步	上一步	Previous
+为 {0} 选择目标卡槽	為 {0} 選擇目標卡槽	Choose the destination slot for {0}
+合并到其他设备	合併到其他設備	Merge into another device
+合并后保留「{0}」，移除「{1}」。归档资料保持不变。	合併後保留「{0}」，移除「{1}」。歸檔資料保持不變。	Keep “{0}” and remove “{1}”. Archived cards will remain unchanged.
+合并设备	合併設備	Merge devices
+将「{0}」合并到哪台设备？	將「{0}」合併到哪台設備？	Which device should “{0}” be merged into?
+将解绑载体「{0}」，改为绑定「{1}」。	將解綁載體「{0}」，改為綁定「{1}」。	Unlink “{0}” and link “{1}” instead.
+已分配	已分配	Already assigned
+已合并	已合併	Devices merged
+有 {0} 行编号未通过校验，仍可导入。	有 {0} 行編號未通過校驗，仍可導入。	{0} rows contain identifiers that failed validation. You can still import them.
+未绑定。请在设备管理中编辑 eSIM 载体，修改所属设备。	未綁定。請在設備管理中編輯 eSIM 載體，修改所屬設備。	Unbound. Edit the eSIM carrier in Device management to change the device.
+目标卡槽原有关联资料将使用新的 IMEI。	目標卡槽原有關聯資料將使用新的 IMEI。	Cards linked to the destination slot will use the new IMEI.
+确认合并	確認合併	Confirm merge
+确认覆盖？	確認覆蓋？	Overwrite existing data?
+自动补齐至此卡槽	自動補齊至此卡槽	Add slots up to this position
+覆盖	覆蓋	Overwrite
+请先保存本次编辑，再合并设备。	請先保存本次編輯，再合併設備。	Save your edits before merging devices.

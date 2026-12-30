@@ -12,7 +12,7 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import kotlinx.coroutines.*
 
-internal val shortcuts get() = listOf(tr("复制号码"),tr("快速续期"),tr("更新余额"),tr("编辑"),tr("置顶"),tr("批量管理"))
+internal val shortcuts get() = linkedMapOf(0 to tr("复制号码"),1 to tr("快速续期"),3 to tr("编辑"),4 to tr("置顶"),5 to tr("批量管理"))
 internal val sorts get() = listOf(tr("到期日期"),tr("持有日期"),tr("运营商"),tr("国家或地区"),tr("最近更新"),tr("自定义排序"))
 
 @Composable
@@ -55,7 +55,7 @@ internal fun ShortcutsPage() {
     val ui=LocalUi.current
     ListPage(tr("长按快捷操作"),ui::back) {
         item { Group {
-            shortcuts.forEachIndexed { i,s ->
+            shortcuts.forEach { (i,s) ->
                 val opts=Options.value
                 SwitchPreference(title=s,checked=i in opts.menu,enabled=opts.menu.size>1 || i !in opts.menu,
                     onCheckedChange={ on -> Options.set(opts.copy(menu=if(on) opts.menu+i else opts.menu-i)) })
@@ -68,9 +68,7 @@ internal fun ShortcutsPage() {
 internal fun CardMenu(target: Card, close: () -> Unit) {
     val ui=LocalUi.current
     val activity=androidx.activity.compose.LocalActivity.current as MainActivity
-    var balance by remember { mutableStateOf(false) }
     fun save(c:Card) = Repo.save(c) { if(it) close() else ui.toast(tr("保存失败")) }
-    if (balance) { UsageSheet(true,target,close,::save); return }
     Sheet(true,target.listTitle(),close) {
         val menu=Options.value.menu
         if (0 in menu && target.number.isNotBlank()) ArrowPreference(title=tr("复制号码"),onClick={
@@ -83,12 +81,11 @@ internal fun CardMenu(target: Card, close: () -> Unit) {
             }
             if(Protection.allowed("numbers")) copy() else activity.verification.ask(::copy)
         })
-        if (1 in menu && target.expiry!=null) QuickRenew(target,target.expiry,::save)
-        if (2 in menu) ArrowPreference(title=tr("更新余额"),onClick={ balance=true })
+        if (1 in menu && target.expiry!=null) QuickRenew(target,target.expiry,asRow=true,onSave=::save)
         if (3 in menu) ArrowPreference(title=tr("编辑"),onClick={ close(); ui.open(Route.Edit(target.id)) })
         if (4 in menu) ArrowPreference(title=if(target.pinned) tr("取消置顶") else tr("置顶"),onClick={ save(target.copy(pinned=!target.pinned)) })
         if (5 in menu) ArrowPreference(title=tr("批量管理"),onClick={ close(); ui.open(Route.Batch(target.id)) })
-        if (menu.none { it>=2 || it==0 && target.number.isNotEmpty() || it==1 && target.expiry!=null })
+        if (menu.none { it>=3 || it==0 && target.number.isNotBlank() || it==1 && target.expiry!=null })
             ArrowPreference(title=tr("编辑"),onClick={close(); ui.open(Route.Edit(target.id))})
     }
 }
